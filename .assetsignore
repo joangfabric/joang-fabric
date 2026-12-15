@@ -6,3 +6,5 @@ node_modules
 wrangler.jsonc
 worker.js
 README.md
+
+orders-schema.sql

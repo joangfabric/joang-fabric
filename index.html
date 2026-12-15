@@ -2927,7 +2927,11 @@
         <div class="admin-panel" id="panelOrders" hidden>
           <div class="panel">
             <div class="panel-title">🧾 주문내역 확인 · 백업</div>
-            <div class="admin-note">이 브라우저로 들어온 테스트 주문입니다. 실제 손님 주문은 Cloudflare Worker를 연결한 뒤 메일(soo105562@naver.com)과 함께 받게 됩니다.</div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <strong id="pendingOrderCount" aria-live="polite">입금 대기 확인 중</strong>
+              <button class="mini-btn" onclick="loadAdminOrders()">새로고침</button>
+            </div>
+            <div class="admin-note" id="adminOrderNotice" role="status">주문을 접수하면 입금 대기로 표시됩니다.</div>
             <div class="admin-scroll">
               <table class="admin-table">
                 <thead><tr><th>주문번호</th><th>날짜</th><th>주문자</th><th>연락처</th><th>입금액</th><th>상태</th><th></th></tr></thead>
@@ -3072,7 +3076,8 @@
     var CART_KEY = 'joang.cart.v1';
     var CONFIG_KEY = 'joang.config.v1';
     var ORDERS_KEY = 'joang.orders.v1';
-    var ADMIN_KEY = 'joang.admin.ok';
+    var legacyOrders = [], serverOrders = [], pendingSubmission = null;
+    var orderLoadVersion = 0;
     var BASE_FEE = 3500, BULKY_FEE = 4000, ISLAND_FEE = 6500;
     var PAY_KEY = 'joang.pay.v1';
     var payInfo = null;   /* 서버(Worker)에서 받은 계좌 안내: { holder, accounts: [{bank, num}] } */
@@ -3137,8 +3142,6 @@
     function normalizeImage(src) { return String(src || 'images/R271.jpg').replace(/^.*\/images\//, 'images/'); }
     function lsGet(k, d) { try { var raw = localStorage.getItem(k); return raw == null ? d : JSON.parse(raw); } catch (e) { return d; } }
     function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-    function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
-    function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
 
     /* ---------- 상태 ---------- */
     var products = [], cart = [], orders = [], config = { freeShipping: false, memo: '' };
@@ -3190,12 +3193,12 @@
       }
       config = Object.assign({ freeShipping: false, memo: '' }, lsGet(CONFIG_KEY, {}) || {});
       var o = lsGet(ORDERS_KEY, []);
-      orders = Array.isArray(o) ? o : [];
+      legacyOrders = Array.isArray(o) ? o : [];
     }
     function persistCatalog() { lsSet(CATALOG_KEY, { version: CATALOG_VERSION, items: products }); }
     function persistCart() { lsSet(CART_KEY, cart); }
     function persistConfig() { lsSet(CONFIG_KEY, config); }
-    function persistOrders() { lsSet(ORDERS_KEY, orders); }
+    function persistOrders() { lsSet(ORDERS_KEY, legacyOrders); }
 
     /* ---------- 카테고리 ---------- */
     function catCounts() {
@@ -3739,7 +3742,7 @@
         if (!d || !d.ok || !d.accounts || !d.accounts.length) throw new Error('empty');
         payInfo = { holder: d.holder || '', accounts: d.accounts };
         savePayCache(payInfo);
-        return payInfo;
+        return d;
       });
     }
 
@@ -3772,11 +3775,7 @@
       if (isIslandAddress(addr + ' ' + addrDetail, postcode)) { islandFlag = true; }
       var t = calcCart(islandFlag);
       var depAmt = Number(String($('fDepositAmount').value).replace(/[^0-9]/g, '')) || t.total;
-      var now = new Date();
-      var id = 'J' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + '-' + String(Math.floor(Math.random() * 9000) + 1000);
       var order = {
-        id: id,
-        createdAt: now.toISOString(),
         items: cart.map(function (c) {
           var p = cartProduct(c);
           return { code: c.code, name: p.unit === '세트' ? itemTitle(p) : p.name, qty: c.qty, unit: p.unit, price: p.price, line: Math.round(p.price * c.qty) };
@@ -3784,17 +3783,29 @@
         subtotal: t.subtotal, fee: t.fee, feeLabel: t.label, total: t.total,
         depositAmount: depAmt, depositor: depositor, name: name, phone: phone,
         postcode: postcode, address: addr, addressDetail: addrDetail, request: request,
-        island: islandFlag, status: '접수'
+        island: islandFlag, status: '입금 대기'
       };
+      var snapshot = JSON.stringify(order);
+      if (!pendingSubmission || pendingSubmission.snapshot !== snapshot) {
+        var now = new Date();
+        var date = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0') +
+          String(now.getDate()).padStart(2, '0');
+        pendingSubmission = {
+          snapshot: snapshot,
+          id: 'J' + date + '-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        };
+      }
+      order.id = pendingSubmission.id;
+
       var btn = document.querySelector('#orderForm button[type="submit"]');
       var btnLabel = btn ? btn.textContent : '';
       function unlock() {
         if (btn) { btn.disabled = false; btn.textContent = btnLabel; }
       }
       if (btn) { btn.disabled = true; btn.textContent = '접수 중…'; }
-      fetchPaymentInfo(order).then(function () {
-        orders.unshift(order);
-        persistOrders();
+      fetchPaymentInfo(order).then(function (receipt) {
+        order.createdAt = receipt.createdAt;
+        pendingSubmission = null;
         islandFlag = false;
         islandAuto = false;
         if ($('orderForm')) $('orderForm').reset();
@@ -3809,7 +3820,7 @@
         unlock();
       }).catch(function () {
         unlock();
-        fail('입금 계좌 안내를 불러오지 못했습니다. 잠시 후 다시 시도해 주시거나 010-8256-1810으로 연락 주세요. (주문은 아직 접수되지 않았습니다)');
+        fail('주문 접수 결과를 확인하지 못했습니다. 입력하신 내용을 그대로 두고 다시 시도해 주세요. 문제가 계속되면 010-8256-1810으로 연락 주세요.');
       });
       return false;
     }
@@ -3838,7 +3849,7 @@
           '<div style="font-size:11.5px;color:#8a7355;margin-top:6px">상품 ' + num(o.subtotal) + '원 + 배송비 ' + num(o.fee) + '원 (' + esc(o.feeLabel) + ')</div></div>' +
         '<div class="panel"><div class="panel-title">🏦 입금 계좌 (편한 은행으로 보내 주세요)</div>' +
           '<div class="acct-cards">' + accts + '</div>' +
-          '<div class="worker-note">📮 지금은 테스트 단계라 주문서가 <b>이 브라우저에만 저장</b>되었습니다. 사장님 메일(<b>soo105562@naver.com</b>)로 주문서가 저절로 발송되도록 Cloudflare Worker를 연결하면 주문과 동시에 메일이 가게 됩니다. 연결 전까지는 아래 <b>주문서 복사</b>로 사장님께 보내 주세요.</div>' +
+          '<div class="worker-note">주문 상태는 <b>입금 대기</b>입니다. 입금 확인 후 주문을 준비합니다.</div>' +
           '<div style="font-size:11px;color:#9aa5b1;margin-top:10px;line-height:1.7">입금하실 때 입금자명을 <b>' + esc(o.depositor) + '</b>' + roPart(o.depositor) + ' 보내 주시면 확인이 빠릅니다.</div>' +
         '</div>' +
         '<div class="panel"><div class="panel-title">🧾 주문 내역</div>' + itemsHtml +
@@ -3883,7 +3894,7 @@
       }
       return L.join('\n');
     }
-    function copyOrder() { copyText(orderText(lastOrder), '주문서가 복사되었습니다. 사장님께 붙여넣어 보내 주세요.'); }
+    function copyOrder() { copyText(orderText(lastOrder), '주문서가 복사되었습니다.'); }
     function copyShownOrder() { copyText(orderText(shownOrder || lastOrder), '주문서가 복사되었습니다.'); }
     function copyAccount(i) {
       var pi = currentPayInfo();
@@ -3920,19 +3931,35 @@
     /* ---------- 운영방 ---------- */
     function openAdmin() {
       showView('adminView');
-      var authed = (ssGet(ADMIN_KEY) === '1');
-      $('adminGate').hidden = authed;
-      $('adminMain').hidden = !authed;
+      showAdminGate();
+      fetch('/api/admin-session').then(function (res) {
+        if (res.ok) showAdminMain();
+      }).catch(function () {});
+    }
+    function showAdminGate() {
+      orderLoadVersion++;
+      serverOrders = [];
+      orders = [];
+      shownOrder = null;
+      closeOrderModal();
+      $('orderModalBody').textContent = '';
+      $('adminOrderRows').textContent = '';
+      $('adminGate').hidden = false;
+      $('adminMain').hidden = true;
       $('adminPwError').classList.remove('show');
-      if (authed) renderAdmin();
+    }
+    function showAdminMain() {
+      $('adminGate').hidden = true;
+      $('adminMain').hidden = false;
+      renderAdmin();
     }
     function adminLogin(ev) {
       if (ev) ev.preventDefault();
       var v = ($('adminPw').value || '').trim();
       var e = $('adminPwError');
       var btn = document.querySelector('#adminGate button[type="submit"]');
-      function denied() {
-        e.textContent = '비밀번호가 맞지 않습니다. 다시 확인해 주세요.';
+      function denied(message) {
+        e.textContent = message || '비밀번호가 맞지 않습니다. 다시 확인해 주세요.';
         e.classList.add('show');
       }
       if (!v) { denied(); return false; }
@@ -3943,7 +3970,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: v })
       }).then(function (res) {
-        if (!res.ok) throw new Error('denied');
+        if (res.status === 401) throw new Error('denied');
+        if (!res.ok) throw new Error('unavailable');
         return res.json();
       }).then(function (d) {
         if (!d || !d.ok) throw new Error('denied');
@@ -3951,14 +3979,11 @@
           payInfo = { holder: d.holder || '', accounts: d.accounts };
           savePayCache(payInfo);
         }
-        ssSet(ADMIN_KEY, '1');
         $('adminPw').value = '';
         e.classList.remove('show');
-        $('adminGate').hidden = true;
-        $('adminMain').hidden = false;
-        renderAdmin();
-      }).catch(function () {
-        denied();
+        showAdminMain();
+      }).catch(function (error) {
+        denied(error.message === 'denied' ? '' : '운영방에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       }).then(function () {
         if (btn) { btn.disabled = false; btn.textContent = '들어가기'; }
       });
@@ -3972,12 +3997,13 @@
       var tabs = document.querySelectorAll('.admin-tab');
       for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
       if (btn) btn.classList.add('active');
+      if (panelId === 'panelOrders') loadAdminOrders();
     }
     function renderAdmin() {
       $('memoInput').value = config.memo || '';
       $('freeShipToggle').checked = !!config.freeShipping;
       renderAdminProducts();
-      renderAdminOrders();
+      loadAdminOrders();
     }
     function renderAdminProducts() {
       var rows = products.slice().sort(function (a, b) { return (a.sort || 999) - (b.sort || 999); }).map(function (p) {
@@ -4077,31 +4103,85 @@
       showToast('상품을 추가했습니다');
       return false;
     }
+    function loadAdminOrders() {
+      var version = ++orderLoadVersion;
+      var notice = $('adminOrderNotice');
+      notice.textContent = '주문 목록을 불러오는 중입니다.';
+      return fetch('/api/admin-orders').then(function (res) {
+        if (version !== orderLoadVersion) return null;
+        if (res.status === 401) { showAdminGate(); return null; }
+        if (!res.ok) throw new Error('orders unavailable');
+        return res.json();
+      }).then(function (data) {
+        if (!data || version !== orderLoadVersion) return;
+        serverOrders = data.orders;
+        notice.textContent = legacyOrders.length
+          ? '이전 시험 주문은 이 기기에서만 보이며, 목록에 따로 표시됩니다.'
+          : '입금을 확인한 뒤 주문 상태를 바꿔 주세요.';
+        renderAdminOrders();
+      }).catch(function () {
+        if (version !== orderLoadVersion) return;
+        $('pendingOrderCount').textContent = '입금 대기 확인 불가';
+        notice.textContent = '서버 주문을 불러오지 못했습니다. 새로고침해 주세요.';
+        $('adminOrderRows').textContent = '';
+        serverOrders = [];
+        orders = [];
+        closeOrderModal();
+        shownOrder = null;
+      });
+    }
+    function paymentStatus(status) {
+      if (status === '입금확인') return '입금 확인';
+      return status === '접수' || !status ? '입금 대기' : status;
+    }
     function renderAdminOrders() {
-      if (!orders.length) {
-        $('adminOrderRows').innerHTML = '<tr><td colspan="7" style="text-align:center;color:#9aa5b1;padding:20px">아직 저장된 주문이 없습니다.</td></tr>';
-        return;
-      }
-      $('adminOrderRows').innerHTML = orders.map(function (o) {
-        var id = esc(o.id);
-        var opts = ['접수', '입금확인', '발송완료', '취소'].map(function (s) {
-          return '<option' + (s === o.status ? ' selected' : '') + '>' + s + '</option>';
+      $('pendingOrderCount').textContent = '입금 대기 ' +
+        serverOrders.filter(function (o) { return o.status === '입금 대기'; }).length + '건';
+      orders = serverOrders.concat(legacyOrders);
+      $('adminOrderRows').innerHTML = orders.map(function (o, index) {
+        var status = paymentStatus(o.status);
+        var opts = ['입금 대기', '입금 확인', '발송완료', '취소'].map(function (label) {
+          return '<option' + (label === status ? ' selected' : '') + '>' + label + '</option>';
         }).join('');
-        return '<tr><td style="white-space:nowrap;font-weight:700">' + id + '</td>' +
-          '<td style="white-space:nowrap">' + new Date(o.createdAt).toLocaleDateString('ko-KR') + '</td>' +
+        var legacy = index >= serverOrders.length ? '<br><small>이 기기 시험 주문</small>' : '';
+        var confirm = status === '입금 대기'
+          ? '<button class="mini-btn" onclick="setOrderStatus(this, &quot;입금 확인&quot;)">입금 확인</button> '
+          : '';
+        return '<tr data-order-id="' + esc(o.id) + '"><td style="white-space:nowrap;font-weight:700">' +
+          esc(o.id) + legacy + '</td>' +
+          '<td style="white-space:nowrap">' + new Date(o.createdAt).toLocaleString('ko-KR') + '</td>' +
           '<td>' + esc(o.name) + '</td>' +
           '<td style="white-space:nowrap">' + esc(o.phone) + '</td>' +
           '<td style="white-space:nowrap;font-weight:700">' + num(o.depositAmount) + '원</td>' +
-          '<td><select onchange="setOrderStatus(\'' + id + '\',this.value)">' + opts + '</select></td>' +
-          '<td><button class="mini-btn" onclick="showOrder(\'' + id + '\')">보기</button></td></tr>';
-      }).join('');
+          '<td><select aria-label="주문 상태" onchange="setOrderStatus(this,this.value)">' + opts + '</select></td>' +
+          '<td>' + confirm + '<button class="mini-btn" onclick="showOrder(this.closest(&quot;tr&quot;).dataset.orderId)">보기</button></td></tr>';
+      }).join('') || '<tr><td colspan="7" style="text-align:center;padding:20px">아직 저장된 주문이 없습니다.</td></tr>';
     }
-    function setOrderStatus(id, status) {
-      var o = orders.filter(function (x) { return x.id === id; })[0];
-      if (!o) return;
-      o.status = status;
-      persistOrders();
-      showToast('주문 상태를 「' + status + '」로 바꿨습니다');
+    function setOrderStatus(control, status) {
+      var row = control.closest('tr');
+      var id = row.dataset.orderId;
+      var o = orders.find(function (item) { return item.id === id; });
+      if (!o || paymentStatus(o.status) === status) return;
+      if (legacyOrders.includes(o)) {
+        o.status = status;
+        persistOrders();
+        renderAdminOrders();
+        return;
+      }
+      row.querySelectorAll('select, button').forEach(function (el) { el.disabled = true; });
+      fetch('/api/admin-orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: id, status: status, previousStatus: o.status })
+      }).then(function (res) {
+        if (res.status === 401) { showAdminGate(); return; }
+        if (!res.ok) showToast('상태 변경을 확인하지 못했습니다. 최신 주문 목록을 다시 불러옵니다.');
+        else showToast('주문 상태를 「' + status + '」로 바꿨습니다');
+        return loadAdminOrders();
+      }).catch(function () {
+        showToast('연결을 확인하고 다시 시도해 주세요.');
+        return loadAdminOrders();
+      });
     }
     function showOrder(id) {
       var o = orders.filter(function (x) { return x.id === id; })[0];
@@ -4271,7 +4351,7 @@
       adminLogin: adminLogin, adminTab: adminTab, updateProduct: updateProduct, removeProduct: removeProduct,
       addProduct: addProduct, resetCatalog: resetCatalog, setOrderStatus: setOrderStatus, showOrder: showOrder,
       closeOrderModal: closeOrderModal, copyShownOrder: copyShownOrder, backupOrders: backupOrders,
-      copyAllOrders: copyAllOrders, closeCopyModal: closeCopyModal, saveMemo: saveMemo, copyMemo: copyMemo, clearMemo: clearMemo,
+      loadAdminOrders: loadAdminOrders, copyAllOrders: copyAllOrders, closeCopyModal: closeCopyModal, saveMemo: saveMemo, copyMemo: copyMemo, clearMemo: clearMemo,
       toggleFreeShipping: toggleFreeShipping, openAdmin: openAdmin,
       openMenu: openMenu, closeMenu: closeMenu, goSection: goSection,
       openSupport: openSupport, closeSupport: closeSupport,

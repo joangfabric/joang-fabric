@@ -42,3 +42,12 @@
   - `BANK_ACCOUNTS_JSON` = `{"holder":"조수영","accounts":[{"bank":"우리은행","num":"…"},{"bank":"국민은행","num":"…"},{"bank":"농협","num":"…"}]}`
   - `ADMIN_PASSWORD` = 운영방 비밀번호
 - `main` 브랜치에 푸시하면 Cloudflare Workers 빌드가 자동으로 배포한다(`wrangler.jsonc`의 `main` + `assets`).
+
+### 주문 저장 및 입금 확인 배포
+
+1. Cloudflare D1 데이터베이스를 만들고 `orders-schema.sql`을 적용합니다.
+2. 주문을 받는 Worker에 이 D1 데이터베이스를 `ORDERS_DB` 이름으로 연결합니다. Wrangler로 배포할 때는 `wrangler.jsonc`의 `d1_databases`에 해당 데이터베이스 이름과 ID, `binding: "ORDERS_DB"`를 지정합니다.
+3. Worker Secret에 무작위로 만든 별도 세션 키 `ADMIN_SESSION_SECRET`을 설정합니다. 기존 `ADMIN_PASSWORD`와 계좌 Secret을 사용합니다. 운영방 비밀번호가 이전에 공개 코드에 포함되었던 값이면 교체합니다.
+4. 바인딩, 테이블, Secret이 준비된 뒤 Worker와 정적 화면을 같이 배포합니다. 모의 주문으로 새 주문의 입금 대기 표시, 다른 기기에서 운영자 로그인 후 조회, 입금 확인, 이후 새로고침에도 상태 유지 여부를 확인합니다.
+
+기존 시험 주문은 저장되어 있던 브라우저에만 남습니다. 새 주문은 D1에 저장됩니다. 이 변경은 주문 메일을 발송하지 않습니다.

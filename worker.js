@@ -26,12 +26,7 @@ function json(data, status) {
 /* 다른 사이트에서 대신 호출하는 것(스크래핑·CSRF)을 막습니다. */
 function sameOrigin(request) {
   const origin = request.headers.get('Origin');
-  if (!origin || origin === 'null') return true; // 같은 출처 POST에는 Origin이 없을 수 있음
-  try {
-    return new URL(origin).host === new URL(request.url).host;
-  } catch (e) {
-    return false;
-  }
+  return !origin || origin === new URL(request.url).origin;
 }
 
 /* 두 값을 SHA-256으로 바꾼 뒤 같은 시간이 걸리는 비교를 합니다. */
@@ -80,8 +75,100 @@ function readAccounts(env) {
   return { holder: env.ACCOUNT_HOLDER || '', accounts };
 }
 
-function looksLikeOrder(body) {
-  return !!(body && body.order && typeof body.order === 'object' && body.order.id);
+const ORDER_STATUSES = ['입금 대기', '입금 확인', '발송완료', '취소'];
+const SESSION_SECONDS = 8 * 60 * 60;
+const SESSION_COOKIE = '__Host-joang-admin';
+const ORDER_ID = /^J[0-9]{8}-[a-f0-9]{16}$/;
+
+async function sessionSignature(value, secret) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(value)));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function isAdmin(request, env) {
+  if (!env.ADMIN_SESSION_SECRET) return false;
+  const value = (request.headers.get('Cookie') || '').split(/; */)
+    .find((part) => part.startsWith(SESSION_COOKIE + '='))?.slice(SESSION_COOKIE.length + 1) || '';
+  const token = /^(\d{10}\.[a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(value);
+  if (!token || Number(token[1].split('.')[0]) <= Date.now() / 1000) return false;
+  return secretMatches(token[2], await sessionSignature(token[1], env.ADMIN_SESSION_SECRET));
+}
+
+function validOrder(order) {
+  const money = (value) => Number.isSafeInteger(value) && value >= 0;
+  const fields = { name: 100, phone: 40, depositor: 100, postcode: 10, address: 300, addressDetail: 200, request: 1000, feeLabel: 100 };
+  return !!order && ORDER_ID.test(order.id) &&
+    Object.entries(fields).every(([key, max]) => typeof order[key] === 'string' && order[key].length <= max) &&
+    !!order.name.trim() && !!order.address.trim() && order.phone.replace(/[^0-9]/g, '').length >= 9 &&
+    Array.isArray(order.items) && order.items.length > 0 && order.items.length <= 100 &&
+    order.items.every((item) => item && ['code', 'name', 'unit'].every((key) =>
+      typeof item[key] === 'string' && item[key].length <= 300) &&
+      Number.isFinite(item.qty) && item.qty > 0 && money(item.price) && money(item.line) &&
+      item.line === Math.round(item.qty * item.price)) &&
+    ['subtotal', 'fee', 'total', 'depositAmount'].every((key) => money(order[key])) &&
+    order.subtotal === order.items.reduce((sum, item) => sum + item.line, 0) &&
+    order.total === order.subtotal + order.fee;
+}
+
+async function saveOrder(request, env) {
+  const body = await request.json().catch(() => null);
+  const order = body?.order;
+  if (!validOrder(order)) return json({ ok: false, error: 'bad_request' }, 400);
+  const info = readAccounts(env);
+  if (!env.ORDERS_DB || !info) return json({ ok: false, error: 'orders_unavailable' }, 503);
+  const { id, items, name, phone, depositor, postcode, address, addressDetail, request: note,
+    subtotal, fee, feeLabel, total, depositAmount, island } = order;
+  const orderItems = items.map(({ code, name, unit, qty, price, line }) =>
+    ({ code, name, unit, qty, price, line }));
+  const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
+    subtotal, fee, feeLabel, total, depositAmount, island: island === true };
+  const serialized = JSON.stringify(record);
+  const createdAt = new Date().toISOString();
+  try {
+    await env.ORDERS_DB.prepare(
+      'INSERT INTO orders (id, created_at, body) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING'
+    ).bind(id, createdAt, serialized).run();
+    const saved = await env.ORDERS_DB.prepare('SELECT body, created_at FROM orders WHERE id = ?').bind(id).first();
+    if (!saved || saved.body !== serialized) return json({ ok: false, error: 'order_conflict' }, 409);
+    return json({ ok: true, id, createdAt: saved.created_at, ...info });
+  } catch {
+    return json({ ok: false, error: 'orders_unavailable' }, 503);
+  }
+}
+
+async function manageOrders(request, env) {
+  if (!sameOrigin(request) || !await isAdmin(request, env)) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  if (!env.ORDERS_DB) return json({ ok: false, error: 'orders_unavailable' }, 503);
+  try {
+    if (request.method === 'GET') {
+      const { results } = await env.ORDERS_DB.prepare(
+        'SELECT id, created_at, body, status FROM orders ORDER BY created_at DESC'
+      ).all();
+      return json({ ok: true, orders: results.map((row) => ({
+        ...JSON.parse(row.body), id: row.id, createdAt: row.created_at, status: row.status
+      })) });
+    }
+    if (request.method === 'PATCH') {
+      const data = await request.json().catch(() => null);
+      if (!data || !ORDER_ID.test(data.id) || !ORDER_STATUSES.includes(data.status) ||
+          !ORDER_STATUSES.includes(data.previousStatus)) {
+        return json({ ok: false, error: 'bad_request' }, 400);
+      }
+      const result = await env.ORDERS_DB.prepare(
+        'UPDATE orders SET status = ? WHERE id = ? AND (status = ? OR status = ?)'
+      ).bind(data.status, data.id, data.previousStatus, data.status).run();
+      return result.meta.changes ? json({ ok: true }) : json({ ok: false, error: 'status_changed' }, 409);
+    }
+    return json({ ok: false, error: 'method_not_allowed' }, 405);
+  } catch {
+    return json({ ok: false, error: 'orders_unavailable' }, 503);
+  }
 }
 
 export default {
@@ -90,17 +177,16 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     /* ---------- 주문 접수 → 입금 계좌 안내 ---------- */
-    if (path === '/api/order' || path === '/api/payment-info') {
+    if (path === '/api/order') {
       if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
       if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
-      let body = null;
-      try { body = await request.json(); } catch (e) { body = null; }
-      if (path === '/api/order' && !looksLikeOrder(body)) {
-        return json({ ok: false, error: 'bad_request' }, 400);
-      }
-      const info = readAccounts(env);
-      if (!info) return json({ ok: false, error: 'payment_info_unavailable' }, 503);
-      return json({ ok: true, holder: info.holder, accounts: info.accounts });
+      return saveOrder(request, env);
+    }
+    if (path === '/api/admin-orders') return manageOrders(request, env);
+    if (path === '/api/admin-session') {
+      if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
+      const ok = sameOrigin(request) && await isAdmin(request, env);
+      return json({ ok }, ok ? 200 : 401);
     }
 
     /* ---------- 운영방 비밀번호 확인 ---------- */
@@ -117,7 +203,14 @@ export default {
       const info = readAccounts(env);
       const payload = { ok: true };
       if (info) { payload.holder = info.holder; payload.accounts = info.accounts; }
-      return json(payload);
+      if (!env.ADMIN_SESSION_SECRET) return json({ ok: false, error: 'session_unavailable' }, 503);
+      const expiry = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
+      const session = expiry + '.' + crypto.randomUUID();
+      const signature = await sessionSignature(session, env.ADMIN_SESSION_SECRET);
+      const response = json(payload);
+      response.headers.set('Set-Cookie', SESSION_COOKIE + '=' + session + '.' + signature +
+        '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + SESSION_SECONDS);
+      return response;
     }
 
     if (path.startsWith('/api/')) return json({ ok: false, error: 'not_found' }, 404);
