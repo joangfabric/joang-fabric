@@ -5,5 +5,12 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "ORDERS_DB",
+      "database_name": "joang-orders",
+      "database_id": "821f8d7c-f12a-4acb-9a27-130f4e2b5a5e"
+    }
+  ]
 }
