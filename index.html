@@ -2933,7 +2933,7 @@
             </div>
             <div class="admin-note" id="adminOrderNotice" role="status">주문을 접수하면 입금 대기로 표시됩니다.</div>
             <div class="admin-scroll">
-              <table class="admin-table" style="min-width:720px">
+              <table class="admin-table">
                 <thead><tr><th>주문번호</th><th>날짜</th><th>주문자</th><th>연락처</th><th>입금액</th><th>상태</th><th></th></tr></thead>
                 <tbody id="adminOrderRows"></tbody>
               </table>
@@ -4134,6 +4134,13 @@
       if (status === '입금확인') return '입금 확인';
       return status === '접수' || !status ? '입금 대기' : status;
     }
+    function orderWhen(iso) {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      var p = function (v) { return String(v).padStart(2, '0'); };
+      var date = (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '.' : '') + p(d.getMonth() + 1) + '.' + p(d.getDate());
+      return date + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
     function renderAdminOrders() {
       $('pendingOrderCount').textContent = '입금 대기 ' +
         serverOrders.filter(function (o) { return o.status === '입금 대기'; }).length + '건';
@@ -4147,9 +4154,9 @@
         var confirm = status === '입금 대기'
           ? '<button class="mini-btn" onclick="setOrderStatus(this, &quot;입금 확인&quot;)">입금 확인</button> '
           : '';
-        return '<tr data-order-id="' + esc(o.id) + '"><td style="white-space:nowrap;font-weight:700">' +
+        return '<tr data-order-id="' + esc(o.id) + '"><td style="font-weight:700;word-break:break-all;max-width:130px">' +
           esc(o.id) + legacy + '</td>' +
-          '<td style="white-space:nowrap">' + new Date(o.createdAt).toLocaleString('ko-KR') + '</td>' +
+          '<td style="white-space:nowrap">' + orderWhen(o.createdAt) + '</td>' +
           '<td>' + esc(o.name) + '</td>' +
           '<td style="white-space:nowrap">' + esc(o.phone) + '</td>' +
           '<td style="white-space:nowrap;font-weight:700">' + num(o.depositAmount) + '원</td>' +
