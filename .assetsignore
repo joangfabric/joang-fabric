@@ -1,0 +1,8 @@
+# Cloudflare Workers Static Assets 업로드 제외 목록 (assets 디렉터리 = 저장소 루트)
+.git
+.gitignore
+.wrangler
+node_modules
+wrangler.jsonc
+worker.js
+README.md

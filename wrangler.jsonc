@@ -1,0 +1,9 @@
+{
+  "name": "joang-fabric",
+  "compatibility_date": "2026-12-13",
+  "main": "worker.js",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
+}

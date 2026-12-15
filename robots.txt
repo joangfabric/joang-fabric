@@ -1,0 +1,42 @@
+# 조앙원단 공식 홈페이지 (JOANG FABRIC)
+# https://joang-fabric.soo105562.workers.dev/
+
+User-agent: *
+Allow: /
+
+# 주요 검색 엔진
+User-agent: Googlebot
+Allow: /
+
+User-agent: Yeti
+Allow: /
+
+User-agent: NaverBot
+Allow: /
+
+User-agent: Daum
+Allow: /
+
+User-agent: bingbot
+Allow: /
+
+# AI 검색·답변 봇
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://joang-fabric.soo105562.workers.dev/sitemap.xml
