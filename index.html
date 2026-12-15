@@ -2933,7 +2933,7 @@
             </div>
             <div class="admin-note" id="adminOrderNotice" role="status">주문을 접수하면 입금 대기로 표시됩니다.</div>
             <div class="admin-scroll">
-              <table class="admin-table">
+              <table class="admin-table" style="min-width:720px">
                 <thead><tr><th>주문번호</th><th>날짜</th><th>주문자</th><th>연락처</th><th>입금액</th><th>상태</th><th></th></tr></thead>
                 <tbody id="adminOrderRows"></tbody>
               </table>
@@ -4154,7 +4154,7 @@
           '<td style="white-space:nowrap">' + esc(o.phone) + '</td>' +
           '<td style="white-space:nowrap;font-weight:700">' + num(o.depositAmount) + '원</td>' +
           '<td><select aria-label="주문 상태" onchange="setOrderStatus(this,this.value)">' + opts + '</select></td>' +
-          '<td>' + confirm + '<button class="mini-btn" onclick="showOrder(this.closest(&quot;tr&quot;).dataset.orderId)">보기</button></td></tr>';
+          '<td style="white-space:nowrap">' + confirm + '<button class="mini-btn" onclick="showOrder(this.closest(&quot;tr&quot;).dataset.orderId)">보기</button></td></tr>';
       }).join('') || '<tr><td colspan="7" style="text-align:center;padding:20px">아직 저장된 주문이 없습니다.</td></tr>';
     }
     function setOrderStatus(control, status) {
