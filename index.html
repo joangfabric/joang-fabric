@@ -388,6 +388,16 @@
     .visit-addr { font-size: 15px; font-weight: 800; color: #2b1d18; line-height: 1.6; word-break: keep-all; }
     .visit-note { font-size: 13px; color: var(--primary); font-weight: 700; margin-top: 8px; word-break: keep-all; }
     .visit-hours { font-size: 13px; color: var(--text-muted); margin-top: 6px; word-break: keep-all; }
+    .visit-notice {
+      margin-top: 14px;
+      padding: 14px 16px;
+      background: var(--primary-light);
+      border: 1px solid #f0dfd6;
+      border-radius: 10px;
+    }
+    .visit-notice-title { font-size: 14px; font-weight: 800; color: #2b1d18; line-height: 1.7; word-break: keep-all; }
+    .visit-notice-title .req { color: var(--primary); }
+    .visit-notice-body { font-size: 13px; color: #6b564d; line-height: 1.75; margin-top: 8px; word-break: keep-all; }
     .visit-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
     .visit-map-btn, .visit-call-btn {
       display: inline-flex;
@@ -478,6 +488,9 @@
       .gallery-img { height: 210px; }
       .visit-card { padding: 16px; }
       .visit-addr { font-size: 14px; }
+      .visit-notice { padding: 13px 14px; margin-top: 12px; }
+      .visit-notice-title { font-size: 13.5px; line-height: 1.7; }
+      .visit-notice-body { font-size: 12.5px; line-height: 1.8; }
       .visit-map-btn, .visit-call-btn { flex: 1; justify-content: center; font-size: 12px; padding: 10px 12px; }
     }
   
@@ -2735,6 +2748,11 @@
         <div class="visit-card">
           <p class="visit-addr">📍 서울특별시 성동구 금호동1가 633 벽산아파트 제상가동 602-1호</p>
           <p class="visit-note">🚪 방문 전 미리 연락 부탁드립니다. (전화 010-8256-1810)</p>
+          <div class="visit-notice">
+            <p class="visit-notice-title">방문 가능 시간&nbsp; 월·화·목·금 오전 10시~오후 5시 <span class="req">(사전 연락 필수)</span></p>
+            <p class="visit-notice-body">거래처 방문 등으로 사무실을 비우는 일이 잦습니다. 헛걸음하지 않으시도록 출발 전에 꼭 전화로 방문 시간을 확인해 주세요.</p>
+            <p class="visit-notice-body">수요일은 원단 업데이트 준비로 방문을 받지 않습니다.</p>
+          </div>
           <div class="visit-links">
             <a class="visit-map-btn" href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%84%B1%EB%8F%99%EA%B5%AC%20%EA%B8%88%ED%98%B8%EB%8F%991%EA%B0%80%20633%20%EB%B2%BD%EC%82%B0%EC%95%84%ED%8C%8C%ED%8A%B8%20%EC%A0%9C%EC%83%81%EA%B0%80%EB%8F%99" target="_blank" rel="noopener">🗺️ 네이버 지도에서 보기</a>
             <a class="visit-call-btn" href="tel:01082561810">📞 전화해서 방문 약속하기</a>
