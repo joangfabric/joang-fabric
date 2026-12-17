@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS catalog_menu (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  revision INTEGER NOT NULL,
+  body TEXT NOT NULL
+);

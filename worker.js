@@ -171,10 +171,66 @@ async function manageOrders(request, env) {
   }
 }
 
+const MENU_KEY = /^[a-z][a-z0-9_-]{0,47}$/;
+
+function validateMenus(items) {
+  if (!Array.isArray(items) || items.length < 1 || items.length > 50) return null;
+  const keys = new Set();
+  const menus = [];
+  for (const item of items) {
+    if (!item || typeof item.key !== 'string' || !MENU_KEY.test(item.key) || keys.has(item.key) ||
+        typeof item.label !== 'string' || !item.label.trim() || item.label.length > 44 ||
+        typeof item.note !== 'string' || item.note.length > 180 ||
+        typeof item.hidden !== 'boolean' || !Array.isArray(item.codes) || item.codes.length > 500 ||
+        !item.codes.every((code) => typeof code === 'string' && /^[a-z0-9._-]{1,40}$/i.test(code))) {
+      return null;
+    }
+    keys.add(item.key);
+    menus.push({ key: item.key, label: item.label.trim(), note: item.note.trim(), hidden: item.hidden,
+      codes: [...new Set(item.codes.map((code) => code.toLowerCase()))] });
+  }
+  return menus.some((menu) => menu.key === 'all' && !menu.hidden) ? menus : null;
+}
+
+async function catalogMenu(request, env) {
+  const db = env.CATALOG_DB || env.ORDERS_DB;
+  if (!['GET', 'PUT'].includes(request.method)) return json({ ok: false }, 405);
+  if (request.method === 'PUT') {
+    if (!sameOrigin(request)) return json({ ok: false }, 403);
+    if (!await isAdmin(request, env)) return json({ ok: false }, 401);
+  }
+  if (!db) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  try {
+    if (request.method === 'GET') {
+      const row = await db.prepare('SELECT revision, body FROM catalog_menu WHERE id = 1').first();
+      return json({ ok: true, revision: row?.revision || 0, menus: row ? JSON.parse(row.body) : null });
+    }
+    const raw = await request.text();
+    if (raw.length > 300000) return json({ ok: false, error: 'invalid_menu' }, 400);
+    let data;
+    try { data = JSON.parse(raw); } catch { return json({ ok: false, error: 'invalid_menu' }, 400); }
+    const menus = validateMenus(data?.menus);
+    if (!menus || !Number.isSafeInteger(data.revision) || data.revision < 0) {
+      return json({ ok: false, error: 'invalid_menu' }, 400);
+    }
+    const body = JSON.stringify(menus);
+    const result = data.revision === 0
+      ? await db.prepare('INSERT INTO catalog_menu VALUES (1, 1, ?) ON CONFLICT(id) DO NOTHING').bind(body).run()
+      : await db.prepare('UPDATE catalog_menu SET body = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
+        .bind(body, data.revision).run();
+    if (!result.meta.changes) return json({ ok: false, error: 'menu_changed' }, 409);
+    return json({ ok: true, revision: data.revision + 1, menus });
+  } catch {
+    return json({ ok: false, error: 'storage_unavailable' }, 503);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (path === '/api/catalog-menu') return catalogMenu(request, env);
 
     /* ---------- 주문 접수 → 입금 계좌 안내 ---------- */
     if (path === '/api/order') {

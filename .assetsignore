@@ -8,3 +8,4 @@ worker.js
 README.md
 
 orders-schema.sql
+catalog-schema.sql

@@ -2863,6 +2863,7 @@
           <button class="admin-tab active" data-panel="panelMemo" onclick="adminTab('panelMemo', this)">📝 메모장</button>
           <button class="admin-tab" data-panel="panelProducts" onclick="adminTab('panelProducts', this)">🧶 상품 관리</button>
           <button class="admin-tab" data-panel="panelOrders" onclick="adminTab('panelOrders', this)">🧾 주문내역</button>
+          <button class="admin-tab" data-panel="panelCatalogMenu" onclick="adminTab('panelCatalogMenu', this)">카탈로그 메뉴</button>
           <button class="admin-tab" data-panel="panelSettings" onclick="adminTab('panelSettings', this)">⚙️ 설정</button>
         </div>
 
@@ -2908,15 +2909,7 @@
               <div class="field"><label for="npSetLength">세트 원단 길이(마)</label><input type="number" id="npSetLength" min="0.1" step="0.1" placeholder="예) 3.5"></div>
               <div class="field"><label for="npSummary">한 줄 설명</label><input type="text" id="npSummary" placeholder="원단 특징을 한 줄로"></div>
               <div class="field"><label>카테고리</label>
-                <div class="np-cat-line">
-                  <label><input type="checkbox" class="np-cat" value="new" checked> 신상</label>
-                  <label><input type="checkbox" class="np-cat" value="best"> 베스트</label>
-                  <label><input type="checkbox" class="np-cat" value="pick"> 주인장 추천</label>
-                  <label><input type="checkbox" class="np-cat" value="winter"> 겨울·아우터</label>
-                  <label><input type="checkbox" class="np-cat" value="cotton"> 면·사계절</label>
-                  <label><input type="checkbox" class="np-cat" value="notion"> 부자재</label>
-                  <label><input type="checkbox" class="np-cat" value="small"> 소량 할인</label>
-                </div>
+                <div class="np-cat-line" id="productMenuChoices"></div>
               </div>
               <label class="check-line"><input type="checkbox" id="npBulky"><span>부피가 큰 원단입니다 (배송비 4,000원)</span></label>
               <button class="btn-wide" type="submit" style="margin-top:12px">상품 추가</button>
@@ -2942,6 +2935,19 @@
               <button class="mini-btn" onclick="backupOrders()">💾 JSON으로 백업</button>
               <button class="mini-btn" onclick="copyAllOrders()">📋 전체 주문서 복사</button>
             </div>
+          </div>
+        </div>
+
+        <div class="admin-panel" id="panelCatalogMenu" hidden>
+          <div class="panel">
+            <div class="panel-title">카탈로그 메뉴</div>
+            <p class="admin-note">위·아래 버튼으로 순서를 바꾸세요. 숨긴 메뉴는 다시 표시할 수 있습니다.</p>
+            <form id="catalogMenuForm" onsubmit="saveCatalogMenu(event)" novalidate>
+              <div id="catalogMenuRows"></div>
+              <div class="admin-note" role="status" id="catalogMenuStatus"></div>
+              <p><button class="mini-btn" type="button" onclick="addCatalogMenu()">메뉴 추가</button></p>
+              <button class="mini-btn" id="catalogMenuSave" type="submit" disabled>사이트에 저장</button>
+            </form>
           </div>
         </div>
 
@@ -3083,16 +3089,26 @@
     var payInfo = null;   /* 서버(Worker)에서 받은 계좌 안내: { holder, accounts: [{bank, num}] } */
 
     var CATEGORIES = [
-      { key: 'all',      label: '원단 전체',          emoji: '🧶', note: '신상·판매 중인 원단과 부자재를 모두 봅니다. 품절 상품은 「품절 상품방」에 따로 모아 두었습니다.' },
-      { key: 'new',      label: '신상',               emoji: '🆕', note: '이번에 새로 들어온 원단입니다.' },
-      { key: 'best',     label: '베스트 원단',         emoji: '🔥', note: '문의와 주문이 많았던 원단을 모았습니다.' },
-      { key: 'pick',     label: '주인장 추천',         emoji: '💛', note: '사장님이 직접 골라 추천하는 원단입니다.' },
-      { key: 'winter',   label: '겨울·아우터 원단',    emoji: '🧥', note: '코트·자켓·패딩 등 겨울 아우터용 원단입니다. 뽀글이처럼 부피가 큰 원단이 들어가면 배송비가 4,000원입니다.' },
-      { key: 'cotton',   label: '면·린넨·사계절 원단', emoji: '🌿', note: '면·골지·쭈리처럼 사계절 입는 옷에 좋은 원단입니다.' },
-      { key: 'notion',   label: '부자재',             emoji: '🧵', note: '단추·안감·심지·표시 도구 등 바느질 부자재입니다.' },
-      { key: 'small',    label: '소량 원단 할인',      emoji: '🏷️', note: '몇 마 남지 않은 원단을 할인가로 드리는 코너입니다. 아래에 오늘 기준 소량 재고도 함께 적어 두었습니다.' },
-      { key: 'soldout',  label: '품절 상품방',        emoji: '📦', note: '품절된 상품도 이 방에서 계속 보실 수 있습니다. 재입고되면 판매 탭으로 다시 옮겨 드립니다.' }
-    ];
+      { key: 'pick', label: '상시 업뎃, 추천 상품', note: '추천 원단 · 특별 할인 · 얼마 남지 않은 원단', codes: ['a.833', 'h54', 'g26'] },
+      { key: 'best', label: '베스트 상품', note: '문의와 주문이 많았던 원단을 모았습니다.' },
+      { key: 'new', label: '신상품', note: '새로 들어온 원단입니다.' },
+      { key: 'all', label: '전체 상품', note: '판매 중인 상품을 한 번에 볼 수 있습니다.' },
+      { key: 'small', label: '소량 원단 할인', note: '얼마 남지 않은 원단을 할인가로 만나보세요.' },
+      { key: 'imported', label: '수입 원단', note: '수입 린넨 · 수입 트위드 · 수입 울', codes: ['s240'] },
+      { key: 'handmade', label: '핸드메이드 원단', note: '순모 이중지 · 울혼방 이중지', codes: ['r271', 'd53', 'r182'] },
+      { key: 'cotton', label: '천연 원단', note: '면 · 린넨·마 · 모달 · 인견 · 리오셀' },
+      { key: 'wool', label: '울·트위드', note: '모직 · 울혼방 · 알파카 · 캐시미어 · 트위드', codes: ['r271', 'd53', 'r182', 's240', 'h54'] },
+      { key: 'knit', label: '다이마루·니트', note: '싱글면 · 쭈리 · 골지 · 시보리 · 니트', codes: ['g26', '701a'] },
+      { key: 'corduroy', label: '골덴·패딩·레더', note: '골덴 · 패딩·누빔 · 뽀글이 · 퍼 · 레더·에코레더', codes: ['a.833'] },
+      { key: 'notion', label: '안감·부자재', note: '안감 · 심지 · 단추 · 지퍼 · 밴드 · 어깨패드' },
+      { key: 'soldout', label: '품절 상품방', note: '품절된 상품을 확인할 수 있습니다.' },
+      { key: 'winter', label: '겨울·아우터 원단', note: '코트 · 재킷 · 패딩', hidden: true }
+    ].map(function (menu) {
+      return Object.assign({ hidden: false, codes: [] }, menu);
+    });
+    var menuRevision = 0;
+    var menuConnected = false;
+    var menuDirty = false;
 
     var CATALOG_META = {
       'R271':  { cats: ['new', 'winter', 'best', 'pick'], bulky: false, sort: 1 },
@@ -3101,8 +3117,8 @@
       'R182':  { cats: ['new', 'winter', 'best'],         bulky: false, sort: 4 },
       'S240':  { cats: ['new', 'winter', 'pick'],         bulky: false, sort: 5 },
       'H54':   { cats: ['new', 'winter', 'best'],         bulky: false, sort: 6 },
-      'G26':   { cats: ['new', 'cotton', 'small'],        bulky: false, sort: 7 },
-      '701a':  { cats: ['new', 'cotton', 'best'],         bulky: false, sort: 8 },
+      'G26':   { cats: ['new', 'knit', 'small'],        bulky: false, sort: 7 },
+      '701a':  { cats: ['new', 'knit', 'best'],         bulky: false, sort: 8 },
       '4a':    { cats: ['notion'],                        bulky: false, sort: 9 },
       'R264':  { cats: ['notion', 'winter'],              bulky: false, sort: 10 },
       '850':   { cats: ['notion'],                        bulky: false, sort: 11 }
@@ -3179,6 +3195,9 @@
         q.step = 1;
         if (typeof q.soldOut !== 'boolean') q.soldOut = false;
         if (!q.cats) q.cats = [];
+        if ((q.code === 'G26' || q.code === '701a') && q.cats.includes('cotton')) {
+          q.cats = Array.from(new Set(q.cats.map(function (category) { return category === 'cotton' ? 'knit' : category; })));
+        }
         return q;
       });
       var c = lsGet(CART_KEY, []);
@@ -3201,26 +3220,140 @@
     function persistOrders() { lsSet(ORDERS_KEY, legacyOrders); }
 
     /* ---------- 카테고리 ---------- */
-    function catCounts() {
-      var counts = {};
-      CATEGORIES.forEach(function (c) { counts[c.key] = 0; });
-      products.forEach(function (p) {
-        if (p.soldOut) { counts.soldout++; return; }
-        counts.all++;
-        (p.cats || []).forEach(function (c) { if (counts[c] != null) counts[c]++; });
-      });
-      return counts;
+    function applyCatalogMenu() {
+      if (!CATEGORIES.some(function (menu) { return menu.key === currentCat && !menu.hidden; })) currentCat = 'all';
+      renderProducts();
+      var choices = $('productMenuChoices');
+      var selected = Array.from(choices.querySelectorAll('input:checked'), function (input) { return input.value; });
+      if (!choices.children.length) selected = ['new'];
+      choices.innerHTML = CATEGORIES.filter(function (menu) {
+        return !menu.hidden && menu.key !== 'all' && menu.key !== 'soldout';
+      }).map(function (menu) {
+        return '<label><input type="checkbox" class="np-cat" value="' + esc(menu.key) + '"' +
+          (selected.includes(menu.key) ? ' checked' : '') + '> ' + esc(menu.label) + '</label>';
+      }).join('');
     }
-    function tabsHtml(counts) {
-      return CATEGORIES.map(function (c) {
-        var n = counts[c.key];
-        return '<button class="tab-btn' + (c.key === currentCat ? ' active' : '') + '" data-cat="' + c.key +
-          '" aria-pressed="' + String(c.key === currentCat) + '" onclick="setCategory(\'' + c.key + '\')">' +
-          '<span class="tab-name">' + c.label + '</span><span class="tab-count"> ' + n + '</span></button>';
+
+    function renderCatalogMenu(menus) {
+      $('catalogMenuRows').innerHTML = menus.map(function (menu, index) {
+        return '<details style="margin:8px 0;padding:8px;border:1px solid #d8dfdb;border-radius:8px" data-key="' +
+          esc(menu.key) + '"><summary>' + esc(menu.label || '새 메뉴') + (menu.hidden ? ' (숨김)' : '') + '</summary>' +
+          '<p><label>이름 <input data-field="label" required maxlength="44" value="' + esc(menu.label) + '"></label></p>' +
+          '<p><label>한 줄 안내 <input data-field="note" maxlength="180" value="' + esc(menu.note) + '"></label></p>' +
+          '<p><label>함께 보여줄 상품번호 <input data-field="codes" placeholder="예: R271, D53" value="' + esc(menu.codes.join(', ')) + '"></label></p>' +
+          '<label><input data-field="hidden" type="checkbox"' + (menu.hidden ? ' checked' : '') +
+          (menu.key === 'all' ? ' disabled' : '') + '> 메뉴 숨기기</label> ' +
+          '<button type="button" class="mini-btn" onclick="moveCatalogMenu(' + index + ', -1)"' + (index === 0 ? ' disabled' : '') + '>위로</button> ' +
+          '<button type="button" class="mini-btn" onclick="moveCatalogMenu(' + index + ', 1)"' + (index === menus.length - 1 ? ' disabled' : '') + '>아래로</button>' +
+          '</details>';
+      }).join('');
+      $('catalogMenuSave').disabled = !menuConnected;
+    }
+    function readCatalogMenu() {
+      return Array.from($('catalogMenuRows').children, function (row) {
+        return {
+          key: row.dataset.key,
+          label: row.querySelector('[data-field="label"]').value.trim(),
+          note: row.querySelector('[data-field="note"]').value.trim(),
+          codes: row.querySelector('[data-field="codes"]').value.split(/[,\s]+/).filter(Boolean),
+          hidden: row.querySelector('[data-field="hidden"]').checked
+        };
+      });
+    }
+    function moveCatalogMenu(index, offset) {
+      var menus = readCatalogMenu();
+      var moved = menus.splice(index, 1)[0];
+      menus.splice(index + offset, 0, moved);
+      menuDirty = true;
+      renderCatalogMenu(menus);
+      $('catalogMenuRows').children[index + offset].open = true;
+    }
+    function addCatalogMenu() {
+      var menus = readCatalogMenu();
+      if (menus.length >= 50) { $('catalogMenuStatus').textContent = '메뉴는 50개까지 만들 수 있습니다.'; return; }
+      menus.push({ key: 'menu-' + crypto.randomUUID(), label: '', note: '', codes: [], hidden: false });
+      menuDirty = true;
+      renderCatalogMenu(menus);
+      var row = $('catalogMenuRows').lastElementChild;
+      row.open = true;
+      row.querySelector('[data-field="label"]').focus();
+    }
+    async function loadCatalogMenu() {
+      var status = $('catalogMenuStatus');
+      try {
+        var res = await fetch('/api/catalog-menu', { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        var data = await res.json();
+        menuConnected = true;
+        menuRevision = data.revision;
+        if (data.menus) CATEGORIES = data.menus;
+        applyCatalogMenu();
+        if (!menuDirty) renderCatalogMenu(CATEGORIES);
+        $('catalogMenuSave').disabled = false;
+      } catch {
+        status.textContent = '메뉴 저장소에 연결하지 못했습니다. 잠시 후 새로고침해 주세요.';
+      }
+    }
+    async function saveCatalogMenu(event) {
+      event.preventDefault();
+      var status = $('catalogMenuStatus');
+      var save = $('catalogMenuSave');
+      var rows = $('catalogMenuRows');
+      var menus = readCatalogMenu();
+      var blank = menus.findIndex(function (menu) { return !menu.label; });
+      if (blank >= 0) {
+        rows.children[blank].open = true;
+        rows.children[blank].querySelector('[data-field="label"]').focus();
+        status.textContent = '메뉴 이름을 입력해 주세요.';
+        return;
+      }
+      var payload = JSON.stringify({ menus: menus, revision: menuRevision });
+      save.disabled = true;
+      $('catalogMenuForm').inert = true;
+      status.textContent = '저장하는 중입니다.';
+      try {
+        var res = await fetch('/api/catalog-menu', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload
+        });
+        if (res.status === 409) {
+          status.textContent = '다른 창에서 메뉴가 먼저 바뀌었습니다. 바꾼 내용을 확인한 뒤 페이지를 새로고침해 주세요.';
+          return;
+        }
+        if (res.status === 401) { status.textContent = '운영방에 다시 로그인한 뒤 저장해 주세요.'; return; }
+        if (res.status === 400) { status.textContent = '메뉴 이름이나 상품번호를 확인해 주세요.'; return; }
+        if (!res.ok) throw new Error();
+        var data = await res.json();
+        menuRevision = data.revision;
+        CATEGORIES = data.menus;
+        menuDirty = false;
+        applyCatalogMenu();
+        renderCatalogMenu(CATEGORIES);
+        status.textContent = '사이트에 메뉴를 저장했습니다.';
+      } catch {
+        status.textContent = '저장 결과를 확인하지 못했습니다. 연결을 확인해 주세요.';
+      } finally {
+        save.disabled = false;
+        $('catalogMenuForm').inert = false;
+      }
+    }
+
+    function belongsToMenu(product, menu) {
+      if (menu.key === 'all') return !product.soldOut;
+      if (menu.key === 'soldout') return !!product.soldOut;
+      return !product.soldOut && ((product.cats || []).includes(menu.key) ||
+        menu.codes.includes(String(product.code).toLowerCase()));
+    }
+    function tabsHtml() {
+      return CATEGORIES.filter(function (menu) { return !menu.hidden; }).map(function (menu) {
+        var count = products.filter(function (product) { return belongsToMenu(product, menu); }).length;
+        var active = menu.key === currentCat;
+        return '<button class="tab-btn' + (active ? ' active' : '') + '" data-cat="' + esc(menu.key) +
+          '" aria-pressed="' + active + '" onclick="setCategory(this.dataset.cat)">' +
+          '<span class="tab-name">' + esc(menu.label) + '</span><span class="tab-count"> ' + count + '</span></button>';
       }).join('');
     }
     function renderTabs() {
-      var html = tabsHtml(catCounts());
+      var html = tabsHtml();
       var side = $('categoryTabs');
       if (side) side.innerHTML = html;
       var menu = $('menuTabs');
@@ -3326,10 +3459,9 @@
       var list = products.slice().sort(function (a, b) { return (a.sort || 999) - (b.sort || 999); }).filter(matchesQuery);
       if (currentCat === 'all') {
         if (!includeSoldout) list = list.filter(function (p) { return !p.soldOut; });
-      } else if (currentCat === 'soldout') {
-        list = list.filter(function (p) { return !!p.soldOut; });
       } else {
-        list = list.filter(function (p) { return !p.soldOut && (p.cats || []).indexOf(currentCat) >= 0; });
+        var menu = CATEGORIES.find(function (entry) { return entry.key === currentCat; });
+        if (menu) list = list.filter(function (p) { return belongsToMenu(p, menu); });
       }
       return list;
     }
@@ -3990,7 +4122,7 @@
       return false;
     }
     function adminTab(panelId, btn) {
-      ['panelMemo', 'panelProducts', 'panelOrders', 'panelSettings'].forEach(function (id) {
+      ['panelMemo', 'panelProducts', 'panelOrders', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== panelId);
       });
@@ -3998,6 +4130,7 @@
       for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
       if (btn) btn.classList.add('active');
       if (panelId === 'panelOrders') loadAdminOrders();
+      if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
     }
     function renderAdmin() {
       $('memoInput').value = config.memo || '';
@@ -4322,8 +4455,11 @@
     }
     function init() {
       loadAll();
+      renderCatalogMenu(CATEGORIES);
+      $('catalogMenuForm').addEventListener('input', function () { menuDirty = true; });
+      applyCatalogMenu();
+      loadCatalogMenu();
       renderSmallBox();
-      renderTabs();
       renderNavLinks();
       renderProducts();
       renderCart();
@@ -4362,6 +4498,7 @@
       toggleFreeShipping: toggleFreeShipping, openAdmin: openAdmin,
       openMenu: openMenu, closeMenu: closeMenu, goSection: goSection,
       openSupport: openSupport, closeSupport: closeSupport,
+      addCatalogMenu: addCatalogMenu, moveCatalogMenu: moveCatalogMenu, saveCatalogMenu: saveCatalogMenu,
       addFromCard: addFromCard, stepQty: stepQty, normalizeQtyInput: normalizeQtyInput
     });
 
