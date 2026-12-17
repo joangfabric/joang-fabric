@@ -2185,6 +2185,43 @@
       min-width: 0;
     }
 
+    /* ---------- 회원 로그인 · 10초 회원가입 ---------- */
+    .header-actions .account-btn { white-space: nowrap; }
+    .header-actions .account-btn.signed { color: var(--primary); border-color: #e6cdbb; background: #fdf7f2; font-weight: 800; }
+    .account-chip {
+      background: #fdf7f2; color: var(--primary); border: 1px solid #e6cdbb;
+      padding: 7px 12px; border-radius: 20px; font-size: 13px; font-weight: 800;
+      white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .account-chip[hidden], .logout-btn[hidden] { display: none; }
+    .logout-btn {
+      border: none; background: none; font-family: inherit; font-size: 12px;
+      color: var(--text-muted); text-decoration: underline; cursor: pointer; padding: 6px 2px; white-space: nowrap;
+    }
+    .logout-btn:hover { color: var(--primary); }
+    .auth-card { max-width: 430px; }
+    .auth-lead { font-size: 12.5px; color: #6b5a52; line-height: 1.7; background: #fdf6ec; border-radius: 10px; padding: 11px 13px; margin-bottom: 14px; word-break: keep-all; }
+    .auth-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .auth-tab {
+      flex: 1; padding: 9px 6px; border: 1px solid var(--border); background: #fff; border-radius: 9px;
+      font-family: inherit; font-size: 13px; font-weight: 700; color: #718096; cursor: pointer;
+    }
+    .auth-tab.active { border-color: var(--primary); color: var(--primary); background: #fdf7f2; }
+    .auth-help { font-size: 11.5px; color: #9aa5b1; line-height: 1.7; margin-top: 12px; word-break: keep-all; }
+    .auth-help b { color: #6b5a52; }
+    .auth-notice {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      background: #fdf6ec; border: 1px solid #f0e0cc; border-radius: 11px; padding: 12px 14px;
+      margin-bottom: 14px; font-size: 12.5px; color: #7a5c3e; line-height: 1.6;
+    }
+    .auth-notice[hidden] { display: none; }
+    .auth-notice span { flex: 1 1 190px; word-break: keep-all; }
+    .auth-notice button { flex: 0 0 auto; }
+    .reset-result { font-size: 12.5px; color: #2f6f4f; background: #f1f9f4; border: 1px solid #c8e6d4; border-radius: 9px; padding: 10px 12px; line-height: 1.75; margin-bottom: 10px; word-break: keep-all; }
+    .reset-result.bad { color: #c53030; background: #fff5f5; border-color: #feb2b2; }
+    .reset-result[hidden] { display: none; }
+    .reset-pw { font-size: 17px; font-weight: 800; letter-spacing: 1.5px; color: var(--primary); }
+
   </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
   <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
@@ -2644,6 +2681,11 @@
         </div>
       </a>
       <div class="header-actions">
+        <button type="button" class="btn-header account-btn" id="accountBtn" onclick="openAuth()" aria-label="로그인 또는 10초 회원가입">
+          <span aria-hidden="true">🔑</span> <span id="accountLabel">로그인</span>
+        </button>
+        <span class="account-chip" id="accountChip" hidden></span>
+        <button type="button" class="logout-btn" id="logoutBtn" onclick="doLogout()" hidden>로그아웃</button>
         <button type="button" class="btn-header cart-btn" onclick="openCart()" aria-label="장바구니 열기, 상품 0종">
           <span class="cart-symbol" aria-hidden="true">
             <svg viewBox="0 0 32 31" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -2795,6 +2837,13 @@
         <div class="nav-links" id="menuLinks"></div>
       </div>
       <div class="nav-block">
+        <div class="nav-block-title">회원</div>
+        <div class="nav-links">
+          <button type="button" class="nav-link" id="menuAccountBtn" onclick="openAuth()"><span id="menuAccountLabel">🔑 로그인 / 10초 회원가입</span><span class="nav-link-sub">주문 접수에 필요합니다</span></button>
+          <button type="button" class="nav-link" id="menuLogoutBtn" onclick="doLogout()" hidden><span>↩️ 로그아웃</span><span class="nav-link-sub">이 브라우저에서만 로그아웃합니다</span></button>
+        </div>
+      </div>
+      <div class="nav-block">
         <div class="nav-block-title">상담센터</div>
         <div class="nav-links">
           <button type="button" class="nav-link" onclick="openSupport()"><span>💬 1대1 문의</span><span class="nav-link-sub">평일 오전 10시~오후 6시</span></button>
@@ -2834,6 +2883,36 @@
     </div>
   </div>
 
+  <!-- ================= 로그인 / 10초 회원가입 ================= -->
+  <div class="modal-overlay" id="authModal">
+    <div class="modal-card auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="authTitle">🔑 로그인 · 회원가입</h3>
+        <button class="modal-close" onclick="closeAuth()" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="auth-lead" id="authLead">휴대폰 번호와 비밀번호만 있으면 됩니다. 둘러보기와 장바구니는 로그인 없이도 쓰실 수 있습니다.</div>
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" id="authTabLogin" onclick="authMode('login')">로그인</button>
+          <button type="button" class="auth-tab" id="authTabJoin" onclick="authMode('register')">10초 회원가입</button>
+        </div>
+        <div class="form-error" id="authError"></div>
+        <form id="loginForm" onsubmit="doLogin(event)" novalidate>
+          <div class="field"><label for="loginPhone">휴대폰 번호</label><input type="tel" id="loginPhone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></div>
+          <div class="field"><label for="loginPw">비밀번호</label><input type="password" id="loginPw" autocomplete="current-password" placeholder="비밀번호"></div>
+          <button class="btn-wide" type="submit">로그인</button>
+          <p class="auth-help">비밀번호를 잊으셨다면 <b>010-8256-1810</b>으로 전화 주세요. 본인 확인 뒤 운영방에서 새 비밀번호를 만들어 드립니다.</p>
+        </form>
+        <form id="registerForm" onsubmit="doRegister(event)" novalidate hidden>
+          <div class="field"><label for="joinName">이름</label><input type="text" id="joinName" autocomplete="name" placeholder="홍길동"></div>
+          <div class="field"><label for="joinPhone">휴대폰 번호</label><input type="tel" id="joinPhone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"><div class="hint">주문·배송 안내에 쓰는 번호입니다. 숫자만 넣어도 됩니다.</div></div>
+          <div class="field"><label for="joinPw">비밀번호 (6자 이상)</label><input type="password" id="joinPw" autocomplete="new-password" placeholder="6자 이상"><div class="hint">잊어버리시면 전화 한 통으로 다시 만들어 드립니다. 메모해 두세요.</div></div>
+          <button class="btn-wide" type="submit">가입하고 계속하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- 우편번호 검색 레이어 (다음/카카오 우편번호 서비스를 페이지 안에 띄운다) -->
   <div class="postcode-overlay" id="postcodeOverlay" hidden>
     <div class="postcode-panel" role="dialog" aria-modal="true" aria-label="우편번호 검색">
@@ -2865,6 +2944,10 @@
     </div>
     <div class="page-body">
       <form id="orderForm" onsubmit="submitOrder(event)" novalidate>
+        <div class="auth-notice" id="orderAuthNotice" hidden>
+          <span>주문을 접수하시려면 <b>로그인</b>(처음이시면 10초 회원가입)이 필요합니다. 둘러보기와 장바구니는 로그인 없이도 쓰실 수 있어요.</span>
+          <button class="mini-btn" type="button" onclick="openAuth()">로그인 / 회원가입</button>
+        </div>
         <div class="panel">
           <div class="panel-title">🧾 주문 상품</div>
           <div id="orderSummary"></div>
@@ -3030,6 +3113,16 @@
             <div class="panel-title">🚚 행사 무료배송 스위치</div>
             <label class="check-line"><input type="checkbox" id="freeShipToggle" onchange="toggleFreeShipping(this.checked)"><span>지금 모든 주문을 무료배송으로 (행사용)<br><span style="font-size:11px;color:#9aa5b1">켜면 장바구니와 주문서의 배송비가 0원이 됩니다. 테스트가 끝나면 꺼 주세요.</span></span></label>
             <div class="admin-note" style="margin-top:12px">배송비 규칙: 일반 3,500원 / 부피 큰 원단 포함 4,000원 / 제주·도서산간 6,500원 / 상시 무료배송은 없습니다.</div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">🔑 회원 비밀번호 초기화</div>
+            <div class="admin-note">손님이 비밀번호를 잊었다고 전화하시면 여기에 휴대폰 번호를 넣고 새 비밀번호를 만들어 주세요. 만들어 진 번호를 손님께 알려 드리면 됩니다(비워 두면 8자리 숫자를 자동으로 만듭니다).</div>
+            <form id="resetUserForm" onsubmit="adminResetUserPassword(event)" novalidate>
+              <div class="field"><label for="resetPhone">회원 휴대폰 번호</label><input type="tel" id="resetPhone" inputmode="tel" placeholder="010-0000-0000"></div>
+              <div class="field"><label for="resetPw">새 비밀번호 (비우면 자동으로 8자리)</label><input type="text" id="resetPw" placeholder="비우면 자동 생성 · 6자 이상"></div>
+              <div class="reset-result" id="resetResult" hidden></div>
+              <button class="mini-btn" type="submit">임시 비밀번호 만들기</button>
+            </form>
           </div>
           <div class="panel">
             <div class="panel-title">🔑 운영방 들어오는 방법</div>
@@ -3981,6 +4074,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ order: order })
       }).then(function (res) {
+        if (res.status === 401) { var denied = new Error('login_required'); denied.code = 'login_required'; throw denied; }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function (d) {
@@ -4001,6 +4095,13 @@
         return false;
       }
       err.classList.remove('show');
+      /* 주문 접수는 회원 로그인이 필수입니다. 둘러보기·장바구니는 그대로 자유롭습니다. */
+      if (!currentUser) {
+        authPendingSubmit = true;
+        authReason = 'order';
+        openAuth('register');
+        return false;
+      }
       var name = $('fName').value.trim();
       var phone = $('fPhone').value.trim();
       var depositor = $('fDepositor').value.trim() || name;
@@ -4063,8 +4164,16 @@
         renderDone(order);
         showView('doneView');
         unlock();
-      }).catch(function () {
+      }).catch(function (error) {
         unlock();
+        if (error && error.code === 'login_required') {
+          currentUser = null;
+          renderAccount();
+          authPendingSubmit = true;
+          authReason = 'order';
+          openAuth('login');
+          return;
+        }
         fail('주문 접수 결과를 확인하지 못했습니다. 입력하신 내용을 그대로 두고 다시 시도해 주세요. 문제가 계속되면 010-8256-1810으로 연락 주세요.');
       });
       return false;
@@ -4562,6 +4671,232 @@
       toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
     }
 
+    /* ---------- 회원 로그인 · 10초 회원가입 ---------- */
+    var currentUser = null;
+    var authPendingSubmit = false;
+    var authReason = '';
+    var authTab = 'login';
+
+    function fmtPhone(value) {
+      var d = String(value || '').replace(/[^0-9]/g, '');
+      if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+      if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+      return String(value || '');
+    }
+    function renderAccount() {
+      var label = $('accountLabel'), btn = $('accountBtn'), chip = $('accountChip'), out = $('logoutBtn');
+      var menuLabel = $('menuAccountLabel'), menuBtn = $('menuAccountBtn'), menuOut = $('menuLogoutBtn');
+      if (currentUser) {
+        if (label) label.textContent = currentUser.name + '님';
+        if (btn) { btn.hidden = true; btn.classList.add('signed'); }
+        if (chip) { chip.hidden = false; chip.textContent = '👤 ' + currentUser.name + '님'; chip.title = fmtPhone(currentUser.phone); }
+        if (out) out.hidden = false;
+        if (menuLabel) menuLabel.textContent = '👤 ' + currentUser.name + '님';
+        if (menuBtn) menuBtn.title = fmtPhone(currentUser.phone);
+        if (menuOut) menuOut.hidden = false;
+      } else {
+        if (label) label.textContent = '로그인';
+        if (btn) { btn.hidden = false; btn.classList.remove('signed'); }
+        if (chip) { chip.hidden = true; chip.textContent = ''; }
+        if (out) out.hidden = true;
+        if (menuLabel) menuLabel.textContent = '🔑 로그인 / 10초 회원가입';
+        if (menuBtn) menuBtn.removeAttribute('title');
+        if (menuOut) menuOut.hidden = true;
+      }
+      var notice = $('orderAuthNotice');
+      if (notice) notice.hidden = !!currentUser;
+      var submit = document.querySelector('#orderForm button[type="submit"]');
+      if (submit && !submit.disabled) submit.textContent = currentUser ? '주문 접수하기' : '🔑 로그인하고 주문 접수하기';
+    }
+    function authLeadText() {
+      var head = authReason === 'order' ? '주문을 접수하시려면 로그인이 필요합니다.' : '';
+      var body = authTab === 'login'
+        ? '휴대폰 번호와 비밀번호로 로그인해 주세요.'
+        : '이름·휴대폰 번호·비밀번호만 넣으면 10초 만에 가입됩니다. 다음 주문부터는 번호와 비밀번호만 있으면 됩니다.';
+      return (head ? head + ' ' : '') + body + ' 둘러보기와 장바구니는 로그인 없이도 쓰실 수 있습니다.';
+    }
+    function authMode(mode) {
+      authTab = mode === 'register' ? 'register' : 'login';
+      $('loginForm').hidden = authTab !== 'login';
+      $('registerForm').hidden = authTab !== 'register';
+      $('authTabLogin').classList.toggle('active', authTab === 'login');
+      $('authTabJoin').classList.toggle('active', authTab === 'register');
+      $('authError').classList.remove('show');
+      $('authLead').textContent = authLeadText();
+      if (authTab === 'login') {
+        var loginPhone = $('loginPhone');
+        if (loginPhone && !loginPhone.value.replace(/[^0-9]/g, '')) {
+          loginPhone.value = fmtPhone(($('fPhone') || {}).value || '');
+        }
+      } else {
+        var joinName = $('joinName'), joinPhone = $('joinPhone');
+        if (joinName && !joinName.value.trim() && $('fName').value.trim()) joinName.value = $('fName').value.trim();
+        if (joinPhone && !joinPhone.value.replace(/[^0-9]/g, '')) joinPhone.value = fmtPhone(($('fPhone') || {}).value || '');
+      }
+    }
+    function openAuth(mode) {
+      closeCart();
+      closeMenu();
+      closeSupport();
+      authMode(mode || 'login');
+      $('authModal').classList.add('active');
+      var focus = authTab === 'login' ? $('loginPhone') : $('joinName');
+      setTimeout(function () { try { if (focus) focus.focus(); } catch (e) {} }, 80);
+    }
+    function closeAuth() {
+      $('authModal').classList.remove('active');
+      $('authError').classList.remove('show');
+      if (!currentUser) { authPendingSubmit = false; authReason = ''; }
+      $('authLead').textContent = authLeadText();
+    }
+    function authFail(message) {
+      var err = $('authError');
+      err.textContent = message;
+      err.classList.add('show');
+      return false;
+    }
+    function fillOrderForm() {
+      if (!currentUser) return;
+      var n = $('fName'), p = $('fPhone');
+      if (n && !n.value.trim()) n.value = currentUser.name;
+      if (p && p.value.replace(/[^0-9]/g, '').length < 9) p.value = fmtPhone(currentUser.phone);
+    }
+    function finishAuth(user) {
+      currentUser = user;
+      $('loginPw').value = '';
+      $('joinPw').value = '';
+      $('authError').classList.remove('show');
+      $('authModal').classList.remove('active');
+      renderAccount();
+      fillOrderForm();
+      authReason = '';
+      showToast(user.name + '님, 반갑습니다');
+      if (authPendingSubmit) {
+        authPendingSubmit = false;
+        setTimeout(function () { submitOrder(); }, 150);
+      }
+    }
+    function postJson(url, data) {
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data || {})
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          return { ok: res.ok, status: res.status, body: body || {} };
+        });
+      });
+    }
+    function doLogin(ev) {
+      if (ev) ev.preventDefault();
+      var phone = ($('loginPhone').value || '').trim();
+      var pw = $('loginPw').value || '';
+      if (phone.replace(/[^0-9]/g, '').length < 10) return authFail('휴대폰 번호를 정확히 적어 주세요.');
+      if (!pw) return authFail('비밀번호를 적어 주세요.');
+      var btn = document.querySelector('#loginForm button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = '로그인 중…'; }
+      postJson('/api/auth/login', { phone: phone, password: pw }).then(function (r) {
+        if (r.ok && r.body.ok && r.body.user) { finishAuth(r.body.user); return; }
+        if (r.status === 401) throw new Error('휴대폰 번호나 비밀번호가 맞지 않습니다. 다시 확인해 주세요.');
+        if (r.body.error === 'auth_unavailable') throw new Error('지금은 로그인을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+        throw new Error('로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      }).catch(function (error) {
+        authFail(error && error.message ? error.message : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      }).then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '로그인'; }
+      });
+      return false;
+    }
+    function doRegister(ev) {
+      if (ev) ev.preventDefault();
+      var name = ($('joinName').value || '').trim();
+      var phone = ($('joinPhone').value || '').trim();
+      var pw = $('joinPw').value || '';
+      if (!name) return authFail('이름을 적어 주세요.');
+      if (phone.replace(/[^0-9]/g, '').length < 10) return authFail('휴대폰 번호를 정확히 적어 주세요.');
+      if (pw.length < 6) return authFail('비밀번호는 6자 이상으로 정해 주세요.');
+      var btn = document.querySelector('#registerForm button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = '가입 중…'; }
+      postJson('/api/auth/register', { name: name, phone: phone, password: pw }).then(function (r) {
+        if (r.ok && r.body.ok && r.body.user) { finishAuth(r.body.user); return; }
+        if (r.status === 409 || r.body.error === 'phone_exists') {
+          $('loginPhone').value = fmtPhone(phone);
+          authMode('login');
+          throw new Error('이미 가입된 번호입니다. 위 로그인에 비밀번호를 넣어 주세요. 잊으셨다면 010-8256-1810으로 전화 주세요.');
+        }
+        if (r.body.error === 'invalid_phone') throw new Error('휴대폰 번호를 정확히 적어 주세요.');
+        if (r.body.error === 'weak_password') throw new Error('비밀번호는 6자 이상으로 정해 주세요.');
+        if (r.body.error === 'invalid_name') throw new Error('이름을 다시 확인해 주세요.');
+        throw new Error('가입하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      }).catch(function (error) {
+        authFail(error && error.message ? error.message : '가입하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      }).then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '가입하고 계속하기'; }
+      });
+      return false;
+    }
+    function doLogout() {
+      closeMenu();
+      fetch('/api/auth/logout', { method: 'POST' }).catch(function () {}).then(function () {
+        currentUser = null;
+        authPendingSubmit = false;
+        authReason = '';
+        renderAccount();
+        showToast('로그아웃했습니다');
+      });
+    }
+    function loadSession() {
+      fetch('/api/auth/me', { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (d) {
+        currentUser = d && d.user ? d.user : null;
+        renderAccount();
+      }).catch(function () {
+        currentUser = null;
+        renderAccount();
+      });
+    }
+
+    /* ---------- 운영방: 회원 비밀번호 초기화 ---------- */
+    function adminResetUserPassword(ev) {
+      if (ev) ev.preventDefault();
+      var phone = ($('resetPhone').value || '').trim();
+      var custom = ($('resetPw').value || '').trim();
+      var out = $('resetResult');
+      function say(html, bad) {
+        out.hidden = false;
+        out.classList.toggle('bad', !!bad);
+        out.innerHTML = html;
+      }
+      if (phone.replace(/[^0-9]/g, '').length < 10) { say('휴대폰 번호를 정확히 적어 주세요.', true); return false; }
+      if (custom && custom.length < 6) { say('새 비밀번호는 6자 이상으로 적어 주세요.', true); return false; }
+      var btn = document.querySelector('#resetUserForm button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = '만드는 중…'; }
+      postJson('/api/admin-reset-user-password', { phone: phone, password: custom }).then(function (r) {
+        if (r.ok && r.body.ok) {
+          $('resetPw').value = '';
+          say('<b>' + esc(r.body.user.name) + '</b> 님(' + esc(fmtPhone(r.body.user.phone)) + ')의 새 비밀번호<br>' +
+            '<span class="reset-pw">' + esc(r.body.temporaryPassword) + '</span><br>' +
+            '이 번호를 손님께 알려 주시면 바로 로그인하실 수 있습니다. ' +
+            '<button type="button" class="mini-btn" data-pw="' + esc(r.body.temporaryPassword) + '" onclick="copyResetPassword(this)">📋 복사</button>');
+          return;
+        }
+        if (r.status === 401) throw new Error('운영방 로그인이 풀렸습니다. 새로고침한 뒤 운영자 비밀번호로 다시 들어와 주세요.');
+        if (r.status === 404 || r.body.error === 'user_not_found') throw new Error('그 번호로 가입한 회원이 없습니다. 번호를 다시 확인해 주세요.');
+        if (r.body.error === 'weak_password') throw new Error('새 비밀번호는 6자 이상으로 적어 주세요.');
+        throw new Error('지금은 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+      }).catch(function (error) {
+        say(error && error.message ? error.message : '지금은 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.', true);
+      }).then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '임시 비밀번호 만들기'; }
+      });
+      return false;
+    }
+    function copyResetPassword(btn) {
+      copyText(btn && btn.getAttribute('data-pw') ? btn.getAttribute('data-pw') : '', '새 비밀번호를 복사했습니다');
+    }
+
     /* ---------- 시작 ---------- */
     function handleHash() {
       if (location.hash === '#admin') openAdmin();
@@ -4577,6 +4912,8 @@
       renderProducts();
       renderCart();
       updateCartCount();
+      renderAccount();
+      loadSession();
       var si = $('searchInput');
       if (si) si.addEventListener('input', handleSearch);
       $('storeSearch').addEventListener('submit', submitSearch);
@@ -4603,6 +4940,8 @@
       openDetail: openDetail, closeDetail: closeDetail, addFromDetail: addFromDetail,
       showDetailImage: showDetailImage, zoomDetailImage: zoomDetailImage,
       openOrder: openOrder, submitOrder: submitOrder, copyOrder: copyOrder, copyAccount: copyAccount,
+      openAuth: openAuth, closeAuth: closeAuth, authMode: authMode, doLogin: doLogin, doRegister: doRegister, doLogout: doLogout,
+      adminResetUserPassword: adminResetUserPassword, copyResetPassword: copyResetPassword,
       goShop: goShop, shareStore: shareStore, openShareModal: openShareModal, closeShareModal: closeShareModal, closePostcode: closePostcode,
       copyStoreUrl: copyStoreUrl, copyShareText: copyShareText, nativeShareStore: nativeShareStore,
       adminLogin: adminLogin, adminTab: adminTab, updateProduct: updateProduct, removeProduct: removeProduct,

@@ -80,6 +80,127 @@ const SESSION_SECONDS = 8 * 60 * 60;
 const SESSION_COOKIE = '__Host-joang-admin';
 const ORDER_ID = /^J[0-9]{8}-[a-f0-9]{16}$/;
 
+/* ---------- 회원(손님) 계정 ---------- */
+const USER_COOKIE = 'joang_user_session';
+const USER_SESSION_SECONDS = 30 * 24 * 60 * 60;   /* 30일 */
+const PBKDF2_ITERATIONS = 20000;
+const PHONE_PATTERN = /^0[0-9]{9,10}$/;
+
+function normalizePhone(value) {
+  return String(value == null ? '' : value).replace(/[^0-9]/g, '');
+}
+
+function bytesToBase64(bytes) {
+  const arr = new Uint8Array(bytes);
+  let binary = '';
+  for (let i = 0; i < arr.length; i++) binary += String.fromCharCode(arr[i]);
+  return btoa(binary);
+}
+
+function base64ToBytes(value) {
+  const binary = atob(String(value));
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+/* PBKDF2-SHA256. iterations는 해시 문자열에 함께 저장해, 나중에 값을 바꿔도 기존 회원이 계속 로그인됩니다. */
+async function pbkdf2(password, salt, iterations) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(String(password)), 'PBKDF2', false, ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256
+  );
+  return new Uint8Array(bits);
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const bits = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return 'pbkdf2$' + PBKDF2_ITERATIONS + '$' + bytesToBase64(salt) + '$' + bytesToBase64(bits);
+}
+
+async function verifyPassword(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iterations = Number(parts[1]);
+  if (!Number.isInteger(iterations) || iterations < 1000 || iterations > 1000000) return false;
+  let salt, expected;
+  try {
+    salt = base64ToBytes(parts[2]);
+    expected = base64ToBytes(parts[3]);
+  } catch {
+    return false;
+  }
+  let bits;
+  try {
+    bits = await pbkdf2(password, salt, iterations);
+  } catch {
+    return false;
+  }
+  if (bits.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < bits.length; i++) diff |= bits[i] ^ expected[i];
+  return diff === 0;
+}
+
+function userCookie(request) {
+  const raw = (request.headers.get('Cookie') || '').split(/; */);
+  const part = raw.find((item) => item.startsWith(USER_COOKIE + '='));
+  return part ? part.slice(USER_COOKIE.length + 1) : '';
+}
+
+/* updated_at을 서명에 넣어, 비밀번호를 바꾸면 그 전에 발급한 로그인이 모두 풀립니다. */
+function sessionStamp(user) {
+  const ms = Date.parse(String(user.updated_at || ''));
+  return (Number.isFinite(ms) ? ms : 0).toString(36);
+}
+
+async function userSessionToken(user, secret) {
+  const expiry = Math.floor(Date.now() / 1000) + USER_SESSION_SECONDS;
+  const payload = expiry + '.' + user.id + '.' + sessionStamp(user);
+  const signature = await sessionSignature('user:' + payload, secret);
+  return payload + '.' + signature;
+}
+
+function withUserSession(jsonData, token, maxAge) {
+  const response = json(jsonData);
+  response.headers.set('Set-Cookie', USER_COOKIE + '=' + token +
+    '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + maxAge);
+  return response;
+}
+
+/* 쿠키 → 회원 행. 서명·만료·updated_at이 모두 맞아야 인정합니다. */
+async function currentUser(request, env) {
+  if (!env.ADMIN_SESSION_SECRET || !env.ORDERS_DB) return null;
+  const token = /^(\d{10})\.([a-f0-9-]{36})\.([a-z0-9]{1,16})\.([a-f0-9]{64})$/.exec(userCookie(request));
+  if (!token || Number(token[1]) <= Date.now() / 1000) return null;
+  const expected = await sessionSignature('user:' + token[1] + '.' + token[2] + '.' + token[3], env.ADMIN_SESSION_SECRET);
+  if (!await secretMatches(token[4], expected)) return null;
+  try {
+    const row = await env.ORDERS_DB.prepare(
+      'SELECT id, name, phone, updated_at FROM users WHERE id = ?'
+    ).bind(token[2]).first();
+    if (!row || sessionStamp(row) !== token[3]) return null;
+    return row;
+  } catch {
+    return null;
+  }
+}
+
+function publicUser(user) {
+  return user ? { id: user.id, name: user.name, phone: user.phone } : null;
+}
+
+async function readJson(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
 async function sessionSignature(value, secret) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -114,7 +235,7 @@ function validOrder(order) {
     order.total === order.subtotal + order.fee;
 }
 
-async function saveOrder(request, env) {
+async function saveOrder(request, env, user) {
   const body = await request.json().catch(() => null);
   const order = body?.order;
   if (!validOrder(order)) return json({ ok: false, error: 'bad_request' }, 400);
@@ -125,13 +246,14 @@ async function saveOrder(request, env) {
   const orderItems = items.map(({ code, name, unit, qty, price, line }) =>
     ({ code, name, unit, qty, price, line }));
   const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
-    subtotal, fee, feeLabel, total, depositAmount, island: island === true };
+    subtotal, fee, feeLabel, total, depositAmount, island: island === true,
+    memberId: user.id, memberName: user.name };
   const serialized = JSON.stringify(record);
   const createdAt = new Date().toISOString();
   try {
     await env.ORDERS_DB.prepare(
-      'INSERT INTO orders (id, created_at, body) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING'
-    ).bind(id, createdAt, serialized).run();
+      'INSERT INTO orders (id, created_at, body, user_id) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING'
+    ).bind(id, createdAt, serialized, user.id).run();
     const saved = await env.ORDERS_DB.prepare('SELECT body, created_at FROM orders WHERE id = ?').bind(id).first();
     if (!saved || saved.body !== serialized) return json({ ok: false, error: 'order_conflict' }, 409);
     return json({ ok: true, id, createdAt: saved.created_at, ...info });
@@ -225,6 +347,107 @@ async function catalogMenu(request, env) {
   }
 }
 
+/* ---------- 회원 가입 / 로그인 / 로그아웃 / 내 정보 ---------- */
+async function registerUser(request, env) {
+  if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
+  const body = await readJson(request);
+  const name = body && typeof body.name === 'string' ? body.name.trim() : '';
+  const phone = normalizePhone(body && body.phone);
+  const password = body && typeof body.password === 'string' ? body.password : '';
+  if (!name || name.length > 40) return json({ ok: false, error: 'invalid_name' }, 400);
+  if (!PHONE_PATTERN.test(phone)) return json({ ok: false, error: 'invalid_phone' }, 400);
+  if (password.length < 6 || password.length > 100) return json({ ok: false, error: 'weak_password' }, 400);
+  if (!env.ORDERS_DB || !env.ADMIN_SESSION_SECRET) return json({ ok: false, error: 'auth_unavailable' }, 503);
+  try {
+    const existing = await env.ORDERS_DB.prepare('SELECT id FROM users WHERE phone = ?').bind(phone).first();
+    if (existing) return json({ ok: false, error: 'phone_exists' }, 409);
+    const now = new Date().toISOString();
+    const user = { id: crypto.randomUUID(), name, phone, updated_at: now };
+    const hash = await hashPassword(password);
+    try {
+      await env.ORDERS_DB.prepare(
+        'INSERT INTO users (id, phone, name, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+      ).bind(user.id, phone, name, hash, now, now).run();
+    } catch {
+      /* 같은 번호가 동시에 들어오면 UNIQUE 제약에 걸립니다. */
+      const raced = await env.ORDERS_DB.prepare('SELECT id FROM users WHERE phone = ?').bind(phone).first().catch(() => null);
+      return json({ ok: false, error: raced ? 'phone_exists' : 'auth_unavailable' }, raced ? 409 : 503);
+    }
+    const token = await userSessionToken(user, env.ADMIN_SESSION_SECRET);
+    return withUserSession({ ok: true, user: publicUser(user) }, token, USER_SESSION_SECONDS);
+  } catch {
+    return json({ ok: false, error: 'auth_unavailable' }, 503);
+  }
+}
+
+async function loginUser(request, env) {
+  if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
+  const body = await readJson(request);
+  const phone = normalizePhone(body && body.phone);
+  const password = body && typeof body.password === 'string' ? body.password : '';
+  if (!PHONE_PATTERN.test(phone) || !password) return json({ ok: false, error: 'invalid_credentials' }, 401);
+  if (!env.ORDERS_DB || !env.ADMIN_SESSION_SECRET) return json({ ok: false, error: 'auth_unavailable' }, 503);
+  try {
+    const row = await env.ORDERS_DB.prepare(
+      'SELECT id, name, phone, password_hash, updated_at FROM users WHERE phone = ?'
+    ).bind(phone).first();
+    if (!row || !await verifyPassword(password, row.password_hash)) {
+      return json({ ok: false, error: 'invalid_credentials' }, 401);
+    }
+    const token = await userSessionToken(row, env.ADMIN_SESSION_SECRET);
+    return withUserSession({ ok: true, user: publicUser(row) }, token, USER_SESSION_SECONDS);
+  } catch {
+    return json({ ok: false, error: 'auth_unavailable' }, 503);
+  }
+}
+
+function logoutUser() {
+  return withUserSession({ ok: true, user: null }, '', 0);
+}
+
+async function meUser(request, env) {
+  const user = await currentUser(request, env);
+  return json({ ok: true, user: publicUser(user) });
+}
+
+/* ---------- 운영방: 회원 비밀번호 초기화 ---------- */
+function randomPassword() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += String(bytes[i] % 10);
+  return out;
+}
+
+async function adminResetUserPassword(request, env) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+  if (!sameOrigin(request) || !await isAdmin(request, env)) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  if (!env.ORDERS_DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  const body = await readJson(request);
+  const phone = normalizePhone(body && body.phone);
+  if (!PHONE_PATTERN.test(phone)) return json({ ok: false, error: 'invalid_phone' }, 400);
+  const custom = body && typeof body.password === 'string' ? body.password.trim() : '';
+  if (custom && (custom.length < 6 || custom.length > 100)) {
+    return json({ ok: false, error: 'weak_password' }, 400);
+  }
+  try {
+    const row = await env.ORDERS_DB.prepare(
+      'SELECT id, name, phone FROM users WHERE phone = ?'
+    ).bind(phone).first();
+    if (!row) return json({ ok: false, error: 'user_not_found' }, 404);
+    const temporaryPassword = custom || randomPassword();
+    const hash = await hashPassword(temporaryPassword);
+    const updated = new Date().toISOString();
+    await env.ORDERS_DB.prepare(
+      'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?'
+    ).bind(hash, updated, row.id).run();
+    return json({ ok: true, user: publicUser(row), temporaryPassword });
+  } catch {
+    return json({ ok: false, error: 'storage_unavailable' }, 503);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -232,11 +455,33 @@ export default {
 
     if (path === '/api/catalog-menu') return catalogMenu(request, env);
 
-    /* ---------- 주문 접수 → 입금 계좌 안내 ---------- */
+    /* ---------- 회원 인증 ---------- */
+    if (path === '/api/auth/me') {
+      if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
+      return meUser(request, env);
+    }
+    if (path === '/api/auth/register') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+      return registerUser(request, env);
+    }
+    if (path === '/api/auth/login') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+      return loginUser(request, env);
+    }
+    if (path === '/api/auth/logout') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+      if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
+      return logoutUser();
+    }
+    if (path === '/api/admin-reset-user-password') return adminResetUserPassword(request, env);
+
+    /* ---------- 주문 접수 → 입금 계좌 안내 (회원 로그인 필수) ---------- */
     if (path === '/api/order') {
       if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
       if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
-      return saveOrder(request, env);
+      const member = await currentUser(request, env);
+      if (!member) return json({ ok: false, error: 'login_required' }, 401);
+      return saveOrder(request, env, member);
     }
     if (path === '/api/admin-orders') return manageOrders(request, env);
     if (path === '/api/admin-session') {

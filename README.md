@@ -58,3 +58,16 @@
 - 운영방에 로그인한 뒤 **카탈로그 메뉴**에서 메뉴 이름과 순서를 바꾸고 계절 메뉴를 숨기거나 다시 표시할 수 있습니다. **사이트에 저장**을 누르면 손님 화면에도 적용됩니다.
 - **함께 보여줄 상품번호**에 이미 등록한 상품번호를 쉼표로 구분해 입력하면 해당 메뉴에 함께 표시됩니다. 현재 상품 등록 화면에서 선택한 분류도 목록에 사용됩니다.
 - 첫 화면의 기본 메뉴는 정적 파일에 포함됩니다. 저장한 변경은 다음 페이지 로드 때 서버에서 불러옵니다. 방문자가 보는 메뉴를 바꾸는 기능이며, 기존 상품 등록 화면의 브라우저 전용 상품 저장과는 별개입니다.
+
+### 회원 로그인 · 10초 회원가입 (2026-12-17)
+
+- 둘러보기와 장바구니는 로그인 없이 쓸 수 있고, **주문 접수(`POST /api/order`)만 회원 로그인이 필요**합니다.
+- 기존 D1 `joang-orders`에 `users-schema.sql`을 적용합니다(`users` 테이블 생성 + `orders.user_id` 컬럼 추가).
+- API
+  - `POST /api/auth/register` — `{name, phone, password}`. 번호는 숫자만 정규화해 저장, 비밀번호는 PBKDF2-SHA256(랜덤 salt) 해시. 가입 즉시 `joang_user_session` 쿠키 발급.
+  - `POST /api/auth/login` — `{phone, password}` → 세션 쿠키 발급.
+  - `POST /api/auth/logout` — 쿠키 삭제.
+  - `GET /api/auth/me` — `{ok, user:{id,name,phone}}`, 비로그인이면 `user: null`.
+  - `POST /api/order` — 회원 세션이 없으면 `401 {error:"login_required"}`. 저장되는 주문에 `user_id`를 함께 남긴다.
+  - `POST /api/admin-reset-user-password` — 운영방 세션 필요. `{phone, password?}` → 새 비밀번호(비우면 8자리 자동)로 재설정해 돌려준다.
+- 세션 쿠키(`joang_user_session`)는 `ADMIN_SESSION_SECRET`으로 HMAC 서명하고 `updated_at`을 서명에 넣어, 비밀번호를 바꾸면 그 전 로그인은 자동으로 풀린다. 유효기간 30일.
