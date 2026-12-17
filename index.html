@@ -567,6 +567,12 @@
 
     /* 상품 상세 */
     .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
     .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
     .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
@@ -733,176 +739,12 @@
 
     /* 상품 상세 */
     .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
-    .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
-    .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-    .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
-    .detail-text { font-size: 13px; color: #4a5568; line-height: 1.8; white-space: pre-line; word-break: keep-all; }
-    .detail-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
-
-    /* 페이지 뷰 (주문서·완료·운영방) */
-    .page-view { min-height: 100vh; background: var(--bg); }
-    .page-head { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
-    .page-head h2 { font-size: 16px; font-weight: 800; }
-    .btn-back { border: 1px solid var(--border); background: #fff; border-radius: 20px; padding: 7px 12px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: #4a5568; cursor: pointer; }
-    .page-body { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(44px + env(safe-area-inset-bottom, 0px)); }
-
-    .panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
-    .panel-title { font-size: 14px; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; word-break: keep-all; }
-    .os-line { display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 12.5px; padding: 7px 0; border-bottom: 1px dashed var(--border-light); }
-    .os-line:last-of-type { border-bottom: none; }
-    .os-name { color: #2d3748; word-break: keep-all; }
-    .os-qty { color: var(--text-muted); font-size: 11.5px; margin-top: 2px; }
-    .os-price { font-weight: 700; white-space: nowrap; }
-    .os-total { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13.5px; font-weight: 800; }
-    .os-total span:last-child { color: var(--primary); }
-
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12.5px; font-weight: 700; color: #4a5568; margin-bottom: 5px; }
-    .field input[type=text], .field input[type=tel], .field input[type=number], .field input[type=password], .field textarea, .field select {
-      width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px;
-      font-family: inherit; font-size: 14px; background: #fff; color: var(--text); outline: none;
-    }
-    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--primary); }
-    .field textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
-    .field .hint { font-size: 11px; color: #9aa5b1; margin-top: 4px; line-height: 1.5; }
-    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .check-line { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #4a5568; line-height: 1.6; background: #f8f6f3; border-radius: 10px; padding: 11px 12px; cursor: pointer; }
-    .check-line input { margin-top: 3px; flex: none; }
-    .form-error { display: none; background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; border-radius: 9px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px; line-height: 1.6; }
-    .form-error.show { display: block; }
-
-    /* 주문 완료 */
-    .done-icon { font-size: 44px; text-align: center; margin: 6px 0 10px; }
-    .done-title { text-align: center; font-size: 19px; font-weight: 800; margin-bottom: 6px; }
-    .done-sub { text-align: center; font-size: 12.5px; color: var(--text-muted); margin-bottom: 18px; line-height: 1.7; }
-    .done-amount { background: #fdf6ec; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 14px; }
-    .done-amount .label { font-size: 12px; color: #8a7355; }
-    .done-amount .value { font-size: 26px; font-weight: 900; color: var(--primary); margin-top: 4px; }
-    .acct-cards { display: grid; gap: 8px; }
-    .acct-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; text-align: left; width: 100%; font-family: inherit; }
-    .acct-card:active { border-color: var(--primary); }
-    .acct-bank { font-size: 12px; font-weight: 800; color: var(--primary); }
-    .acct-num { font-size: 14px; font-weight: 800; letter-spacing: .3px; color: #2d3748; margin-top: 2px; }
-    .acct-copy { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
-    .worker-note { font-size: 11.5px; color: #8a7355; background: #fffdf5; border: 1px dashed #e6c98f; border-radius: 10px; padding: 11px 12px; line-height: 1.7; margin-top: 12px; word-break: keep-all; }
-
-    /* 운영방 */
-    .admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-    .admin-tab { border: 1px solid var(--border); background: #fff; border-radius: 20px; padding: 8px 13px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
-    .admin-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .admin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .admin-table th, .admin-table td { border-bottom: 1px solid var(--border-light); padding: 7px 6px; text-align: left; vertical-align: middle; }
-    .admin-table th { font-size: 11px; color: var(--text-muted); font-weight: 700; background: #faf8f6; white-space: nowrap; }
-    .admin-table input[type=text], .admin-table input[type=number] { width: 100%; min-width: 70px; padding: 6px 7px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 12px; }
-    .admin-table select { padding: 6px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 12px; }
-    .mini-btn { border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 11.5px; font-weight: 700; color: #4a5568; cursor: pointer; }
-    .mini-btn.danger { color: #c53030; border-color: #feb2b8; }
-    .admin-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .admin-note { font-size: 11.5px; color: #8a7355; background: #fdf6ec; border-radius: 9px; padding: 10px 12px; line-height: 1.7; margin-bottom: 12px; word-break: keep-all; }
-    .gate { max-width: 380px; margin: 34px auto; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
-    .gate h3 { font-size: 17px; font-weight: 800; margin-bottom: 6px; }
-    .gate p { font-size: 12.5px; color: var(--text-muted); line-height: 1.65; margin-bottom: 14px; word-break: keep-all; }
-    .np-cat-line { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
-    .np-cat-line label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #4a5568; }
-    .admin-link { color: #6d5952; text-decoration: none; border-bottom: 1px dotted #6d5952; }
-
-    @media (max-width: 400px) {
-      .card-buy { grid-template-columns: 1fr; }
-    }
-
-    @media (max-width: 480px) {
-      .tab-btn { padding: 7px 11px; font-size: 12px; }
-      .field-row { grid-template-columns: 1fr 1fr; gap: 8px; }
-      .acct-num { font-size: 13px; }
-    }
-
-  
-    /* ===== 2026-12-14 개편: 카테고리 · 장바구니 · 주문서 · 비노출 운영방 ===== */
-    [hidden] { display: none !important; }
-    .top-bar { gap: 6px 10px; line-height: 1.5; }
-    .top-bar .sep { opacity: .55; }
-    .header-actions .cart-btn { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .header-actions .cart-btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
-    .cart-count {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-      background: #ffe6a8; color: #7a4a00; font-size: 11px; font-weight: 800; line-height: 1;
-    }
-    .cart-count.zero { background: #e8dcd4; color: #7a6257; }
-
-    .tabs { flex-wrap: wrap; overflow: visible; }
-    .tab-btn { padding: 8px 13px; font-size: 12.5px; }
-    .tab-btn .tab-count { font-size: 10px; opacity: .75; margin-left: 2px; font-weight: 700; }
-
-    .cat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: -6px 0 16px; flex-wrap: wrap; }
-    .cat-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.6; word-break: keep-all; flex: 1; min-width: 200px; }
-    .soldout-toggle {
-      display: flex; align-items: center; gap: 6px; font-size: 12px; color: #4a5568;
-      background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 6px 11px; cursor: pointer; white-space: nowrap;
-    }
-
-    .card-buy { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; margin-top: auto; }
-    .qty-select {
-      width: 100%; height: 36px; padding: 0 6px; border: 1px solid var(--border); border-radius: 7px;
-      font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); background: #fff;
-    }
-    .btn-add { height: 36px; border: none; border-radius: 7px; background: var(--primary); color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-    .btn-add:active { background: var(--primary-hover); }
-    .btn-soldout { width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 7px; background: #f1f1f1; color: #9aa5b1; font-family: inherit; font-size: 12.5px; font-weight: 700; }
-    .card-title, .card-img-wrap { cursor: pointer; }
-
-    .small-box { background: #fffdf7; border: 1px dashed #e6c98f; border-radius: 12px; padding: 16px; margin: 0 0 24px; }
-    .small-box h3 { font-size: 15px; font-weight: 800; margin-bottom: 6px; color: #7a4a00; }
-    .small-box p.small-note { font-size: 12px; color: #8a7355; line-height: 1.65; margin-bottom: 10px; word-break: keep-all; }
-    .small-list { display: grid; gap: 8px; }
-    .small-item { background: #fff; border: 1px solid #f0e3cc; border-radius: 9px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
-    .small-item .si-name { font-size: 13px; font-weight: 700; color: #2d3748; }
-    .small-item .si-code { font-size: 11px; color: #a08c84; font-weight: 700; margin-left: 6px; }
-    .small-item .si-note { font-size: 11.5px; color: #8a7355; margin-top: 3px; line-height: 1.5; }
-    .small-item .si-qty { font-size: 12px; font-weight: 800; color: var(--primary); white-space: nowrap; }
-
-    .empty-state {
-      text-align: center; padding: 44px 18px; color: #9aa5b1; font-size: 13.5px; line-height: 1.8;
-      background: #fff; border: 1px dashed var(--border); border-radius: 12px; margin-bottom: 24px;
-    }
-
-    /* 장바구니 드로어 */
-    .cart-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1200; opacity: 0; pointer-events: none; transition: opacity .2s; }
-    .cart-overlay.active { opacity: 1; pointer-events: auto; }
-    .cart-drawer {
-      position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100%); background: #fcfbf9; z-index: 1210;
-      display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0,0,0,.14);
-      transform: translateX(105%); transition: transform .24s ease;
-    }
-    .cart-drawer.open { transform: translateX(0); }
-    .cart-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #fff; }
-    .cart-head h2 { font-size: 16px; font-weight: 800; }
-    .cart-body { flex: 1; overflow-y: auto; padding: 12px 16px; }
-    .cart-empty { text-align: center; color: #9aa5b1; font-size: 13px; padding: 40px 10px; line-height: 1.8; }
-    .cart-item { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 9px; }
-    .cart-thumb { width: 54px; height: 54px; border-radius: 7px; object-fit: cover; background: #f7fafc; }
-    .ci-name { font-size: 12.5px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
-    .ci-unit { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-    .ci-right { text-align: right; }
-    .ci-price { font-size: 13px; font-weight: 800; color: var(--primary); white-space: nowrap; }
-    .ci-qty { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
-    .ci-qty button { width: 24px; height: 24px; border: 1px solid var(--border); background: #fff; border-radius: 6px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; line-height: 1; }
-    .ci-qty span { font-size: 12px; font-weight: 700; min-width: 40px; text-align: center; }
-    .ci-remove { border: none; background: none; color: #c0a8a0; font-size: 11px; cursor: pointer; text-decoration: underline; margin-top: 7px; padding: 0; }
-    .cart-foot { border-top: 1px solid var(--border); background: #fff; padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
-    .island-row { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; color: #4a5568; margin-bottom: 10px; cursor: pointer; line-height: 1.5; }
-    .island-row input { margin-top: 3px; }
-    .tot-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: #4a5568; }
-    .tot-row strong { color: var(--text); }
-    .tot-grand { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 8px; margin-bottom: 12px; font-size: 14px; font-weight: 800; }
-    .tot-grand .amount { font-size: 19px; color: var(--primary); }
-    .btn-wide { width: 100%; padding: 13px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
-    .btn-wide:active { background: var(--primary-hover); }
-    .btn-wide.secondary { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
-    .ship-note { font-size: 11px; color: #8a7355; background: #fdf6ec; border-radius: 9px; padding: 9px 11px; line-height: 1.6; margin-bottom: 12px; }
-
-    /* 상품 상세 */
-    .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
     .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
     .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
@@ -1073,6 +915,188 @@
 
     /* 상품 상세 */
     .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
+    .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
+    .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
+    .detail-text { font-size: 13px; color: #4a5568; line-height: 1.8; white-space: pre-line; word-break: keep-all; }
+    .detail-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
+
+    /* 페이지 뷰 (주문서·완료·운영방) */
+    .page-view { min-height: 100vh; background: var(--bg); }
+    .page-head { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .page-head h2 { font-size: 16px; font-weight: 800; }
+    .btn-back { border: 1px solid var(--border); background: #fff; border-radius: 20px; padding: 7px 12px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: #4a5568; cursor: pointer; }
+    .page-body { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(44px + env(safe-area-inset-bottom, 0px)); }
+
+    .panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .panel-title { font-size: 14px; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; word-break: keep-all; }
+    .os-line { display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 12.5px; padding: 7px 0; border-bottom: 1px dashed var(--border-light); }
+    .os-line:last-of-type { border-bottom: none; }
+    .os-name { color: #2d3748; word-break: keep-all; }
+    .os-qty { color: var(--text-muted); font-size: 11.5px; margin-top: 2px; }
+    .os-price { font-weight: 700; white-space: nowrap; }
+    .os-total { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13.5px; font-weight: 800; }
+    .os-total span:last-child { color: var(--primary); }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 700; color: #4a5568; margin-bottom: 5px; }
+    .field input[type=text], .field input[type=tel], .field input[type=number], .field input[type=password], .field textarea, .field select {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px;
+      font-family: inherit; font-size: 14px; background: #fff; color: var(--text); outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--primary); }
+    .field textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
+    .field .hint { font-size: 11px; color: #9aa5b1; margin-top: 4px; line-height: 1.5; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check-line { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #4a5568; line-height: 1.6; background: #f8f6f3; border-radius: 10px; padding: 11px 12px; cursor: pointer; }
+    .check-line input { margin-top: 3px; flex: none; }
+    .form-error { display: none; background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; border-radius: 9px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px; line-height: 1.6; }
+    .form-error.show { display: block; }
+
+    /* 주문 완료 */
+    .done-icon { font-size: 44px; text-align: center; margin: 6px 0 10px; }
+    .done-title { text-align: center; font-size: 19px; font-weight: 800; margin-bottom: 6px; }
+    .done-sub { text-align: center; font-size: 12.5px; color: var(--text-muted); margin-bottom: 18px; line-height: 1.7; }
+    .done-amount { background: #fdf6ec; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 14px; }
+    .done-amount .label { font-size: 12px; color: #8a7355; }
+    .done-amount .value { font-size: 26px; font-weight: 900; color: var(--primary); margin-top: 4px; }
+    .acct-cards { display: grid; gap: 8px; }
+    .acct-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; text-align: left; width: 100%; font-family: inherit; }
+    .acct-card:active { border-color: var(--primary); }
+    .acct-bank { font-size: 12px; font-weight: 800; color: var(--primary); }
+    .acct-num { font-size: 14px; font-weight: 800; letter-spacing: .3px; color: #2d3748; margin-top: 2px; }
+    .acct-copy { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    .worker-note { font-size: 11.5px; color: #8a7355; background: #fffdf5; border: 1px dashed #e6c98f; border-radius: 10px; padding: 11px 12px; line-height: 1.7; margin-top: 12px; word-break: keep-all; }
+
+    /* 운영방 */
+    .admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .admin-tab { border: 1px solid var(--border); background: #fff; border-radius: 20px; padding: 8px 13px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+    .admin-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .admin-table th, .admin-table td { border-bottom: 1px solid var(--border-light); padding: 7px 6px; text-align: left; vertical-align: middle; }
+    .admin-table th { font-size: 11px; color: var(--text-muted); font-weight: 700; background: #faf8f6; white-space: nowrap; }
+    .admin-table input[type=text], .admin-table input[type=number] { width: 100%; min-width: 70px; padding: 6px 7px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 12px; }
+    .admin-table select { padding: 6px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 12px; }
+    .mini-btn { border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 11.5px; font-weight: 700; color: #4a5568; cursor: pointer; }
+    .mini-btn.danger { color: #c53030; border-color: #feb2b8; }
+    .admin-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .admin-note { font-size: 11.5px; color: #8a7355; background: #fdf6ec; border-radius: 9px; padding: 10px 12px; line-height: 1.7; margin-bottom: 12px; word-break: keep-all; }
+    .gate { max-width: 380px; margin: 34px auto; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .gate h3 { font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+    .gate p { font-size: 12.5px; color: var(--text-muted); line-height: 1.65; margin-bottom: 14px; word-break: keep-all; }
+    .np-cat-line { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+    .np-cat-line label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #4a5568; }
+    .admin-link { color: #6d5952; text-decoration: none; border-bottom: 1px dotted #6d5952; }
+
+    @media (max-width: 400px) {
+      .card-buy { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 480px) {
+      .tab-btn { padding: 7px 11px; font-size: 12px; }
+      .field-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .acct-num { font-size: 13px; }
+    }
+
+  
+    /* ===== 2026-12-14 개편: 카테고리 · 장바구니 · 주문서 · 비노출 운영방 ===== */
+    [hidden] { display: none !important; }
+    .top-bar { gap: 6px 10px; line-height: 1.5; }
+    .top-bar .sep { opacity: .55; }
+    .header-actions .cart-btn { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .header-actions .cart-btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+    .cart-count {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+      background: #ffe6a8; color: #7a4a00; font-size: 11px; font-weight: 800; line-height: 1;
+    }
+    .cart-count.zero { background: #e8dcd4; color: #7a6257; }
+
+    .tabs { flex-wrap: wrap; overflow: visible; }
+    .tab-btn { padding: 8px 13px; font-size: 12.5px; }
+    .tab-btn .tab-count { font-size: 10px; opacity: .75; margin-left: 2px; font-weight: 700; }
+
+    .cat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: -6px 0 16px; flex-wrap: wrap; }
+    .cat-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.6; word-break: keep-all; flex: 1; min-width: 200px; }
+    .soldout-toggle {
+      display: flex; align-items: center; gap: 6px; font-size: 12px; color: #4a5568;
+      background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 6px 11px; cursor: pointer; white-space: nowrap;
+    }
+
+    .card-buy { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; margin-top: auto; }
+    .qty-select {
+      width: 100%; height: 36px; padding: 0 6px; border: 1px solid var(--border); border-radius: 7px;
+      font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); background: #fff;
+    }
+    .btn-add { height: 36px; border: none; border-radius: 7px; background: var(--primary); color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .btn-add:active { background: var(--primary-hover); }
+    .btn-soldout { width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 7px; background: #f1f1f1; color: #9aa5b1; font-family: inherit; font-size: 12.5px; font-weight: 700; }
+    .card-title, .card-img-wrap { cursor: pointer; }
+
+    .small-box { background: #fffdf7; border: 1px dashed #e6c98f; border-radius: 12px; padding: 16px; margin: 0 0 24px; }
+    .small-box h3 { font-size: 15px; font-weight: 800; margin-bottom: 6px; color: #7a4a00; }
+    .small-box p.small-note { font-size: 12px; color: #8a7355; line-height: 1.65; margin-bottom: 10px; word-break: keep-all; }
+    .small-list { display: grid; gap: 8px; }
+    .small-item { background: #fff; border: 1px solid #f0e3cc; border-radius: 9px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .small-item .si-name { font-size: 13px; font-weight: 700; color: #2d3748; }
+    .small-item .si-code { font-size: 11px; color: #a08c84; font-weight: 700; margin-left: 6px; }
+    .small-item .si-note { font-size: 11.5px; color: #8a7355; margin-top: 3px; line-height: 1.5; }
+    .small-item .si-qty { font-size: 12px; font-weight: 800; color: var(--primary); white-space: nowrap; }
+
+    .empty-state {
+      text-align: center; padding: 44px 18px; color: #9aa5b1; font-size: 13.5px; line-height: 1.8;
+      background: #fff; border: 1px dashed var(--border); border-radius: 12px; margin-bottom: 24px;
+    }
+
+    /* 장바구니 드로어 */
+    .cart-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1200; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .cart-overlay.active { opacity: 1; pointer-events: auto; }
+    .cart-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100%); background: #fcfbf9; z-index: 1210;
+      display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0,0,0,.14);
+      transform: translateX(105%); transition: transform .24s ease;
+    }
+    .cart-drawer.open { transform: translateX(0); }
+    .cart-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #fff; }
+    .cart-head h2 { font-size: 16px; font-weight: 800; }
+    .cart-body { flex: 1; overflow-y: auto; padding: 12px 16px; }
+    .cart-empty { text-align: center; color: #9aa5b1; font-size: 13px; padding: 40px 10px; line-height: 1.8; }
+    .cart-item { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 9px; }
+    .cart-thumb { width: 54px; height: 54px; border-radius: 7px; object-fit: cover; background: #f7fafc; }
+    .ci-name { font-size: 12.5px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
+    .ci-unit { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .ci-right { text-align: right; }
+    .ci-price { font-size: 13px; font-weight: 800; color: var(--primary); white-space: nowrap; }
+    .ci-qty { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+    .ci-qty button { width: 24px; height: 24px; border: 1px solid var(--border); background: #fff; border-radius: 6px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; line-height: 1; }
+    .ci-qty span { font-size: 12px; font-weight: 700; min-width: 40px; text-align: center; }
+    .ci-remove { border: none; background: none; color: #c0a8a0; font-size: 11px; cursor: pointer; text-decoration: underline; margin-top: 7px; padding: 0; }
+    .cart-foot { border-top: 1px solid var(--border); background: #fff; padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .island-row { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; color: #4a5568; margin-bottom: 10px; cursor: pointer; line-height: 1.5; }
+    .island-row input { margin-top: 3px; }
+    .tot-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: #4a5568; }
+    .tot-row strong { color: var(--text); }
+    .tot-grand { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 8px; margin-bottom: 12px; font-size: 14px; font-weight: 800; }
+    .tot-grand .amount { font-size: 19px; color: var(--primary); }
+    .btn-wide { width: 100%; padding: 13px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .btn-wide:active { background: var(--primary-hover); }
+    .btn-wide.secondary { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .ship-note { font-size: 11px; color: #8a7355; background: #fdf6ec; border-radius: 9px; padding: 9px 11px; line-height: 1.6; margin-bottom: 12px; }
+
+    /* 상품 상세 */
+    .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
     .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
     .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
@@ -1255,6 +1279,12 @@
 
     /* 상품 상세 */
     .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
     .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
     .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
@@ -1438,6 +1468,12 @@
 
     /* 상품 상세 */
     .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
     .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
     .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
@@ -1621,6 +1657,12 @@
 
     /* 상품 상세 */
     .detail-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; background: #f7fafc; }
+    .detail-img.gallery-main { max-height: 440px; object-fit: contain; background: #faf5f0; cursor: zoom-in; }
+    .detail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: -4px 0 12px; -webkit-overflow-scrolling: touch; }
+    .detail-thumb { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f7fafc; cursor: pointer; }
+    .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-thumb.active { border-color: var(--primary); }
+    .detail-photo-count { font-size: 11.5px; color: var(--text-muted); margin: -6px 0 10px; }
     .detail-price { font-size: 20px; font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
     .detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .detail-meta span { font-size: 11.5px; background: #faf5f0; color: var(--accent); padding: 4px 9px; border-radius: 6px; }
@@ -3086,7 +3128,7 @@
     'use strict';
 
     /* ---------- 상수 ---------- */
-    var CATALOG_VERSION = '2026-12-14';
+    var CATALOG_VERSION = '2026-12-17';
     var CATALOG_KEY = 'joang.catalog.v1';
     var CART_KEY = 'joang.cart.v1';
     var CONFIG_KEY = 'joang.config.v1';
@@ -3120,17 +3162,27 @@
     var menuDirty = false;
 
     var CATALOG_META = {
-      'R271':  { cats: ['new', 'winter', 'best', 'pick'], bulky: false, sort: 1 },
-      'A.833': { cats: ['new', 'winter', 'best'],         bulky: true,  sort: 2 },
-      'D53':   { cats: ['new', 'winter', 'pick'],         bulky: false, sort: 3 },
-      'R182':  { cats: ['new', 'winter', 'best'],         bulky: false, sort: 4 },
-      'S240':  { cats: ['new', 'winter', 'pick'],         bulky: false, sort: 5 },
-      'H54':   { cats: ['new', 'winter', 'best'],         bulky: false, sort: 6 },
-      'G26':   { cats: ['new', 'knit', 'small'],        bulky: false, sort: 7 },
-      '701a':  { cats: ['new', 'knit', 'best'],         bulky: false, sort: 8 },
-      '4a':    { cats: ['notion'],                        bulky: false, sort: 9 },
-      'R264':  { cats: ['notion', 'winter'],              bulky: false, sort: 10 },
-      '850':   { cats: ['notion'],                        bulky: false, sort: 11 }
+      'U210':  { cats: ['new', 'wool', 'winter'],               bulky: false, sort: 1 },
+      'U206':  { cats: ['new', 'corduroy', 'notion'],           bulky: false, sort: 2 },
+      'U205':  { cats: ['new', 'corduroy', 'notion'],           bulky: false, sort: 3 },
+      'U127':  { cats: ['new', 'wool', 'winter'],               bulky: false, sort: 4 },
+      'U208':  { cats: ['new', 'corduroy', 'pick'],             bulky: false, sort: 5 },
+      'U209':  { cats: ['new', 'corduroy', 'pick'],             bulky: false, sort: 6 },
+      'W36':   { cats: ['new', 'cotton'],                       bulky: false, sort: 7 },
+      'J176':  { cats: ['new', 'cotton'],                       bulky: false, sort: 8 },
+      'H953':  { cats: ['new', 'cotton'],                       bulky: false, sort: 9 },
+      'F212':  { cats: ['new', 'corduroy', 'winter', 'pick'],   bulky: true,  sort: 10 },
+      '850':   { cats: ['notion'],                              bulky: false, sort: 101 },
+      'A.833': { cats: ['new', 'winter', 'best'],               bulky: true,  sort: 102 },
+      'R271':  { cats: ['new', 'winter', 'best', 'pick'],       bulky: false, sort: 103 },
+      '4a':    { cats: ['notion'],                              bulky: false, sort: 104 },
+      'D53':   { cats: ['new', 'winter', 'pick'],               bulky: false, sort: 105 },
+      'R182':  { cats: ['new', 'winter', 'best'],               bulky: false, sort: 106 },
+      'S240':  { cats: ['new', 'winter', 'pick'],               bulky: false, sort: 107 },
+      'H54':   { cats: ['new', 'winter', 'best'],               bulky: false, sort: 108 },
+      'G26':   { cats: ['new', 'knit', 'small'],                bulky: false, sort: 109 },
+      '701a':  { cats: ['new', 'knit', 'best'],                 bulky: false, sort: 110 },
+      'R264':  { cats: ['notion', 'winter'],                    bulky: false, sort: 111 }
     };
 
     var SMALL_STOCK = [
@@ -3140,7 +3192,7 @@
       { code: 'R224', name: '럭셔리함 물씬 !밍크퍼 (블랙)',       qty: '3마 7치 1셋',                note: '3마7치 셋 재고 1 · 3마셋은 품절 처리',        date: '2026-12-14' }
     ];
 
-    var defaultProducts = [{"order": 1, "code": "850", "name": "850. 열펜 (블랙.레드.블루)", "name_short": "열펜 (블랙·레드·블루)", "category": "부자재", "category_path": "부자재 > 재단·표시 도구", "price": 2500, "price_unit": "1개", "price_note": "1개 2,500원 (색상 3종 동일)", "sale_price": null, "width_cm": null, "material": "일제 PILOT 프릭션펜(열에 의해 지워지는 잉크)", "summary": "다림질하면 표시가 깨끗하게 사라지는 원단 표시용 펜. 사인펜 정도 굵기로 선명하고 블랙·레드·블루 3색.", "detail": "열에 의해 지워지는 펜입니다. 일제 PILOT에서 나온 프릭션펜으로 원단에 표시한 후 다림질하면 깨끗하게 지워집니다. 사인펜 정도 굵기 심으로 선명하게 잘 보이고 블랙·레드·블루 3종류입니다. 뚜껑으로 문질러도 지워지지만 마찰로 천이 손상될 수 있으니 주의해야 합니다. 계속 재입고하는 부자재입니다.", "colors": ["블랙", "레드", "블루"], "stock_note": "계속 재입고하는 부자재(수량 표기 없음)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12564, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12564", "posted_date": "2026-12-09", "views": 96, "image": "images/850.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/3d25873cec83f6ecf7c351f0f674f2f562294eaf", "image_note": "게시글 첫 사진(3색 펜 실물)"}, {"order": 2, "code": "A.833", "name": "A.833덤블뽀글 원단/sale", "name_short": "덤블뽀글 원단 (브라운) — sale", "category": "신상품", "category_path": "원단 > 뽀글이·기모", "price": 6000, "price_unit": "1마", "price_note": "1마 6,000원 / 세일: 2마 10,500원, 3마 15,600원", "sale_price": 6000, "width_cm": 157, "material": "덤블 뽀글 원단(뒷면 다이마루 면 처리) — 원문에 혼용률 표기 없음", "summary": "아우터용으로 두툼하고 힘 있는 뽀글이. 브랜드 의류업체 뽀글이 점퍼로 출시됐던 원단이고, 뒷면이 다이마루 처리돼 안감 없이 단면으로 만들어도 됩니다.", "detail": "원단폭 약 157cm. 올해 유행하는 뽀글이 점퍼용으로 두툼하고 힘이 있어 아우터로 좋습니다. 브랜드 의류업체 뽀글이 점퍼로 출시됐던 원단입니다. 아래 사진처럼 뒷면도 다이마루면 처리가 되어 있어 숭덩숭덩하지 않아 안감 없이 단면으로 만드셔도 좋습니다. 한 롤 덩치가 큰데 두툼하다 보니 실제 수량은 적습니다(15마쯤). 시중가 10,000~12,000원대 이상. 부피가 나가서 택배비는 4,000원입니다.", "colors": ["브라운(뽀글)"], "stock_note": "약 15마", "shipping_note": "부피가 커서 택배비 4,000원(쿠팡 등록 시 묶음배송 불가로 처리)", "cafe_post_id": 12563, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12563", "posted_date": "2026-12-09", "views": 103, "image": "images/A833.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/53d65fcc29c39a1fdde539910abc84dbe12bf009", "image_note": "게시글 첫 사진(원단으로 만든 뽀글이 점퍼 착용컷)", "image_alt": "images/A833-detail.jpg", "image_alt_note": "게시글 두 번째 사진(같은 원단 점퍼의 디테일 컷)"}, {"order": 3, "code": "R271", "name": "R271.핸드메이드 순모 이중지 (모카)", "name_short": "핸드메이드 순모 이중지 (모카)", "category": "신상품", "category_path": "원단 > 울·코트지·핸드메이드", "price": 17000, "price_unit": "1마", "price_note": "1마 17,000원", "sale_price": null, "width_cm": 154, "material": "캐시미어 함유 순모(울) 이중지 — 의류업체 샘플실 원단, 혼용률 수치는 원문 미표기", "summary": "의류업체 샘플실에서 나온 캐시미어 함유 순모 이중지. 차르르한 윤기와 가볍고 포근한 촉감으로 고급 코트·망토에 맞습니다.", "detail": "원단의 차르르함이나 윤기가 사진에 담기지 않아 여러 장 찍어도 잘 나오지 않는다고 합니다. 이중지는 의류업체 샘플실에서 나와 품질이 아주 좋습니다. 시중 35,000~45,000원(50,000원 넘는 것도 있음)에 판매되는 캐시미어 함유 순모 이중지입니다. 원단폭 약 154cm. 작품으로 만들면 원색이 아니어서 고급지고, 차르르한 윤기와 가볍고 포근한 느낌이 좋습니다.", "colors": ["모카"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12562, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12562", "posted_date": "2026-12-09", "views": 103, "image": "images/R271.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/8333be9f6af170158b6bbae09833a13117184c29", "image_note": "게시글 첫 사진(원단 실물 접힌 컷)"}, {"order": 4, "code": "4a", "name": "4a. 트윌안감(1~7)", "name_short": "트윌안감 (7색)", "category": "부자재", "category_path": "부자재 > 안감", "price": 2500, "price_unit": "1마", "price_note": "1마 2,500원 (7색 동일)", "sale_price": null, "width_cm": null, "material": "안감 전문 외국회사와 기술제휴해 만든 트윌 안감 — 원문에 혼용률·폭 표기 없음", "summary": "브랜드 의류업체 안감으로 들어가는 트윌 안감. 결이 부드러우면서도 적당한 힘이 있어 자켓·트렌치·코트·점퍼 안감에 좋습니다. 7가지 색.", "detail": "안감 전문 외국회사와 기술제휴해서 만든 안감입니다. 브랜드 의류 업체들 안감으로 선택되어 나가는 상품입니다. 자켓이나 트렌치, 코트, 점퍼 등 공들여 바느질해서 멋지게 만들었는데 안감 품질이 나쁘면 겉옷 품격이 달라질 수 있습니다. 결이 상당히 부드러우면서도 적당히 힘도 있고 흐느적거리지 않습니다. 색상: 1.옅은 카멜 2.블랙 3.오트밀 4.옅은 브라운 5.모카 6.아이보리 7.진한 커피.", "colors": ["1.옅은 카멜", "2.블랙", "3.오트밀", "4.옅은 브라운", "5.모카", "6.아이보리", "7.진한 커피"], "stock_note": "색상별 재고(원문 수량 표기 없음). 쿠팡 등록 시 색상별 30마로 등록한 이력 있음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12561, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12561", "posted_date": "2026-12-09", "views": 84, "image": "images/4a.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/fc56e3ebb80e3fef56040ad5267f94eaa0309c73", "image_note": "게시글 첫 사진(7색 안감을 쌓아 놓은 컷)"}, {"order": 5, "code": "D53", "name": "D53.핸드메이드 순모 이중지 (짙은 네이비)", "name_short": "핸드메이드 순모 이중지 (짙은 네이비)", "category": "신상품", "category_path": "원단 > 울·코트지·핸드메이드", "price": 18000, "price_unit": "1마", "price_note": "1마 18,000원", "sale_price": null, "width_cm": 150, "material": "캐시미어 함유 순모 핸드메이드 이중지 — 의류업체 샘플실 원단, 혼용률 수치는 원문 미표기", "summary": "의류업체 샘플실의 캐시미어 함유 순모 이중지. 차르르한 윤기와 가볍고 포근한 느낌으로 고급 코트·망토용이며 수량이 적습니다.", "detail": "원단의 차르르함이나 윤기가 사진에 잘 담기지 않습니다. 이중지는 의류업체 샘플실에서 나와 품질이 아주 좋고 수량이 적은 게 아쉽습니다. 시중 35,000~45,000원(50,000원 넘는 것도 있음)에 판매되는 캐시미어 함유 순모 핸드메이드 이중지입니다. 원단폭 약 150cm. 수량: 3마 2셋, 2마 2셋, 1마 2셋, 4마 1셋, 1마반 1셋.", "colors": ["짙은 네이비"], "stock_note": "3마 2셋·2마 2셋·1마 2셋·4마 1셋·1.5마 1셋 (쿠팡 등록 시 재고 13)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12560, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12560", "posted_date": "2026-12-09", "views": 100, "image": "images/D53.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/a9c8a323afc41d2263128cb8158962fb2aa6b74f", "image_note": "게시글 첫 사진(원단 실물 컷)"}, {"order": 6, "code": "R182", "name": "R182.핸드메이드 순모 이중지 (먹그레이헤링본)", "name_short": "핸드메이드 순모 이중지 (먹그레이 헤링본)", "category": "신상품", "category_path": "원단 > 울·코트지·핸드메이드", "price": 22900, "price_unit": "1마", "price_note": "1마 22,900원", "sale_price": null, "width_cm": 155, "material": "캐시미어·알파카 함유 고급 순모 이중지 — 의류업체 샘플실 원단, 혼용률 수치는 원문 미표기", "summary": "캐시미어와 알파카가 함유된 고급 순모 이중지. 도톰하고 폭신하면서도 두께에 비해 놀랄 만큼 가볍습니다.", "detail": "사진보다 실물이 훨씬 고급스럽고 예쁜 원단입니다. 원단 특유의 차르르한 윤기와 부드러운 느낌이 사진에 다 담기지 않습니다. 의류업체 샘플실에서 나온 캐시미어와 알파카가 함유된 고급 순모 이중지입니다. 도톰하고 폭신폭신하면서도 두께에 비해 놀랄 만큼 가볍고, 이중지를 갈라보면 술술 잘 갈라집니다. 오트밀이나 차콜 핸드메이드 원단을 구매하셨던 분이라면 그 부드러운 촉감을 기억하실 겁니다. 원단폭 약 155cm.", "colors": ["먹그레이 헤링본"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12559, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12559", "posted_date": "2026-12-09", "views": 101, "image": "images/R182.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/d5836930b9364421b1f3930b4ddd0e265ed8c896", "image_note": "게시글 첫 사진(원단으로 만든 코트)", "image_alt": "images/R182-detail.jpg", "image_alt_note": "게시글 두 번째 사진(원단을 접어 놓은 실물 컷)"}, {"order": 7, "code": "S240", "name": "S240. 이태리 케시미어 울 정장지(블랙)", "name_short": "이태리 케시미어 울 정장지 (블랙)", "category": "신상품", "category_path": "원단 > 정장지·울", "price": 13900, "price_unit": "1마", "price_note": "1마 13,900원", "sale_price": null, "width_cm": 159, "material": "이태리 케시미어 울 정장지(순모 울) — 혼용률 수치는 원문 미표기", "summary": "얇고 차름한 이태리 케시미어 울 정장지. 브랜드 G* 등 가을 정장 슈트·바지·원피스로 출시되는 원단입니다.", "detail": "원단폭 약 159cm. 이태리 케시미어 울 정장지 원단은 수량이 적어 방문 회원들이 보관 봉투를 보고 자꾸 탐을 낸다고 합니다. 캐시미어 울이라고 해서 털 있는 원단만 생각하지만 이렇게 얇고 차름한 정장지로도 있습니다. 브랜드 G* 등에서 가을 정장 슈트나 바지, 원피스로 출시되는 것을 많이 보셨을 겁니다. 시중 가격대는 40,000~50,000원대입니다. 순모 울은 천연섬유라 날씨에 따라 따뜻하게, 시원하게 온도 조절을 스스로 한다고 합니다.", "colors": ["블랙"], "stock_note": "수량이 적음(원문 수량 표기 없음)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12558, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12558", "posted_date": "2026-12-09", "views": 98, "image": "images/S240.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/88c291073cac66da6b5cadc789d80dcd934256a3", "image_note": "게시글 첫 사진(원단 실물 컷)"}, {"order": 8, "code": "H54", "name": "H54. 블랙 순모 울 (sale)", "name_short": "블랙 순모 울 — sale", "category": "신상품", "category_path": "원단 > 정장지·울", "price": 9900, "price_unit": "1마", "price_note": "정가 1마 11,900원 → 세일 1마 9,900원", "sale_price": 9900, "original_price": 11900, "width_cm": 154, "material": "순모(100% 울) 정장지 — 원문에 '순모울'로 표기", "summary": "얇지 않은 블랙 순모 울 정장지. 깔끔한 블랙에 살짝 윤기가 차르르 돌고, 태워도 그을음 없이 타고 재가 부스러지는 순모 특성을 확인한 원단입니다.", "detail": "원단폭 약 154cm. 사진에서 보이는 것처럼 얇지 않은 순모 울 정장지입니다. 깔끔한 블랙 색감에 살짝 윤기감이 차르르하고 고급집니다. 담당자분이 엄지척하며 태워서 보여주는데 순모 특유의 그을음 없이 쑥 타오르고 재가 한 번에 부스러집니다. 정장 한 벌, 재킷, 정장 원피스, 바지, 스커트에 좋습니다. 시중에서 사려면 가격이 높습니다. 순모 울은 천연섬유라 날씨에 따라 온도 조절을 스스로 합니다. 19마 있습니다.", "colors": ["블랙"], "stock_note": "19마", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12557, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12557", "posted_date": "2026-12-09", "views": 102, "image": "images/H54.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/d95d68ab9a89a7acc53addb2d0abbb502e01a38a", "image_note": "게시글 첫 사진(원단 실물 컷)"}, {"order": 9, "code": "G26", "name": "G26. 부드러움과 탄성좋은 삼각골지면(민트)~sale", "name_short": "삼각골지면 (민트) — sale", "category": "신상품", "category_path": "원단 > 니트·골지·다이마루", "price": 4300, "price_unit": "1마", "price_note": "1마 4,300원 / 세일(민트만): 3마 9,900원", "sale_price": 4300, "width_cm": 133, "material": "삼각골지 편직(겉면이 특양면처럼 부드러움) — 원문에 혼용률 표기 없음", "summary": "볼록한 삼각골지 조직에 스판 탄성이 좋아 잡아당겨도 늘어짐 없이 돌아오는 원단. 티셔츠·원피스·레깅스·가디건·로브에 좋고 자투리는 헤어밴드로.", "detail": "원단폭 약 133cm. 삼각형처럼 볼록 봉긋하게 골지 형태로 되어 있고 면이 특양면처럼 아주 부드럽습니다. 스판도 부드러우면서 쫀쫀해 탄성이 좋아 한참 잡아당겨도 늘어짐 없이 제자리로 돌아옵니다. 브랜드 티셔츠나 원피스, 레깅스에서 면과 탄성이 남다르다고 느끼셨을 원단입니다. 색감 3종이 모두 예쁘고 레이어드해 입기도 좋습니다. 민트색만 적게 남아 세일합니다.", "colors": ["민트"], "stock_note": "민트만 소량 남음(원래 3색)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12556, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12556", "posted_date": "2026-12-09", "views": 86, "image": "images/G26.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/f7ecdd192cfb17105a00fad24b6e6007313bcd88", "image_note": "게시글 첫 사진(민트 골지 원단)"}, {"order": 10, "code": "701a", "name": "701a. 스트라이프 쭈리면 (핑크)", "name_short": "스트라이프 쭈리면 (핑크)", "category": "신상품", "category_path": "원단 > 쭈리·헤비저지", "price": 4200, "price_unit": "1마", "price_note": "원문은 3마 12,600원(2셋)만 표기 — 1마 환산 4,200원. 쿠팡·스마트스토어에는 1마 4,500원으로 등록", "sale_price": null, "width_cm": 225, "material": "쭈리면(헤비 저지) — 원문에 혼용률 표기 없음", "summary": "폭 225cm 초대폭 스트라이프 쭈리면. 신축성과 두께가 좋고 면이 부드러워 쭈리 원피스·츄리닝·티셔츠·후드점퍼에 좋습니다.", "detail": "초~초~ 대폭 쭈리면입니다. 2마면 왠만한 것은 2벌 이상 나옵니다. 신축성도 좋고 면이 부드럽고 두께감도 좋아 요즘 유행하는 편한 쭈리 원피스부터 츄리닝, 베기바지, 티셔츠, 후드점퍼 등 편한 일상복을 만드시면 좋습니다. 신축성 있는 쭈리면 가방도 수납하기 좋다고 합니다. 레드 스트라이프와 세트해서 쿠션 커버로도 예쁩니다. 짝 시보리는 백아이보리(반마 1,500원)이고 색이 완전히 똑같지는 않습니다. 원단폭 약 225cm. 3마 12,600원, 2셋 있습니다.", "colors": ["핑크 스트라이프"], "stock_note": "3마 2셋 (쿠팡 등록 시 재고 6)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12555, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12555", "posted_date": "2026-12-09", "views": 88, "image": "images/701a.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/44bbaca25f0fd64413afa43bf4140efacdb9fe02", "image_note": "게시글 첫 사진(원단으로 만든 스트라이프 원피스 착용컷)", "image_alt": "images/701a-detail.jpg", "image_alt_note": "게시글 두 번째 사진(같은 원단 원피스의 다른 컷)"}, {"order": 11, "code": "R264", "name": "R264.블랙벨벳(심지)", "name_short": "블랙 벨벳 (뒷면 심지)", "category": "부자재", "category_path": "부자재 > 심지 / 원단 > 벨벳", "price": 5500, "price_unit": "1마", "price_note": "1마 5,500원 / 3마 15,000원", "sale_price": null, "width_cm": 144, "material": "블랙 벨벳 + 뒷면 면심지 처리 — 원문에 혼용률 표기 없음", "summary": "매끈한 블랙 벨벳 뒷면에 면심지를 붙여 각이 잘 잡히는 원단. 자켓·코트·가방·클러치에 좋습니다.", "detail": "매끈한 블랙 벨벳에 뒷면에 면심지 처리를 해서 자켓이나 코트, 가방용으로 나온 벨벳입니다. 흐물함이 없어 각도 잘 잡히고 적당히 힘도 있어 바느질하기 좋습니다. 요즘 벨벳 가방이나 클러치가 진주 끈·진주 고리 장식으로 나오는데 아주 고급스럽습니다. 자켓, 조끼, 아우터 등에 좋습니다. 원단폭 약 144cm.", "colors": ["블랙"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12554, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12554", "posted_date": "2026-12-09", "views": 95, "image": "images/R264.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/e54b7ea8890c1a71cc39030fe7fc48399c19c1ad", "image_note": "게시글 첫 사진(벨벳 실물 컷)"}];
+    var defaultProducts = [{"order": 1, "code": "U210", "name": "U210. 이태리 케시미어 울 정장지(곤색)", "name_short": "이태리 케시미어 울 정장지 (곤색)", "category": "신상품", "category_path": "원단 > 정장지·울", "price": 13900, "price_unit": "1마", "price_note": "1마 13,900원", "sale_price": null, "width_cm": 147, "material": "이태리 케시미어 울 정장지(순모 울) — 원문에 혼용률 표기 없음", "summary": "얇고 차름한 이태리 케시미어 울 정장지. 브랜드 G* 등에서 가을 정장 슈트·바지·원피스로 나오는 원단이고, 곤색 한 색입니다.", "detail": "원단폭~약 147센티\n\n(이태리 케시미어 울정장지 원단은 수량이 늘\n적어서 ㅠ 방문회원님들께서 사진만으로 보시다가\n사무실 방문하셔서 보관 회원님 봉투\n보시고는 자꾸 탐들 내셔요..ㅎㅎ )\n\n케시미어 울 이라고 해서 털있는 원단 만\n생각하지만\n\n이렇게 얇고 차름한 정장지 로도 있는건 아실듯요\n\n브랜드 G * 등에서 가을 정장슈트나 바지,원피스로\n출시 되는걸 많이 보셨을듯요\n\n\n\n정장한벌,재킷, 때론 우리도 깔끔한 정장원피스나\n\n정장 한벌이 필요 합니다만 사려고 하면 가격이 눈돌아 가죠\n\n바지나,스커트 만 해도 가격대가 .....\n\n\n깔끔하고 심플하게 만드셔요 ~~~\n\n(시중 가격대는 사오만원대 인걸 아실듯요\n차름한 이런 원단은 잘 나오지도 않고요\n\n순모 울은 천연섬유다 보니 날씨에 따라\n따뜻하게 ,시원하게 온도 조절을 스스로\n한다고 하네요 양의 털 이다보니 ^^)\n\n가격~1마 13,900원 입니다\n\n3마 1셋 ,3마 7치 (5,1400원) 1셋 있어요\n\n*차르르 윤기감 이 좋아요\n\n바지하나만 만드셔도 제값 합니다", "colors": ["곤색"], "stock_note": "3마 1셋, 3마 7치 1셋 (원문 표기)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12604, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12604", "posted_date": "2026-12-16", "views": 102, "image": "images/U210.jpg", "images": ["images/U210.jpg", "images/U210-2.jpg", "images/U210-3.jpg", "images/U210-4.jpg", "images/U210-5.jpg", "images/U210-6.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/cf7ca14da77c4315a722e4ef432e69007ae37e79", "image_note": "카페 게시글 사진 6장 (게시글 순서 그대로, 중복 제거)"}, {"order": 2, "code": "U206", "name": "U206.코코아 1온스패딩 (안감,깔깔이용)", "name_short": "코코아 1온스패딩 (안감·깔깔이용)", "category": "신상품", "category_path": "원단 > 패딩·누빔", "price": 2900, "price_unit": "1마", "price_note": "1마 2,900원", "sale_price": null, "width_cm": 114, "material": "1온스 두께 패딩 원단 — 원문에 혼용률 표기 없음", "summary": "1온스 두께의 얇은 패딩. 점퍼·자켓·조끼·가방에 쓰고, 안감으로 깔깔이용으로도 좋습니다. 코코아 색입니다.", "detail": "원단폭~ 약114센티\n\n가격~ 1마2,900원 입니다\n\n용도 ~점퍼 ,자켓,조끼. 가방,깔깔이\n1온스 정도 두께감으로 안감으로 깔깔이용,쓰시기 좋아요", "colors": ["코코아"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12603, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12603", "posted_date": "2026-12-16", "views": 88, "image": "images/U206.jpg", "images": ["images/U206.jpg", "images/U206-2.jpg", "images/U206-3.jpg", "images/U206-4.jpg", "images/U206-5.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/3e37ffe5e5bed79992f6574f0d32860c03034963", "image_note": "카페 게시글 사진 5장 (게시글 순서 그대로, 중복 제거)"}, {"order": 3, "code": "U205", "name": "U205.네이비1온스패딩 (안감,깔깔이용)", "name_short": "네이비 1온스패딩 (안감·깔깔이용)", "category": "신상품", "category_path": "원단 > 패딩·누빔", "price": 2900, "price_unit": "1마", "price_note": "1마 2,900원", "sale_price": null, "width_cm": 114, "material": "1온스 두께 패딩 원단 — 원문에 혼용률 표기 없음", "summary": "1온스 두께의 얇은 패딩. 점퍼·자켓·조끼·가방에 쓰고, 안감으로 깔깔이용으로도 좋습니다. 네이비 색입니다.", "detail": "원단폭~ 약114센티\n\n가격~ 1마2,900원 입니다\n\n용도 ~점퍼 ,자켓,조끼. 가방,깔깔이\n1온스 정도 두께감으로 안감으로 깔깔이용,쓰시기 좋아요", "colors": ["네이비"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12602, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12602", "posted_date": "2026-12-16", "views": 90, "image": "images/U205.jpg", "images": ["images/U205.jpg", "images/U205-2.jpg"], "image_source_url": "", "image_note": "카페 게시글 사진 2장 (게시글 순서 그대로, 중복 제거)"}, {"order": 4, "code": "U127", "name": "U127.샤 *트위드 (심지처리)~핑크", "name_short": "샤*트위드 심지처리 (핑크)", "category": "신상품", "category_path": "원단 > 울·트위드", "price": 6300, "price_unit": "1마", "price_note": "1마 6,300원", "sale_price": null, "width_cm": 145, "material": "트위드에 심지(척) 처리 — 원문에 혼용률 표기 없음", "summary": "심지(척)까지 작업된 핑크 트위드. 안감 없이 바지·스커트·원피스에 좋고, 적당한 힘과 은은한 색감, 펄이 있습니다.", "detail": "원단폭 ~ 약 145센티\n\n심지 까지\n척 ! 작업 되있어서 안감 없이도 좋겠어요\n(바지나 스커트,원피스 하실때 )\n\n은은한색감 매치 고급스러워요 ~ 의류 브랜 이라 수량 한정적이어요\n\n실물 고급스럽고 심지작업 해놔서인지 적당한 힘이 있어서 원단느낌 넘 좋아요 바느질 하시기도 좋아요\n\n심지 처리 되어있는건 편하게 작업하시구\n부스러기도 덜 떨어지니 있을때 콕~~하셔요\n\n트위드 는 사진 잘 안나오는거 감안 하시구 보셔요 ㅋ\n\n\n가격~1마 6,300원 입니다\n\n*은은한 핑크와 여러색감의 조화 고급스럽고 멋스러워요 펄이 있는데 사진에 안나오네요", "colors": ["핑크"], "stock_note": "의류 브랜드 원단이라 수량 한정 (원문 수량 표기 없음)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12601, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12601", "posted_date": "2026-12-16", "views": 93, "image": "images/U127.jpg", "images": ["images/U127.jpg", "images/U127-2.jpg", "images/U127-3.jpg", "images/U127-4.jpg", "images/U127-5.jpg", "images/U127-6.jpg", "images/U127-7.jpg", "images/U127-8.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/0be9671521084d291b07356fd6a7cf3055c0b7d2", "image_note": "카페 게시글 사진 8장 (게시글 순서 그대로, 중복 제거)"}, {"order": 5, "code": "U208", "name": "U208. 무늬가 멋진 에코레더(레드)~심지", "name_short": "무늬 있는 에코레더 심지 (짙은 레드)", "category": "신상품", "category_path": "원단 > 레더·에코레더", "price": 5200, "price_unit": "1마", "price_note": "1마 5,200원 / 3마 15,600원 1셋", "sale_price": null, "width_cm": 142, "material": "면심지 후처리 에코레더(탄탄한 소가죽 느낌) — 원문에 혼용률 표기 없음", "summary": "의류사에서 면심지 처리해 안감 없이 바로 쓸 수 있는 에코레더. 무늬가 독특한 짙은 레드로 바지·스커트·조끼·점퍼·가방에 좋습니다.", "detail": "수량이 적은 에코 레더 원단은 의류사에서 후처리 (면심지 처리)해 놓아서바로 안감없이\n바지나 스커트 조끼 점퍼류등 만드시면\n좋을듯요\n요즘 브랜드사에서는 이런 에코 레더로\n스커트와 트렌치를 판매 하더군요\n\n탄탄한 소가죽느낌의 에코레더 이어요(바느질 하시기 좋아요)\n\n원단폭~약 142 센티\n\n가격 ~3마 15,600원 입니다(1셋)\n\n짙은레드 색감 에 레더 품질 넘~좋아요\n\n색감이 독특하고 멋져서 소량 입고 입니다 ㅋ\n\n저는 가방 만드려고 가져갔어요 ㅋ\n포인트 될듯 해서요", "colors": ["짙은 레드"], "stock_note": "3마 15,600원 1셋 (원문)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12600, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12600", "posted_date": "2026-12-16", "views": 103, "image": "images/U208.jpg", "images": ["images/U208.jpg", "images/U208-2.jpg", "images/U208-3.jpg", "images/U208-4.jpg", "images/U208-5.jpg", "images/U208-6.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/d037c68e9a3153fb5fb1fe308387ef5805b75d33", "image_note": "카페 게시글 사진 6장 (게시글 순서 그대로, 중복 제거)"}, {"order": 6, "code": "U209", "name": "U209. 무늬가 멋진 에코레더(심지)~짙은와인", "name_short": "무늬 있는 에코레더 심지 (짙은 와인)", "category": "신상품", "category_path": "원단 > 레더·에코레더", "price": 5100, "price_unit": "1마", "price_note": "1마 5,100원 / 2마 10,200원 2셋", "sale_price": null, "width_cm": 142, "material": "면심지 후처리 에코레더(탄탄한 소가죽 느낌) — 원문에 혼용률 표기 없음", "summary": "의류사에서 면심지 처리해 안감 없이 바로 쓸 수 있는 에코레더. 적포도빛과 짙은 와인이 섞인 색감이고, 회원님들 작품 사진도 함께 있습니다.", "detail": "수량이 적은 에코 레더 원단은 의류사에서 후처리 (면심지 처리)해 놓아서바로 안감없이\n바지나 스커트 조끼 점퍼류등 만드시면\n좋을듯요\n요즘 브랜드사에서는 이런 에코 레더로\n스커트와 트렌치를 판매 하더군요\n\n탄탄한 소가죽느낌의 에코레더 이어요(바느질 하시기 좋아요)\n\n원단폭~약 142 센티\n\n가격 ~2마 10,200원 입니다(2셋)\n\n사진색이 잘안나왔지만 적포주빛과 짙은와인\n색감이섞인 멋진 색감 이어요\n\n회원님들 작품 ~", "colors": ["짙은 와인"], "stock_note": "2마 10,200원 2셋 (원문)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12599, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12599", "posted_date": "2026-12-16", "views": null, "image": "images/U209.jpg", "images": ["images/U209.jpg", "images/U209-2.jpg", "images/U209-3.jpg", "images/U209-4.jpg", "images/U209-5.jpg", "images/U209-6.jpg", "images/U209-7.jpg", "images/U209-8.jpg", "images/U209-9.jpg", "images/U209-10.jpg", "images/U209-11.jpg", "images/U209-12.jpg", "images/U209-13.jpg", "images/U209-14.jpg", "images/U209-15.jpg", "images/U209-16.jpg", "images/U209-17.jpg", "images/U209-18.jpg", "images/U209-19.jpg"], "image_source_url": "", "image_note": "카페 게시글 사진 19장 (게시글 순서 그대로, 중복 제거)"}, {"order": 7, "code": "W36", "name": "W36. 피치 기모 이중지면", "name_short": "피치 기모 이중지면", "category": "신상품", "category_path": "원단 > 이중지·기모", "price": 4000, "price_unit": "1마", "price_note": "1마 4,000원", "sale_price": null, "width_cm": 147, "material": "겉 피치면·안 거즈면 이중지 — 원문에 혼용률 표기 없음", "summary": "겉은 피치 기모, 안쪽은 거즈면인 이중지. 무늬가 간결하고 간절기부터 쭉 입기 좋아 원피스·바지·스커트·셔츠·가방에 맞습니다.", "detail": "원단폭~약 147센티\n \n겉은 피치면  안쪽은 거즈면 으로 된 이중지 이어요\n무늬가 간결하고 멋스러워요\n간절기 부터 쭈욱 입으시기 좋아요\n \n원피스,바지,스커트, 셔츠,블라우스, 소품,가방등\n \n가격~ 1마 4,000원 입니다", "colors": [], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12598, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12598", "posted_date": "2026-12-16", "views": 88, "image": "images/W36.jpg", "images": ["images/W36.jpg", "images/W36-2.jpg", "images/W36-3.jpg", "images/W36-4.jpg", "images/W36-5.jpg", "images/W36-6.jpg", "images/W36-7.jpg", "images/W36-8.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/7e618ea15c10ced2ac84f22eb56b538f1f58ff4d", "image_note": "카페 게시글 사진 8장 (게시글 순서 그대로, 중복 제거)"}, {"order": 8, "code": "J176", "name": "J176. 바이오워싱 라미 36수 백프로마 퓨어 린넨(그린)~재입고", "name_short": "바이오워싱 라미 36수 린넨 (그린) — 재입고", "category": "신상품", "category_path": "원단 > 린넨·마", "price": 7900, "price_unit": "1마", "price_note": "1마 7,900원", "sale_price": null, "width_cm": 142, "material": "백프로 마 36수 라미 퓨어 린넨(바이오워싱) — 원문에 혼용률 표기 없음", "summary": "최상의 실로 짠 36수 라미 퓨어 린넨. 결이 곱고 매끄러우며 힘도 있어 블라우스·원피스·스커트·로브에 좋습니다. 그린 색 재입고입니다.", "detail": "출처 ~인터넷글\n\n올해 36수라미퓨어린넨 다른색감들 입고 시키면서 그린 색감 찾으시는분들이 꽤 있으셔서 재입고 했어요\n\n최상의 실로 짠다는 백프로 마 36수 라미퓨어 린넨 이어요\n결이 야리하고 매우 곱고 매끄러우며 힘도 있고\n\n라미 퓨어린넨 색감은 비슷한것들이 많지만\n질감이나 원단이 최상이네요\n\n원단폭 ~약 142센티\n\n가격~ 1마 7,900원 입니다\n\n용도~ 블라우스,원피스,스커트,로브,\n\n색감이 넘 이쁜 그린이어요^^\n \n( 워싱 처리 과정상 미미지 끝이 너덜한게 보일수 있어요 쓰시지 않는부분이고 불량이 아니니 참고 하셔요)\n\n회원님들 작품 ~", "colors": ["그린"], "stock_note": "재입고 (원문 수량 표기 없음)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12597, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12597", "posted_date": "2026-12-16", "views": 88, "image": "images/J176.jpg", "images": ["images/J176.jpg", "images/J176-2.jpg", "images/J176-3.jpg", "images/J176-4.jpg", "images/J176-5.jpg", "images/J176-6.jpg", "images/J176-7.jpg", "images/J176-8.jpg", "images/J176-9.jpg", "images/J176-10.jpg", "images/J176-11.jpg", "images/J176-12.jpg", "images/J176-13.jpg", "images/J176-14.jpg", "images/J176-15.jpg", "images/J176-16.jpg", "images/J176-17.jpg", "images/J176-18.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/a20e9f24211974e6ea75cfb6fea1e64397567388", "image_note": "카페 게시글 사진 18장 (게시글 순서 그대로, 중복 제거)"}, {"order": 9, "code": "H953", "name": "H953.부드러운촉감 워싱 린넨( 베이지)", "name_short": "부드러운 촉감 워싱 린넨 (베이지)", "category": "신상품", "category_path": "원단 > 린넨·마", "price": 3800, "price_unit": "1마", "price_note": "1마 3,800원", "sale_price": null, "width_cm": null, "material": "워싱 린넨(대폭) — 원문에 혼용률·폭 수치 표기 없음", "summary": "부드러우면서 린넨 특유의 힘이 있는 워싱 린넨. 베이직한 베이지라 블라우스·원피스·스커트·바지·자켓·홈패브릭에 두루 좋습니다.", "detail": "부드러우면서 린넨 특유의 힘있어요\n베이직한 기본색감 이어서 다양하게 만드실수 있어요\n\n\n 원단폭~ 대폭\n\n\n가격~ 1마 3,800원 입니다\n\n\n용도~ 블라우스,원피스,스커트,바지 ,자켓,홈패브릭", "colors": ["베이지"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12596, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12596", "posted_date": "2026-12-16", "views": 83, "image": "images/H953.jpg", "images": ["images/H953.jpg", "images/H953-2.jpg", "images/H953-3.jpg", "images/H953-4.jpg", "images/H953-5.jpg", "images/H953-6.jpg", "images/H953-7.jpg", "images/H953-8.jpg", "images/H953-9.jpg", "images/H953-10.jpg", "images/H953-11.jpg", "images/H953-12.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/07b37cf99309dff0e2224c085521f79443f5f8d2", "image_note": "카페 게시글 사진 12장 (게시글 순서 그대로, 중복 제거)"}, {"order": 10, "code": "F212", "name": "F212.줄누빔 (짙은청색)", "name_short": "줄누빔 (짙은청색)", "category": "신상품", "category_path": "원단 > 패딩·누빔", "price": 15000, "price_unit": "1셋", "price_note": "3마 3치 15,000원 (2셋)", "sale_price": null, "setLength": 3.3, "width_cm": 150, "material": "생활방수 메모리원단 + 얇은 스폰지 + 자수심지 누빔 — 원문에 혼용률 표기 없음", "summary": "1cm 간격으로 촘촘히 줄누빔한 2온스 패딩 느낌 원단. 생활방수되는 부드러운 메모리원단으로 재킷·점퍼·조끼·바지·매트·가방·방석에 좋습니다.", "detail": "원단폭 ~약 150센티\n\n두께감은 2온스 패딩 느낌 이어요\n뒷면에 얇은스폰지를 대고 그위에 자수심지를\n놓고 자수무늬를 놓아서 누빔을\n했어요 원단은 생활방수되는 부드러운 메모리원단 이이요\n\n1센티 간격으로 촘촘히 누빔을 했어요\n\n두껍지 않은 누빔이다 보니 다양하게 쓰실수 있어요\n\n가격 ~3마 3치 2셋 (3마 3치 15,000 원) 있어요\n\n용도~ 재킷,점퍼,조끼,아우터, 바지,스커트\n매트류,침장류, 가방,소품, 방석,커버류등등", "colors": ["짙은 청색"], "stock_note": "3마 3치 15,000원 2셋 (원문)", "shipping_note": "부피가 커서 택배비 4,000원", "cafe_post_id": 12595, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12595", "posted_date": "2026-12-16", "views": 86, "image": "images/F212.jpg", "images": ["images/F212.jpg", "images/F212-2.jpg", "images/F212-3.jpg", "images/F212-4.jpg", "images/F212-5.jpg", "images/F212-6.jpg", "images/F212-7.jpg", "images/F212-8.jpg"], "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/b399812c0a30ce605c012801ba8739cadc556982", "image_note": "카페 게시글 사진 8장 (게시글 순서 그대로, 중복 제거)"}, {"order": 1, "code": "850", "name": "850. 열펜 (블랙.레드.블루)", "name_short": "열펜 (블랙·레드·블루)", "category": "부자재", "category_path": "부자재 > 재단·표시 도구", "price": 2500, "price_unit": "1개", "price_note": "1개 2,500원 (색상 3종 동일)", "sale_price": null, "width_cm": null, "material": "일제 PILOT 프릭션펜(열에 의해 지워지는 잉크)", "summary": "다림질하면 표시가 깨끗하게 사라지는 원단 표시용 펜. 사인펜 정도 굵기로 선명하고 블랙·레드·블루 3색.", "detail": "열에 의해 지워지는 펜입니다. 일제 PILOT에서 나온 프릭션펜으로 원단에 표시한 후 다림질하면 깨끗하게 지워집니다. 사인펜 정도 굵기 심으로 선명하게 잘 보이고 블랙·레드·블루 3종류입니다. 뚜껑으로 문질러도 지워지지만 마찰로 천이 손상될 수 있으니 주의해야 합니다. 계속 재입고하는 부자재입니다.", "colors": ["블랙", "레드", "블루"], "stock_note": "계속 재입고하는 부자재(수량 표기 없음)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12564, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12564", "posted_date": "2026-12-09", "views": 96, "image": "images/850.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/3d25873cec83f6ecf7c351f0f674f2f562294eaf", "image_note": "게시글 첫 사진(3색 펜 실물)"}, {"order": 2, "code": "A.833", "name": "A.833덤블뽀글 원단/sale", "name_short": "덤블뽀글 원단 (브라운) — sale", "category": "신상품", "category_path": "원단 > 뽀글이·기모", "price": 6000, "price_unit": "1마", "price_note": "1마 6,000원 / 세일: 2마 10,500원, 3마 15,600원", "sale_price": 6000, "width_cm": 157, "material": "덤블 뽀글 원단(뒷면 다이마루 면 처리) — 원문에 혼용률 표기 없음", "summary": "아우터용으로 두툼하고 힘 있는 뽀글이. 브랜드 의류업체 뽀글이 점퍼로 출시됐던 원단이고, 뒷면이 다이마루 처리돼 안감 없이 단면으로 만들어도 됩니다.", "detail": "원단폭 약 157cm. 올해 유행하는 뽀글이 점퍼용으로 두툼하고 힘이 있어 아우터로 좋습니다. 브랜드 의류업체 뽀글이 점퍼로 출시됐던 원단입니다. 아래 사진처럼 뒷면도 다이마루면 처리가 되어 있어 숭덩숭덩하지 않아 안감 없이 단면으로 만드셔도 좋습니다. 한 롤 덩치가 큰데 두툼하다 보니 실제 수량은 적습니다(15마쯤). 시중가 10,000~12,000원대 이상. 부피가 나가서 택배비는 4,000원입니다.", "colors": ["브라운(뽀글)"], "stock_note": "약 15마", "shipping_note": "부피가 커서 택배비 4,000원(쿠팡 등록 시 묶음배송 불가로 처리)", "cafe_post_id": 12563, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12563", "posted_date": "2026-12-09", "views": 103, "image": "images/A833.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/53d65fcc29c39a1fdde539910abc84dbe12bf009", "image_note": "게시글 첫 사진(원단으로 만든 뽀글이 점퍼 착용컷)", "image_alt": "images/A833-detail.jpg", "image_alt_note": "게시글 두 번째 사진(같은 원단 점퍼의 디테일 컷)"}, {"order": 3, "code": "R271", "name": "R271.핸드메이드 순모 이중지 (모카)", "name_short": "핸드메이드 순모 이중지 (모카)", "category": "신상품", "category_path": "원단 > 울·코트지·핸드메이드", "price": 17000, "price_unit": "1마", "price_note": "1마 17,000원", "sale_price": null, "width_cm": 154, "material": "캐시미어 함유 순모(울) 이중지 — 의류업체 샘플실 원단, 혼용률 수치는 원문 미표기", "summary": "의류업체 샘플실에서 나온 캐시미어 함유 순모 이중지. 차르르한 윤기와 가볍고 포근한 촉감으로 고급 코트·망토에 맞습니다.", "detail": "원단의 차르르함이나 윤기가 사진에 담기지 않아 여러 장 찍어도 잘 나오지 않는다고 합니다. 이중지는 의류업체 샘플실에서 나와 품질이 아주 좋습니다. 시중 35,000~45,000원(50,000원 넘는 것도 있음)에 판매되는 캐시미어 함유 순모 이중지입니다. 원단폭 약 154cm. 작품으로 만들면 원색이 아니어서 고급지고, 차르르한 윤기와 가볍고 포근한 느낌이 좋습니다.", "colors": ["모카"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12562, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12562", "posted_date": "2026-12-09", "views": 103, "image": "images/R271.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/8333be9f6af170158b6bbae09833a13117184c29", "image_note": "게시글 첫 사진(원단 실물 접힌 컷)"}, {"order": 4, "code": "4a", "name": "4a. 트윌안감(1~7)", "name_short": "트윌안감 (7색)", "category": "부자재", "category_path": "부자재 > 안감", "price": 2500, "price_unit": "1마", "price_note": "1마 2,500원 (7색 동일)", "sale_price": null, "width_cm": null, "material": "안감 전문 외국회사와 기술제휴해 만든 트윌 안감 — 원문에 혼용률·폭 표기 없음", "summary": "브랜드 의류업체 안감으로 들어가는 트윌 안감. 결이 부드러우면서도 적당한 힘이 있어 자켓·트렌치·코트·점퍼 안감에 좋습니다. 7가지 색.", "detail": "안감 전문 외국회사와 기술제휴해서 만든 안감입니다. 브랜드 의류 업체들 안감으로 선택되어 나가는 상품입니다. 자켓이나 트렌치, 코트, 점퍼 등 공들여 바느질해서 멋지게 만들었는데 안감 품질이 나쁘면 겉옷 품격이 달라질 수 있습니다. 결이 상당히 부드러우면서도 적당히 힘도 있고 흐느적거리지 않습니다. 색상: 1.옅은 카멜 2.블랙 3.오트밀 4.옅은 브라운 5.모카 6.아이보리 7.진한 커피.", "colors": ["1.옅은 카멜", "2.블랙", "3.오트밀", "4.옅은 브라운", "5.모카", "6.아이보리", "7.진한 커피"], "stock_note": "색상별 재고(원문 수량 표기 없음). 쿠팡 등록 시 색상별 30마로 등록한 이력 있음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12561, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12561", "posted_date": "2026-12-09", "views": 84, "image": "images/4a.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/fc56e3ebb80e3fef56040ad5267f94eaa0309c73", "image_note": "게시글 첫 사진(7색 안감을 쌓아 놓은 컷)"}, {"order": 5, "code": "D53", "name": "D53.핸드메이드 순모 이중지 (짙은 네이비)", "name_short": "핸드메이드 순모 이중지 (짙은 네이비)", "category": "신상품", "category_path": "원단 > 울·코트지·핸드메이드", "price": 18000, "price_unit": "1마", "price_note": "1마 18,000원", "sale_price": null, "width_cm": 150, "material": "캐시미어 함유 순모 핸드메이드 이중지 — 의류업체 샘플실 원단, 혼용률 수치는 원문 미표기", "summary": "의류업체 샘플실의 캐시미어 함유 순모 이중지. 차르르한 윤기와 가볍고 포근한 느낌으로 고급 코트·망토용이며 수량이 적습니다.", "detail": "원단의 차르르함이나 윤기가 사진에 잘 담기지 않습니다. 이중지는 의류업체 샘플실에서 나와 품질이 아주 좋고 수량이 적은 게 아쉽습니다. 시중 35,000~45,000원(50,000원 넘는 것도 있음)에 판매되는 캐시미어 함유 순모 핸드메이드 이중지입니다. 원단폭 약 150cm. 수량: 3마 2셋, 2마 2셋, 1마 2셋, 4마 1셋, 1마반 1셋.", "colors": ["짙은 네이비"], "stock_note": "3마 2셋·2마 2셋·1마 2셋·4마 1셋·1.5마 1셋 (쿠팡 등록 시 재고 13)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12560, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12560", "posted_date": "2026-12-09", "views": 100, "image": "images/D53.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/a9c8a323afc41d2263128cb8158962fb2aa6b74f", "image_note": "게시글 첫 사진(원단 실물 컷)"}, {"order": 6, "code": "R182", "name": "R182.핸드메이드 순모 이중지 (먹그레이헤링본)", "name_short": "핸드메이드 순모 이중지 (먹그레이 헤링본)", "category": "신상품", "category_path": "원단 > 울·코트지·핸드메이드", "price": 22900, "price_unit": "1마", "price_note": "1마 22,900원", "sale_price": null, "width_cm": 155, "material": "캐시미어·알파카 함유 고급 순모 이중지 — 의류업체 샘플실 원단, 혼용률 수치는 원문 미표기", "summary": "캐시미어와 알파카가 함유된 고급 순모 이중지. 도톰하고 폭신하면서도 두께에 비해 놀랄 만큼 가볍습니다.", "detail": "사진보다 실물이 훨씬 고급스럽고 예쁜 원단입니다. 원단 특유의 차르르한 윤기와 부드러운 느낌이 사진에 다 담기지 않습니다. 의류업체 샘플실에서 나온 캐시미어와 알파카가 함유된 고급 순모 이중지입니다. 도톰하고 폭신폭신하면서도 두께에 비해 놀랄 만큼 가볍고, 이중지를 갈라보면 술술 잘 갈라집니다. 오트밀이나 차콜 핸드메이드 원단을 구매하셨던 분이라면 그 부드러운 촉감을 기억하실 겁니다. 원단폭 약 155cm.", "colors": ["먹그레이 헤링본"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12559, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12559", "posted_date": "2026-12-09", "views": 101, "image": "images/R182.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/d5836930b9364421b1f3930b4ddd0e265ed8c896", "image_note": "게시글 첫 사진(원단으로 만든 코트)", "image_alt": "images/R182-detail.jpg", "image_alt_note": "게시글 두 번째 사진(원단을 접어 놓은 실물 컷)"}, {"order": 7, "code": "S240", "name": "S240. 이태리 케시미어 울 정장지(블랙)", "name_short": "이태리 케시미어 울 정장지 (블랙)", "category": "신상품", "category_path": "원단 > 정장지·울", "price": 13900, "price_unit": "1마", "price_note": "1마 13,900원", "sale_price": null, "width_cm": 159, "material": "이태리 케시미어 울 정장지(순모 울) — 혼용률 수치는 원문 미표기", "summary": "얇고 차름한 이태리 케시미어 울 정장지. 브랜드 G* 등 가을 정장 슈트·바지·원피스로 출시되는 원단입니다.", "detail": "원단폭 약 159cm. 이태리 케시미어 울 정장지 원단은 수량이 적어 방문 회원들이 보관 봉투를 보고 자꾸 탐을 낸다고 합니다. 캐시미어 울이라고 해서 털 있는 원단만 생각하지만 이렇게 얇고 차름한 정장지로도 있습니다. 브랜드 G* 등에서 가을 정장 슈트나 바지, 원피스로 출시되는 것을 많이 보셨을 겁니다. 시중 가격대는 40,000~50,000원대입니다. 순모 울은 천연섬유라 날씨에 따라 따뜻하게, 시원하게 온도 조절을 스스로 한다고 합니다.", "colors": ["블랙"], "stock_note": "수량이 적음(원문 수량 표기 없음)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12558, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12558", "posted_date": "2026-12-09", "views": 98, "image": "images/S240.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/88c291073cac66da6b5cadc789d80dcd934256a3", "image_note": "게시글 첫 사진(원단 실물 컷)"}, {"order": 8, "code": "H54", "name": "H54. 블랙 순모 울 (sale)", "name_short": "블랙 순모 울 — sale", "category": "신상품", "category_path": "원단 > 정장지·울", "price": 9900, "price_unit": "1마", "price_note": "정가 1마 11,900원 → 세일 1마 9,900원", "sale_price": 9900, "original_price": 11900, "width_cm": 154, "material": "순모(100% 울) 정장지 — 원문에 '순모울'로 표기", "summary": "얇지 않은 블랙 순모 울 정장지. 깔끔한 블랙에 살짝 윤기가 차르르 돌고, 태워도 그을음 없이 타고 재가 부스러지는 순모 특성을 확인한 원단입니다.", "detail": "원단폭 약 154cm. 사진에서 보이는 것처럼 얇지 않은 순모 울 정장지입니다. 깔끔한 블랙 색감에 살짝 윤기감이 차르르하고 고급집니다. 담당자분이 엄지척하며 태워서 보여주는데 순모 특유의 그을음 없이 쑥 타오르고 재가 한 번에 부스러집니다. 정장 한 벌, 재킷, 정장 원피스, 바지, 스커트에 좋습니다. 시중에서 사려면 가격이 높습니다. 순모 울은 천연섬유라 날씨에 따라 온도 조절을 스스로 합니다. 19마 있습니다.", "colors": ["블랙"], "stock_note": "19마", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12557, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12557", "posted_date": "2026-12-09", "views": 102, "image": "images/H54.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/d95d68ab9a89a7acc53addb2d0abbb502e01a38a", "image_note": "게시글 첫 사진(원단 실물 컷)"}, {"order": 9, "code": "G26", "name": "G26. 부드러움과 탄성좋은 삼각골지면(민트)~sale", "name_short": "삼각골지면 (민트) — sale", "category": "신상품", "category_path": "원단 > 니트·골지·다이마루", "price": 4300, "price_unit": "1마", "price_note": "1마 4,300원 / 세일(민트만): 3마 9,900원", "sale_price": 4300, "width_cm": 133, "material": "삼각골지 편직(겉면이 특양면처럼 부드러움) — 원문에 혼용률 표기 없음", "summary": "볼록한 삼각골지 조직에 스판 탄성이 좋아 잡아당겨도 늘어짐 없이 돌아오는 원단. 티셔츠·원피스·레깅스·가디건·로브에 좋고 자투리는 헤어밴드로.", "detail": "원단폭 약 133cm. 삼각형처럼 볼록 봉긋하게 골지 형태로 되어 있고 면이 특양면처럼 아주 부드럽습니다. 스판도 부드러우면서 쫀쫀해 탄성이 좋아 한참 잡아당겨도 늘어짐 없이 제자리로 돌아옵니다. 브랜드 티셔츠나 원피스, 레깅스에서 면과 탄성이 남다르다고 느끼셨을 원단입니다. 색감 3종이 모두 예쁘고 레이어드해 입기도 좋습니다. 민트색만 적게 남아 세일합니다.", "colors": ["민트"], "stock_note": "민트만 소량 남음(원래 3색)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12556, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12556", "posted_date": "2026-12-09", "views": 86, "image": "images/G26.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/f7ecdd192cfb17105a00fad24b6e6007313bcd88", "image_note": "게시글 첫 사진(민트 골지 원단)"}, {"order": 10, "code": "701a", "name": "701a. 스트라이프 쭈리면 (핑크)", "name_short": "스트라이프 쭈리면 (핑크)", "category": "신상품", "category_path": "원단 > 쭈리·헤비저지", "price": 4200, "price_unit": "1마", "price_note": "원문은 3마 12,600원(2셋)만 표기 — 1마 환산 4,200원. 쿠팡·스마트스토어에는 1마 4,500원으로 등록", "sale_price": null, "width_cm": 225, "material": "쭈리면(헤비 저지) — 원문에 혼용률 표기 없음", "summary": "폭 225cm 초대폭 스트라이프 쭈리면. 신축성과 두께가 좋고 면이 부드러워 쭈리 원피스·츄리닝·티셔츠·후드점퍼에 좋습니다.", "detail": "초~초~ 대폭 쭈리면입니다. 2마면 왠만한 것은 2벌 이상 나옵니다. 신축성도 좋고 면이 부드럽고 두께감도 좋아 요즘 유행하는 편한 쭈리 원피스부터 츄리닝, 베기바지, 티셔츠, 후드점퍼 등 편한 일상복을 만드시면 좋습니다. 신축성 있는 쭈리면 가방도 수납하기 좋다고 합니다. 레드 스트라이프와 세트해서 쿠션 커버로도 예쁩니다. 짝 시보리는 백아이보리(반마 1,500원)이고 색이 완전히 똑같지는 않습니다. 원단폭 약 225cm. 3마 12,600원, 2셋 있습니다.", "colors": ["핑크 스트라이프"], "stock_note": "3마 2셋 (쿠팡 등록 시 재고 6)", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12555, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12555", "posted_date": "2026-12-09", "views": 88, "image": "images/701a.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/44bbaca25f0fd64413afa43bf4140efacdb9fe02", "image_note": "게시글 첫 사진(원단으로 만든 스트라이프 원피스 착용컷)", "image_alt": "images/701a-detail.jpg", "image_alt_note": "게시글 두 번째 사진(같은 원단 원피스의 다른 컷)"}, {"order": 11, "code": "R264", "name": "R264.블랙벨벳(심지)", "name_short": "블랙 벨벳 (뒷면 심지)", "category": "부자재", "category_path": "부자재 > 심지 / 원단 > 벨벳", "price": 5500, "price_unit": "1마", "price_note": "1마 5,500원 / 3마 15,000원", "sale_price": null, "width_cm": 144, "material": "블랙 벨벳 + 뒷면 면심지 처리 — 원문에 혼용률 표기 없음", "summary": "매끈한 블랙 벨벳 뒷면에 면심지를 붙여 각이 잘 잡히는 원단. 자켓·코트·가방·클러치에 좋습니다.", "detail": "매끈한 블랙 벨벳에 뒷면에 면심지 처리를 해서 자켓이나 코트, 가방용으로 나온 벨벳입니다. 흐물함이 없어 각도 잘 잡히고 적당히 힘도 있어 바느질하기 좋습니다. 요즘 벨벳 가방이나 클러치가 진주 끈·진주 고리 장식으로 나오는데 아주 고급스럽습니다. 자켓, 조끼, 아우터 등에 좋습니다. 원단폭 약 144cm.", "colors": ["블랙"], "stock_note": "수량 표기 없음", "shipping_note": "기본 택배 3,500원 / 도서산간 6,500원", "cafe_post_id": 12554, "cafe_url": "https://cafe.daum.net/joangfabric/nj15/12554", "posted_date": "2026-12-09", "views": 95, "image": "images/R264.jpg", "image_source_url": "https://t1.daumcdn.net/cafeattach/1YAbw/e54b7ea8890c1a71cc39030fe7fc48399c19c1ad", "image_note": "게시글 첫 사진(벨벳 실물 컷)"}];
 
     /* ---------- 유틸 ---------- */
     function $(id) { return document.getElementById(id); }
@@ -3165,6 +3217,14 @@
       return (v % 1 === 0 ? String(v) : v.toFixed(1)) + u;
     }
     function normalizeImage(src) { return String(src || 'images/R271.jpg').replace(/^.*\/images\//, 'images/'); }
+    function productImages(p) {
+      var list = (p.images && p.images.length) ? p.images.slice() : [];
+      if (!list.length) {
+        list.push(normalizeImage(p.image));
+        if (p.image_alt) list.push(normalizeImage(p.image_alt));
+      }
+      return list.map(normalizeImage).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    }
     function lsGet(k, d) { try { var raw = localStorage.getItem(k); return raw == null ? d : JSON.parse(raw); } catch (e) { return d; } }
     function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
@@ -3172,6 +3232,7 @@
     var products = [], cart = [], orders = [], config = { freeShipping: false, memo: '' };
     var currentCat = 'all', searchQuery = '', includeSoldout = false, islandFlag = false;
     var lastOrder = null, shownOrder = null, armedRemove = null, armedReset = false;
+    var detailImages = [], detailImageIndex = 0;
 
     function metaFor(p) {
       var m = CATALOG_META[p.code] || {};
@@ -3199,6 +3260,7 @@
         var q = Object.assign({}, p);
         q.image = normalizeImage(q.image);
         if (q.image_alt) q.image_alt = normalizeImage(q.image_alt);
+        if (q.images && q.images.length) q.images = q.images.map(normalizeImage);
         if (Number(q.setLength) > 0) q.unit = '세트';
         else if (!q.unit) q.unit = (q.price_unit || '').indexOf('마') >= 0 ? '마' : '개';
         q.step = 1;
@@ -3545,8 +3607,15 @@
       meta.push(p.bulky ? '부피 큰 원단 · 배송비 4,000원' : '기본 배송비 3,500원');
       var note = priceNoteShown(p);
       $('detailTitle').textContent = itemTitle(p, true);
+      detailImages = productImages(p);
+      detailImageIndex = 0;
       $('detailBody').innerHTML =
-        '<img class="detail-img" src="' + esc(p.image) + '" alt="' + esc(p.name) + '" onerror="this.src=\'preview-products.jpg\'">' +
+        '<img id="detailMainImg" class="detail-img' + (detailImages.length > 1 ? ' gallery-main' : '') + '" src="' + esc(detailImages[0]) + '" alt="' + esc(p.name) + '" onclick="zoomDetailImage()" onerror="this.src=\'preview-products.jpg\'">' +
+        (detailImages.length > 1 ? '<div class="detail-photo-count">사진 ' + detailImages.length + '장 · 썸네일을 누르면 바뀌고, 큰 사진을 누르면 다음 사진이 보여요</div>' : '') +
+        (detailImages.length > 1 ? '<div class="detail-thumbs">' + detailImages.map(function (src, idx) {
+          return '<button type="button" class="detail-thumb' + (idx === 0 ? ' active' : '') + '" onclick="showDetailImage(' + idx + ')" aria-label="사진 ' + (idx + 1) + ' 보기">' +
+            '<img src="' + esc(src) + '" alt="' + esc(p.name) + ' 사진 ' + (idx + 1) + '" loading="lazy" onerror="this.src=\'preview-products.jpg\'"></button>';
+        }).join('') + '</div>' : '') +
         '<div class="detail-price">' + fmtQty(1, p.unit) + ' ' + num(p.price) + '원</div>' +
         (p.soldOut ? '' : '<div class="detail-buy">' + qtyBuyHtml(p, 'dqty-' + key(p.code), p.name + ' 수량') +
           '<button class="detail-add" onclick="addFromDetail(\'' + esc(p.code) + '\')">' + cartIconSvg() + '<span>장바구니 담기</span></button></div>') +
@@ -3564,6 +3633,18 @@
       $('detailModal').classList.add('active');
     }
     function closeDetail() { $('detailModal').classList.remove('active'); }
+    function showDetailImage(idx) {
+      if (!detailImages.length) return;
+      detailImageIndex = Math.max(0, Math.min(detailImages.length - 1, Number(idx) || 0));
+      var main = $('detailMainImg');
+      if (main) main.src = detailImages[detailImageIndex];
+      var thumbs = document.querySelectorAll('#detailBody .detail-thumb');
+      for (var i = 0; i < thumbs.length; i++) thumbs[i].classList.toggle('active', i === detailImageIndex);
+    }
+    function zoomDetailImage() {
+      if (detailImages.length <= 1) return;
+      showDetailImage((detailImageIndex + 1) % detailImages.length);
+    }
     function addFromDetail(code) {
       var el = $('dqty-' + key(code));
       if (el) normalizeQtyInput(el, code);
@@ -4497,6 +4578,7 @@
       addToCart: addToCart, readQty: readQty, changeQty: changeQty, removeFromCart: removeFromCart,
       setIsland: setIsland, openCart: openCart, closeCart: closeCart, searchAddress: searchAddress,
       openDetail: openDetail, closeDetail: closeDetail, addFromDetail: addFromDetail,
+      showDetailImage: showDetailImage, zoomDetailImage: zoomDetailImage,
       openOrder: openOrder, submitOrder: submitOrder, copyOrder: copyOrder, copyAccount: copyAccount,
       goShop: goShop, shareStore: shareStore, openShareModal: openShareModal, closeShareModal: closeShareModal, closePostcode: closePostcode,
       copyStoreUrl: copyStoreUrl, copyShareText: copyShareText, nativeShareStore: nativeShareStore,
