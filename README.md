@@ -71,3 +71,12 @@
   - `POST /api/order` — 회원 세션이 없으면 `401 {error:"login_required"}`. 저장되는 주문에 `user_id`를 함께 남긴다.
   - `POST /api/admin-reset-user-password` — 운영방 세션 필요. `{phone, password?}` → 새 비밀번호(비우면 8자리 자동)로 재설정해 돌려준다.
 - 세션 쿠키(`joang_user_session`)는 `ADMIN_SESSION_SECRET`으로 HMAC 서명하고 `updated_at`을 서명에 넣어, 비밀번호를 바꾸면 그 전 로그인은 자동으로 풀린다. 유효기간 30일.
+
+### 마이페이지와 운송장 배포 (기준 0738d9e)
+
+1. 기존 회원 로그인에 쓰는 운영 D1에 `users` 테이블과 `orders.user_id`가 있는지 확인합니다.
+2. Worker 배포 전에 `npx wrangler d1 execute joang-orders --remote --file=mypage-schema.sql`을 한 번 실행합니다. 이 SQL은 `orders.tracking_number` 열을 추가하므로 이미 적용된 데이터베이스에서 반복 실행하지 않습니다.
+3. Worker와 정적 파일을 배포합니다. 운영방의 기존 주문 목록도 새 열을 읽으므로 SQL과 배포 순서를 지켜 주세요.
+4. 모의 계정 두 개로 주문을 하나씩 접수해 각자의 마이페이지에 본인 주문만 보이는지 확인합니다. 운영방에서 한 주문을 **입금 확인**으로 바꾸고 **보기 → 운송장 저장 및 발송완료**를 누른 뒤, 해당 계정에서 발송 상태와 배송 조회 링크를 확인합니다.
+
+회원 ID가 비어 있는 기존 시험 주문은 운영방에서 계속 확인할 수 있습니다. 마이페이지에는 회원 계정에 연결된 주문만 표시합니다. 운송장 입력은 로젠택배 11자리이며 **발송 안내 복사**는 운영자가 필요할 때 사용할 수 있습니다.

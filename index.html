@@ -2193,6 +2193,18 @@
       padding: 7px 12px; border-radius: 20px; font-size: 13px; font-weight: 800;
       white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis;
     }
+    button.account-chip { cursor: pointer; font-family: inherit; }
+    .member-greeting { margin-bottom: 14px; }
+    .member-order-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 10px; }
+    .member-order-head h3 { font-size: 14px; overflow-wrap: anywhere; }
+    .member-order-head time { font-size: 12px; color: var(--text-muted); }
+    .member-order-head strong { white-space: nowrap; color: #185b4a; font-size: 13px; }
+    .member-link { display: block; color: #185b4a; border: 0; background: transparent; padding: 4px 0;
+      font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .member-pay { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 12px; }
+    .member-tracking { margin-top: 12px; }
+    .member-tracking a { color: #185b4a; text-decoration: underline; margin-left: 6px; }
+    .member-logout { margin-top: 10px; }
     .account-chip[hidden], .logout-btn[hidden] { display: none; }
     .logout-btn {
       border: none; background: none; font-family: inherit; font-size: 12px;
@@ -2684,7 +2696,7 @@
         <button type="button" class="btn-header account-btn" id="accountBtn" onclick="openAuth()" aria-label="로그인 또는 10초 회원가입">
           <span aria-hidden="true">🔑</span> <span id="accountLabel">로그인</span>
         </button>
-        <span class="account-chip" id="accountChip" hidden></span>
+        <button type="button" class="account-chip" id="accountChip" onclick="openMyPage()" hidden></button>
         <button type="button" class="logout-btn" id="logoutBtn" onclick="doLogout()" hidden>로그아웃</button>
         <button type="button" class="btn-header cart-btn" onclick="openCart()" aria-label="장바구니 열기, 상품 0종">
           <span class="cart-symbol" aria-hidden="true">
@@ -2839,7 +2851,7 @@
       <div class="nav-block">
         <div class="nav-block-title">회원</div>
         <div class="nav-links">
-          <button type="button" class="nav-link" id="menuAccountBtn" onclick="openAuth()"><span id="menuAccountLabel">🔑 로그인 / 10초 회원가입</span><span class="nav-link-sub">주문 접수에 필요합니다</span></button>
+          <button type="button" class="nav-link" id="menuAccountBtn" onclick="accountAction()"><span id="menuAccountLabel">🔑 로그인 / 10초 회원가입</span><span class="nav-link-sub" id="menuAccountHint">주문 접수에 필요합니다</span></button>
           <button type="button" class="nav-link" id="menuLogoutBtn" onclick="doLogout()" hidden><span>↩️ 로그아웃</span><span class="nav-link-sub">이 브라우저에서만 로그아웃합니다</span></button>
         </div>
       </div>
@@ -2997,6 +3009,17 @@
       <h2>주문 접수 완료</h2>
     </div>
     <div class="page-body" id="doneBody"></div>
+  </section>
+
+  <section class="page-view" id="myOrdersView" hidden>
+    <div class="page-head">
+      <button type="button" class="btn-back" onclick="goShop()">← 쇼핑으로</button>
+      <h2>마이페이지</h2>
+    </div>
+    <div class="page-body">
+      <div id="memberOrdersBody"></div>
+      <button type="button" class="logout-btn member-logout" id="memberSignOut" onclick="doLogout()" hidden>로그아웃</button>
+    </div>
   </section>
 
   <!-- ================= ADMIN (비노출 운영방) ================= -->
@@ -4214,6 +4237,7 @@
           (o.request ? '<div class="detail-sub">요청사항: ' + esc(o.request) + '</div>' : '') +
         '</div>' +
         '<div style="display:grid;gap:8px"><button class="btn-wide" onclick="copyOrder()">📋 주문서 복사</button>' +
+          '<button class="btn-wide secondary" onclick="openMyPage()">내 주문 내역</button>' +
           '<button class="btn-wide secondary" onclick="goShop()">계속 쇼핑하기</button></div>';
     }
     function orderText(o) {
@@ -4261,9 +4285,121 @@
       copyText(orders.map(orderText).join('\n\n──────────\n\n'), '주문서 ' + orders.length + '건을 복사했습니다.');
     }
 
+    /* ---------- 마이페이지 ---------- */
+    var memberOrderLoad = 0;
+    var memberOrdersOwner = null;
+    var rozenTrackingUrl = 'https://www.ilogen.com/web/personal/trace.pop/';
+
+    function clearMemberOrders() {
+      memberOrderLoad += 1;
+      memberOrdersOwner = null;
+      $('memberOrdersBody').textContent = '';
+      $('memberSignOut').hidden = true;
+    }
+    function accountAction() {
+      if (currentUser) openMyPage();
+      else openAuth();
+    }
+    function openMyPage() {
+      closeCart();
+      closeDetail();
+      closeMenu();
+      closeSupport();
+      if (location.hash !== '#my-orders') history.replaceState(null, '', '#my-orders');
+      showView('myOrdersView');
+      loadMemberOrders();
+    }
+    function memberPaymentHtml(o, payment) {
+      if (o.status !== '입금 대기') return '';
+      var accounts = payment && Array.isArray(payment.accounts) ? payment.accounts : [];
+      return '<div class="member-pay"><strong>입금하실 금액 ' + num(o.depositAmount) + '원</strong>' +
+        (o.depositor ? '<div>입금자명 ' + esc(o.depositor) + '</div>' : '') +
+        accounts.map(function (a) {
+          return '<button type="button" class="member-link" data-account="' + esc(a.num) +
+            '" onclick="copyTextFromAccount(this)">' + esc(a.bank) + ' ' + esc(a.num) +
+            ' <span>(복사)</span></button>';
+        }).join('') +
+        (payment && payment.holder ? '<div>예금주 ' + esc(payment.holder) + '</div>' : '') +
+        (accounts.length ? '' : '<div>입금 계좌는 고객센터에 문의해 주세요.</div>') + '</div>';
+    }
+    function copyTextFromAccount(btn) {
+      copyText(btn.dataset.account, '계좌번호가 복사되었습니다.');
+    }
+    function memberOrderHtml(o, payment) {
+      var date = new Date(o.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+      var tracking = o.status === '발송완료' && typeof o.trackingNumber === 'string' && /^[0-9]{11}$/.test(o.trackingNumber)
+        ? '<p class="member-tracking">로젠택배 ' + esc(o.trackingNumber) + ' <a target="_blank" rel="noopener noreferrer" href="' +
+          rozenTrackingUrl + o.trackingNumber + '">배송 조회</a></p>'
+        : o.status === '발송완료' ? '<p class="member-tracking">등록된 운송장 번호가 없습니다.</p>' : '';
+      return '<article class="panel member-order"><div class="member-order-head"><div><h3>' + esc(o.id) +
+        '</h3><time datetime="' + esc(o.createdAt) + '">' + esc(date) + '</time></div><strong>' + esc(o.status) + '</strong></div>' +
+        (o.items || []).map(function (item) {
+          var code = String(item.code || '').toLowerCase();
+          var available = products.find(function (p) { return String(p.code).toLowerCase() === code; });
+          return '<div class="os-line"><div class="os-name">' +
+            (available ? '<button type="button" class="member-link" data-code="' + esc(available.code) +
+              '" onclick="openOrderedProduct(this)">' + esc(item.name) + '</button>' : esc(item.name)) +
+            (available && available.soldOut ? ' <small>품절</small>' : '') +
+            '<div class="os-sub">' + fmtQty(item.qty, item.unit) + ' × ' + num(item.price) + '원</div></div>' +
+            '<div class="os-price">' + num(item.line) + '원</div></div>';
+        }).join('') +
+        '<div class="os-line"><span>배송비</span><span>' + num(o.fee) + '원</span></div>' +
+        '<div class="os-total"><span>총 주문금액</span><span>' + num(o.total) + '원</span></div>' +
+        '<div class="detail-sub">배송지 ' + esc([o.postcode, o.address, o.addressDetail].filter(Boolean).join(' ')) + '</div>' +
+        memberPaymentHtml(o, payment) + tracking + '</article>';
+    }
+    function openOrderedProduct(btn) {
+      goShop();
+      openDetail(btn.dataset.code);
+    }
+    async function loadMemberOrders(btn) {
+      var version = ++memberOrderLoad;
+      var root = $('memberOrdersBody');
+      if (btn) btn.disabled = true;
+      else root.textContent = '주문 내역을 불러오는 중입니다.';
+      var query = btn ? '?' + new URLSearchParams({
+        before: btn.dataset.before, beforeId: btn.dataset.beforeId
+      }).toString() : '';
+      try {
+        var response = await fetch('/api/member-orders' + query, { cache: 'no-store' });
+        if (version !== memberOrderLoad || $('myOrdersView').hidden) return;
+        if (response.status === 401) {
+          clearMemberOrders();
+          root.innerHTML = '<p>로그인하시면 내 주문 내역을 확인할 수 있습니다.</p>' +
+            '<button type="button" class="mini-btn" onclick="openAuth()">로그인</button>';
+          return;
+        }
+        if (!response.ok) throw new Error('orders_unavailable');
+        var data = await response.json();
+        if (version !== memberOrderLoad || $('myOrdersView').hidden) return;
+        if (btn && memberOrdersOwner !== data.user.id) {
+          loadMemberOrders();
+          return;
+        }
+        memberOrdersOwner = data.user.id;
+        $('memberSignOut').hidden = false;
+        var list = data.orders.map(function (o) { return memberOrderHtml(o, data.payment); }).join('');
+        var next = data.next ? '<button type="button" class="mini-btn" onclick="loadMemberOrders(this)" data-before="' +
+          esc(data.next.before) + '" data-before-id="' + esc(data.next.beforeId) + '">이전 주문 더보기</button>' : '';
+        if (btn) btn.outerHTML = list + next;
+        else root.innerHTML = '<h3 class="member-greeting">' + esc(data.user.name) + '님의 주문 내역</h3>' +
+          (list || '<p>아직 주문 내역이 없습니다.</p>') + next;
+      } catch (error) {
+        if (version !== memberOrderLoad || $('myOrdersView').hidden) return;
+        if (btn) {
+          btn.disabled = false;
+          showToast('이전 주문을 불러오지 못했습니다. 다시 시도해 주세요.');
+        } else {
+          root.innerHTML = '<p>주문 내역을 불러오지 못했습니다.</p>' +
+            '<button type="button" class="mini-btn" onclick="loadMemberOrders()">다시 불러오기</button>';
+        }
+      }
+    }
+
     /* ---------- 뷰 전환 ---------- */
     function showView(name) {
-      ['shopView', 'orderView', 'doneView', 'adminView'].forEach(function (id) {
+      if (name !== 'myOrdersView' && !$('myOrdersView').hidden) clearMemberOrders();
+      ['shopView', 'orderView', 'doneView', 'adminView', 'myOrdersView'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== name);
       });
@@ -4545,12 +4681,64 @@
         return loadAdminOrders();
       });
     }
+    function shipmentForm(o) {
+      if (legacyOrders.includes(o) || !['입금 확인', '발송완료'].includes(o.status)) return '';
+      var tracking = o.trackingNumber || '';
+      return '<form class="member-pay" onsubmit="saveAdminShipment(event)">' +
+        '<div class="field"><label for="shipTracking">로젠택배 운송장 번호</label>' +
+        '<input id="shipTracking" inputmode="numeric" autocomplete="off" maxlength="24" required value="' +
+        esc(tracking) + '" placeholder="운송장 번호 11자리"></div>' +
+        '<button type="submit" class="mini-btn">' + (o.status === '발송완료' ? '운송장 저장' : '운송장 저장 및 발송완료') + '</button> ' +
+        (tracking && o.status === '발송완료'
+          ? '<button type="button" class="mini-btn" onclick="copyShipment()">발송 안내 복사</button>' : '') +
+        '</form>';
+    }
+    async function saveAdminShipment(event) {
+      event.preventDefault();
+      var o = shownOrder;
+      var form = event.currentTarget;
+      if (!o || !form.reportValidity()) return;
+      var tracking = form.querySelector('input').value.replace(/[ -]/g, '');
+      if (!/^[0-9]{11}$/.test(tracking)) {
+        showToast('운송장 번호 11자리를 확인해 주세요.');
+        return;
+      }
+      var btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        var res = await postJson('/api/admin-shipment', {
+          id: o.id, trackingNumber: tracking,
+          previousStatus: o.status, previousTracking: o.trackingNumber || null
+        });
+        if (res.status === 401) { showAdminGate(); return; }
+        if (res.status === 409) {
+          showToast('주문 상태나 운송장이 바뀌었습니다. 최신 정보를 불러옵니다.');
+        } else if (!res.ok || !res.body.ok) {
+          throw new Error('shipment_unavailable');
+        } else {
+          showToast('운송장을 저장했습니다. 손님 마이페이지에서 확인할 수 있습니다.');
+        }
+        await loadAdminOrders();
+        if (form.isConnected && $('orderModal').classList.contains('active')) showOrder(o.id);
+      } catch (error) {
+        showToast('운송장을 저장하지 못했습니다. 다시 시도해 주세요.');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    function copyShipment() {
+      var o = shownOrder;
+      if (!o || o.status !== '발송완료' || !/^[0-9]{11}$/.test(o.trackingNumber)) return;
+      copyText('조앙원단입니다. 주문하신 원단을 발송했습니다. 감사합니다.\n' +
+        '로젠택배 ' + o.trackingNumber + '\n배송 조회 ' + rozenTrackingUrl + o.trackingNumber,
+        '발송 안내가 복사되었습니다.');
+    }
     function showOrder(id) {
       var o = orders.filter(function (x) { return x.id === id; })[0];
       if (!o) return;
       shownOrder = o;
       $('orderModalTitle').textContent = '주문서 ' + o.id;
-      $('orderModalBody').innerHTML = '<div class="detail-text" style="font-size:12.5px">' + esc(orderText(o)) + '</div>';
+      $('orderModalBody').innerHTML = '<div class="detail-text" style="font-size:12.5px">' + esc(orderText(o)) + '</div>' + shipmentForm(o);
       $('orderModal').classList.add('active');
     }
     function closeOrderModal() { $('orderModal').classList.remove('active'); }
@@ -4686,10 +4874,11 @@
     function renderAccount() {
       var label = $('accountLabel'), btn = $('accountBtn'), chip = $('accountChip'), out = $('logoutBtn');
       var menuLabel = $('menuAccountLabel'), menuBtn = $('menuAccountBtn'), menuOut = $('menuLogoutBtn');
+      $('menuAccountHint').textContent = currentUser ? '내 주문 내역 · 배송 조회' : '주문 접수에 필요합니다';
       if (currentUser) {
         if (label) label.textContent = currentUser.name + '님';
         if (btn) { btn.hidden = true; btn.classList.add('signed'); }
-        if (chip) { chip.hidden = false; chip.textContent = '👤 ' + currentUser.name + '님'; chip.title = fmtPhone(currentUser.phone); }
+        if (chip) { chip.hidden = false; chip.textContent = '마이페이지'; chip.title = currentUser.name + '님'; }
         if (out) out.hidden = false;
         if (menuLabel) menuLabel.textContent = '👤 ' + currentUser.name + '님';
         if (menuBtn) menuBtn.title = fmtPhone(currentUser.phone);
@@ -4769,6 +4958,7 @@
       $('authModal').classList.remove('active');
       renderAccount();
       fillOrderForm();
+      if (!$('myOrdersView').hidden) loadMemberOrders();
       authReason = '';
       showToast(user.name + '님, 반갑습니다');
       if (authPendingSubmit) {
@@ -4842,6 +5032,11 @@
         authPendingSubmit = false;
         authReason = '';
         renderAccount();
+        if (!$('myOrdersView').hidden) {
+          clearMemberOrders();
+          $('memberOrdersBody').innerHTML = '<p>로그인하시면 내 주문 내역을 확인할 수 있습니다.</p>' +
+            '<button type="button" class="mini-btn" onclick="openAuth()">로그인</button>';
+        }
         showToast('로그아웃했습니다');
       });
     }
@@ -4900,6 +5095,8 @@
     /* ---------- 시작 ---------- */
     function handleHash() {
       if (location.hash === '#admin') openAdmin();
+      else if (location.hash === '#my-orders') openMyPage();
+      else if (!$('myOrdersView').hidden) goShop();
     }
     function init() {
       loadAll();
@@ -4932,6 +5129,15 @@
       handleHash();
     }
     window.addEventListener('hashchange', handleHash);
+    window.addEventListener('pagehide', function () {
+      if (!$('myOrdersView').hidden) clearMemberOrders();
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted && !$('myOrdersView').hidden) {
+        loadSession();
+        loadMemberOrders();
+      }
+    });
 
     Object.assign(window, {
       setCategory: setCategory, toggleSoldout: toggleSoldout, handleSearch: handleSearch,
@@ -4941,6 +5147,9 @@
       showDetailImage: showDetailImage, zoomDetailImage: zoomDetailImage,
       openOrder: openOrder, submitOrder: submitOrder, copyOrder: copyOrder, copyAccount: copyAccount,
       openAuth: openAuth, closeAuth: closeAuth, authMode: authMode, doLogin: doLogin, doRegister: doRegister, doLogout: doLogout,
+      accountAction: accountAction, openMyPage: openMyPage, loadMemberOrders: loadMemberOrders,
+      copyTextFromAccount: copyTextFromAccount, openOrderedProduct: openOrderedProduct,
+      saveAdminShipment: saveAdminShipment, copyShipment: copyShipment,
       adminResetUserPassword: adminResetUserPassword, copyResetPassword: copyResetPassword,
       goShop: goShop, shareStore: shareStore, openShareModal: openShareModal, closeShareModal: closeShareModal, closePostcode: closePostcode,
       copyStoreUrl: copyStoreUrl, copyShareText: copyShareText, nativeShareStore: nativeShareStore,

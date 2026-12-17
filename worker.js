@@ -262,6 +262,79 @@ async function saveOrder(request, env, user) {
   }
 }
 
+const TRACKING_NUMBER = /^[0-9]{11}$/;
+const MEMBER_ORDER_PAGE_SIZE = 25;
+
+async function memberOrders(request, env, url) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
+  if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false, error: 'login_required' }, 401);
+
+  const before = url.searchParams.get('before');
+  const beforeId = url.searchParams.get('beforeId');
+  if ((before !== null || beforeId !== null) && (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(before) || !ORDER_ID.test(beforeId)
+  )) return json({ ok: false, error: 'bad_cursor' }, 400);
+
+  try {
+    const query = 'SELECT id, created_at, body, status, tracking_number FROM orders WHERE user_id = ?';
+    const paging = ' ORDER BY created_at DESC, id DESC LIMIT ?';
+    const limit = MEMBER_ORDER_PAGE_SIZE + 1;
+    const { results } = before
+      ? await env.ORDERS_DB.prepare(query + ' AND (created_at, id) < (?, ?)' + paging)
+        .bind(user.id, before, beforeId, limit).all()
+      : await env.ORDERS_DB.prepare(query + paging).bind(user.id, limit).all();
+    const rows = results.slice(0, MEMBER_ORDER_PAGE_SIZE);
+    const orders = rows.map((row) => {
+      const { items, depositor, postcode, address, addressDetail, fee, total, depositAmount } = JSON.parse(row.body);
+      return {
+        id: row.id, createdAt: row.created_at, status: row.status,
+        items, depositor, postcode, address, addressDetail, fee, total, depositAmount,
+        trackingNumber: row.status === '발송완료' ? row.tracking_number : null
+      };
+    });
+    const last = rows.at(-1);
+    return json({
+      ok: true, user: { id: user.id, name: user.name }, orders,
+      payment: orders.some((order) => order.status === '입금 대기') ? readAccounts(env) : null,
+      next: results.length > rows.length ? { before: last.created_at, beforeId: last.id } : null
+    });
+  } catch {
+    return json({ ok: false, error: 'orders_unavailable' }, 503);
+  }
+}
+
+async function saveShipment(request, env) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+  if (!sameOrigin(request) || !await isAdmin(request, env)) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  if (!env.ORDERS_DB) return json({ ok: false, error: 'orders_unavailable' }, 503);
+
+  const data = await readJson(request);
+  const tracking = typeof data?.trackingNumber === 'string' && data.trackingNumber.length <= 24
+    ? data.trackingNumber.replace(/[ -]/g, '') : '';
+  if (!data || typeof data.id !== 'string' || !ORDER_ID.test(data.id) ||
+      !TRACKING_NUMBER.test(tracking) ||
+      !['입금 확인', '발송완료'].includes(data.previousStatus) ||
+      !(data.previousTracking === null || (typeof data.previousTracking === 'string' &&
+        TRACKING_NUMBER.test(data.previousTracking)))) {
+    return json({ ok: false, error: 'bad_request' }, 400);
+  }
+
+  try {
+    /* previousTracking이 null인 경우(운송장 없이 '발송완료'로 바꾼 주문)도 저장될 수 있게 IS ?로 비교합니다. */
+    const result = await env.ORDERS_DB.prepare(
+      "UPDATE orders SET tracking_number = ?, status = '발송완료' WHERE id = ? AND status = ? AND tracking_number IS ?"
+    ).bind(tracking, data.id, data.previousStatus, data.previousTracking).run();
+    return result.meta.changes ? json({ ok: true, trackingNumber: tracking })
+      : json({ ok: false, error: 'status_changed' }, 409);
+  } catch {
+    return json({ ok: false, error: 'orders_unavailable' }, 503);
+  }
+}
+
 async function manageOrders(request, env) {
   if (!sameOrigin(request) || !await isAdmin(request, env)) {
     return json({ ok: false, error: 'unauthorized' }, 401);
@@ -270,10 +343,11 @@ async function manageOrders(request, env) {
   try {
     if (request.method === 'GET') {
       const { results } = await env.ORDERS_DB.prepare(
-        'SELECT id, created_at, body, status FROM orders ORDER BY created_at DESC'
+        'SELECT id, created_at, body, status, tracking_number FROM orders ORDER BY created_at DESC'
       ).all();
       return json({ ok: true, orders: results.map((row) => ({
-        ...JSON.parse(row.body), id: row.id, createdAt: row.created_at, status: row.status
+        ...JSON.parse(row.body), id: row.id, createdAt: row.created_at, status: row.status,
+        trackingNumber: row.tracking_number
       })) });
     }
     if (request.method === 'PATCH') {
@@ -483,6 +557,8 @@ export default {
       if (!member) return json({ ok: false, error: 'login_required' }, 401);
       return saveOrder(request, env, member);
     }
+    if (path === '/api/member-orders') return memberOrders(request, env, url);
+    if (path === '/api/admin-shipment') return saveShipment(request, env);
     if (path === '/api/admin-orders') return manageOrders(request, env);
     if (path === '/api/admin-session') {
       if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
