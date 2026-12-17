@@ -2116,6 +2116,15 @@
       .postcode-panel { max-width: none; height: 100%; max-height: none; border-radius: 0; }
     }
 
+    #catalogMenuRows input[data-field="label"],
+    #catalogMenuRows input[data-field="note"],
+    #catalogMenuRows input[data-field="codes"] {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+    }
+
   </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
   <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
