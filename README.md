@@ -64,7 +64,7 @@
 - 둘러보기와 장바구니는 로그인 없이 쓸 수 있고, **주문 접수(`POST /api/order`)만 회원 로그인이 필요**합니다.
 - 기존 D1 `joang-orders`에 `users-schema.sql`을 적용합니다(`users` 테이블 생성 + `orders.user_id` 컬럼 추가).
 - API
-  - `POST /api/auth/register` — `{name, phone, password}`. 번호는 숫자만 정규화해 저장, 비밀번호는 PBKDF2-SHA256(랜덤 salt) 해시. 가입 즉시 `joang_user_session` 쿠키 발급.
+  - `POST /api/auth/register` — `{name, phone, password}`. 번호는 숫자만 정규화해 저장, 비밀번호는 PBKDF2-SHA256(랜덤 salt, 10,000회) 해시 — Cloudflare Workers 무료 플랜 CPU 한도(10ms) 안에서 돌도록 정한 값. 가입 즉시 `joang_user_session` 쿠키 발급.
   - `POST /api/auth/login` — `{phone, password}` → 세션 쿠키 발급.
   - `POST /api/auth/logout` — 쿠키 삭제.
   - `GET /api/auth/me` — `{ok, user:{id,name,phone}}`, 비로그인이면 `user: null`.

@@ -83,7 +83,7 @@ const ORDER_ID = /^J[0-9]{8}-[a-f0-9]{16}$/;
 /* ---------- 회원(손님) 계정 ---------- */
 const USER_COOKIE = 'joang_user_session';
 const USER_SESSION_SECONDS = 30 * 24 * 60 * 60;   /* 30일 */
-const PBKDF2_ITERATIONS = 20000;
+const PBKDF2_ITERATIONS = 10000;
 const PHONE_PATTERN = /^0[0-9]{9,10}$/;
 
 function normalizePhone(value) {
