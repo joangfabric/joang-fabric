@@ -2941,7 +2941,7 @@
                 <tbody id="adminProductRows"></tbody>
               </table>
             </div>
-            <div style="margin-top:12px"><button class="mini-btn" onclick="resetCatalog()">↺ 기본 상품 11건으로 되돌리기</button></div>
+            <div style="margin-top:12px"><button class="mini-btn" onclick="resetCatalog()">↺ 기본 상품 21건으로 되돌리기</button></div>
           </div>
           <div class="panel">
             <div class="panel-title">➕ 새 상품 추가</div>
@@ -4284,7 +4284,7 @@
     function resetCatalog() {
       if (!armedReset) {
         armedReset = true;
-        showToast('한 번 더 누르면 기본 상품 11건으로 돌아갑니다');
+        showToast('한 번 더 누르면 기본 상품 21건으로 돌아갑니다');
         return;
       }
       products = buildCatalog();
