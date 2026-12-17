@@ -413,6 +413,10 @@
     .visit-map-btn:hover { background: #02b351; }
     .visit-call-btn { background: #ffffff; color: var(--primary); border: 1px solid var(--primary); }
     .visit-call-btn:hover { background: var(--primary-light); }
+    @media (max-width: 480px) {
+      .visit-links { gap: 10px; flex-direction: column; }
+      .visit-map-btn, .visit-call-btn { flex: 1 1 100%; justify-content: center; white-space: nowrap; }
+    }
 
     /* Share Modal */
     .modal-overlay {
