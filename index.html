@@ -2186,8 +2186,19 @@
     }
 
     /* ---------- 회원 로그인 · 10초 회원가입 ---------- */
-    .header-actions .account-btn { white-space: nowrap; }
-    .header-actions .account-btn.signed { color: var(--primary); border-color: #e6cdbb; background: #fdf7f2; font-weight: 800; }
+    .guest-account { display: flex; justify-content: flex-end; gap: 6px;
+      max-width: 1240px; margin: 0 auto; padding: 0 16px 8px; }
+    .guest-account[hidden] { display: none; }
+    .guest-account button { border: 1px solid var(--shop-line); background: #fff; color: var(--shop-ink);
+      border-radius: 7px; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px;
+      min-height: 34px; cursor: pointer; }
+    .guest-account .guest-join { color: var(--shop-accent); border-color: var(--shop-accent); }
+    .shop-stats-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .shop-stats-table { width: 100%; margin: 10px 0; border-collapse: collapse; font-size: 13px; }
+    .shop-stats-table th, .shop-stats-table td { padding: 8px 4px; border-bottom: 1px solid var(--shop-line); text-align: right; }
+    .shop-stats-table th:first-child { text-align: left; }
+    .shop-stats-table small { display: block; color: var(--shop-muted); font-weight: 400; }
+    #shopStatsData summary { cursor: pointer; }
     .account-chip {
       background: #fdf7f2; color: var(--primary); border: 1px solid #e6cdbb;
       padding: 7px 12px; border-radius: 20px; font-size: 13px; font-weight: 800;
@@ -2693,9 +2704,6 @@
         </div>
       </a>
       <div class="header-actions">
-        <button type="button" class="btn-header account-btn" id="accountBtn" onclick="openAuth()" aria-label="로그인 또는 10초 회원가입">
-          <span aria-hidden="true">🔑</span> <span id="accountLabel">로그인</span>
-        </button>
         <button type="button" class="account-chip" id="accountChip" onclick="openMyPage()" hidden></button>
         <button type="button" class="logout-btn" id="logoutBtn" onclick="doLogout()" hidden>로그아웃</button>
         <button type="button" class="btn-header cart-btn" onclick="openCart()" aria-label="장바구니 열기, 상품 0종">
@@ -2709,6 +2717,10 @@
           </span>
         </button>
       </div>
+    </div>
+    <div class="guest-account" id="guestAccount">
+      <button type="button" onclick="openAuth('login')">로그인</button>
+      <button type="button" class="guest-join" onclick="openAuth('register')">가입하기</button>
     </div>
   </header>
 
@@ -3132,6 +3144,28 @@
         </div>
 
         <div class="admin-panel" id="panelSettings" hidden>
+          <div class="panel">
+            <div class="shop-stats-heading">
+              <h3 class="panel-title">방문·가입 통계</h3>
+              <button class="mini-btn" type="button" id="shopStatsRefresh" onclick="loadShopStats()">통계 새로고침</button>
+            </div>
+            <div id="shopStatsStatus" role="status"></div>
+            <div id="shopStatsData" hidden>
+              <p>전체 가입 회원 <strong id="shopStatsMemberTotal"></strong></p>
+              <table class="shop-stats-table" aria-label="기간별 방문·가입 통계">
+                <thead><tr><th scope="col">기간</th><th scope="col">방문수</th><th scope="col">방문자</th><th scope="col">신규 가입</th></tr></thead>
+                <tbody id="shopStatsPeriods"></tbody>
+              </table>
+              <details>
+                <summary>최근 7일 날짜별 보기</summary>
+                <table class="shop-stats-table" aria-label="날짜별 방문·가입 통계">
+                  <thead><tr><th scope="col">날짜</th><th scope="col">방문수</th><th scope="col">방문자</th><th scope="col">신규 가입</th></tr></thead>
+                  <tbody id="shopStatsDays"></tbody>
+                </table>
+              </details>
+              <p class="admin-note">한국 시간 기준입니다. 방문자는 기간 안에 같은 브라우저를 한 번으로 세며, 같은 날 30분 이상 지나 다시 방문하면 방문수가 늘어납니다. 방문 기록은 기능 적용 시점부터 집계됩니다.</p>
+            </div>
+          </div>
           <div class="panel">
             <div class="panel-title">🚚 행사 무료배송 스위치</div>
             <label class="check-line"><input type="checkbox" id="freeShipToggle" onchange="toggleFreeShipping(this.checked)"><span>지금 모든 주문을 무료배송으로 (행사용)<br><span style="font-size:11px;color:#9aa5b1">켜면 장바구니와 주문서의 배송비가 0원이 됩니다. 테스트가 끝나면 꺼 주세요.</span></span></label>
@@ -4531,8 +4565,55 @@
       for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
       if (btn) btn.classList.add('active');
       if (panelId === 'panelOrders') loadAdminOrders();
+      if (panelId === 'panelSettings') loadShopStats();
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
     }
+    async function loadShopStats() {
+      var status = $('shopStatsStatus');
+      var refresh = $('shopStatsRefresh');
+      var dataRegion = $('shopStatsData');
+      if (refresh.disabled) return;
+      refresh.disabled = true;
+      status.textContent = '통계를 불러오는 중입니다.';
+      dataRegion.hidden = true;
+      try {
+        var response = await fetch('/api/admin-shop-stats', { cache: 'no-store' });
+        if (response.status === 401) {
+          status.textContent = '운영방에 다시 로그인해 주세요.';
+          return;
+        }
+        if (!response.ok) throw new Error('unavailable');
+        var data = await response.json();
+        $('shopStatsMemberTotal').textContent = num(data.totalMembers) + '명';
+        function row(label, period, dates) {
+          return '<tr><th scope="row">' + esc(label) +
+            (dates ? '<small>' + esc(dates) + '</small>' : '') + '</th><td>' + num(period.visits) +
+            '</td><td>' + num(period.visitors) + '</td><td>' + num(period.signups) + '</td></tr>';
+        }
+        function range(period) {
+          return period.start.slice(5).replace('-', '.') + '–' + period.end.slice(5).replace('-', '.');
+        }
+        $('shopStatsPeriods').innerHTML = row('오늘', data.today) +
+          row('최근 7일', data.recent, range(data.recent)) +
+          row('그 전 7일', data.previous, range(data.previous));
+        $('shopStatsDays').innerHTML = data.daily.map(function (day) {
+          return row(day.day.slice(5).replace('-', '.'), day);
+        }).join('');
+        dataRegion.hidden = false;
+        status.textContent = '';
+      } catch {
+        status.textContent = '통계를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
+      } finally {
+        refresh.disabled = false;
+      }
+    }
+
+    function recordShopVisit() {
+      if (!$('shopView').hidden) {
+        fetch('/api/shop-visit', { method: 'POST', keepalive: true }).catch(function () {});
+      }
+    }
+
     function renderAdmin() {
       $('memoInput').value = config.memo || '';
       $('freeShipToggle').checked = !!config.freeShipping;
@@ -4915,20 +4996,17 @@
       return String(value || '');
     }
     function renderAccount() {
-      var label = $('accountLabel'), btn = $('accountBtn'), chip = $('accountChip'), out = $('logoutBtn');
+      var chip = $('accountChip'), out = $('logoutBtn');
+      $('guestAccount').hidden = !!currentUser;
       var menuLabel = $('menuAccountLabel'), menuBtn = $('menuAccountBtn'), menuOut = $('menuLogoutBtn');
       $('menuAccountHint').textContent = currentUser ? '내 주문 내역 · 배송 조회' : '주문 접수에 필요합니다';
       if (currentUser) {
-        if (label) label.textContent = currentUser.name + '님';
-        if (btn) { btn.hidden = true; btn.classList.add('signed'); }
         if (chip) { chip.hidden = false; chip.textContent = '마이페이지'; chip.title = currentUser.name + '님'; }
         if (out) out.hidden = false;
         if (menuLabel) menuLabel.textContent = '👤 ' + currentUser.name + '님';
         if (menuBtn) menuBtn.title = fmtPhone(currentUser.phone);
         if (menuOut) menuOut.hidden = false;
       } else {
-        if (label) label.textContent = '로그인';
-        if (btn) { btn.hidden = false; btn.classList.remove('signed'); }
         if (chip) { chip.hidden = true; chip.textContent = ''; }
         if (out) out.hidden = true;
         if (menuLabel) menuLabel.textContent = '🔑 로그인 / 10초 회원가입';
@@ -5170,12 +5248,14 @@
       var ad = $('fAddr');
       if (ad) ad.addEventListener('input', autoIsland);
       handleHash();
+      recordShopVisit();
     }
     window.addEventListener('hashchange', handleHash);
     window.addEventListener('pagehide', function () {
       if (!$('myOrdersView').hidden) clearMemberOrders();
     });
     window.addEventListener('pageshow', function (event) {
+      if (event.persisted) recordShopVisit();
       if (event.persisted && !$('myOrdersView').hidden) {
         loadSession();
         loadMemberOrders();
@@ -5193,6 +5273,7 @@
       accountAction: accountAction, openMyPage: openMyPage, loadMemberOrders: loadMemberOrders,
       copyTextFromAccount: copyTextFromAccount, openOrderedProduct: openOrderedProduct,
       saveAdminShipment: saveAdminShipment, copyShipment: copyShipment,
+      loadShopStats: loadShopStats,
       adminResetUserPassword: adminResetUserPassword, copyResetPassword: copyResetPassword,
       goShop: goShop, shareStore: shareStore, openShareModal: openShareModal, closeShareModal: closeShareModal, closePostcode: closePostcode,
       copyStoreUrl: copyStoreUrl, copyShareText: copyShareText, nativeShareStore: nativeShareStore,

@@ -11,3 +11,4 @@ orders-schema.sql
 catalog-schema.sql
 users-schema.sql
 mypage-schema.sql
+shop-stats-schema.sql

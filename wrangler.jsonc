@@ -6,6 +6,7 @@
     "directory": ".",
     "binding": "ASSETS"
   },
+  "triggers": { "crons": ["5 15 * * *"] },
   "d1_databases": [
     {
       "binding": "ORDERS_DB",

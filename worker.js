@@ -522,11 +522,107 @@ async function adminResetUserPassword(request, env) {
   }
 }
 
+const SHOP_VISITOR_COOKIE = '__Host-joang-visit';
+const SHOP_DAY = 86400000;
+const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
+const VISIT_GAP = 30 * 60;
+
+function shopDate(time) {
+  return new Date(time + SEOUL_OFFSET).toISOString().slice(0, 10);
+}
+
+async function recordShopVisit(request, env) {
+  if (request.method !== 'POST') return json({ ok: false }, 405);
+  if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ ok: false }, 403);
+  if (!env.ORDERS_DB) return json({ ok: false }, 503);
+  if (await isAdmin(request, env)) return new Response(null, { status: 204 });
+
+  const cookie = (request.headers.get('Cookie') || '').split(/; */)
+    .find((part) => part.startsWith(SHOP_VISITOR_COOKIE + '='))?.slice(SHOP_VISITOR_COOKIE.length + 1);
+  const existing = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(cookie || '');
+  const browserId = existing ? cookie : crypto.randomUUID();
+  const now = Date.now();
+  const seconds = Math.floor(now / 1000);
+
+  try {
+    await env.ORDERS_DB.prepare(
+      'INSERT INTO shop_daily_visitors (day, browser_id, last_visit) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(day, browser_id) DO UPDATE SET visits = visits + 1, last_visit = excluded.last_visit ' +
+      'WHERE excluded.last_visit >= shop_daily_visitors.last_visit + ?'
+    ).bind(shopDate(now), browserId, seconds, VISIT_GAP).run();
+    const response = new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+    if (!existing) response.headers.set('Set-Cookie', SHOP_VISITOR_COOKIE + '=' + browserId +
+      '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000');
+    return response;
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+async function adminShopStats(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request) || !await isAdmin(request, env)) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false }, 503);
+
+  const now = Date.now();
+  const dates = Array.from({ length: 14 }, (_, i) => shopDate(now - (13 - i) * SHOP_DAY));
+  const [start, recentStart, today] = [dates[0], dates[7], dates[13]];
+  const from = new Date(start + 'T00:00:00+09:00').toISOString();
+  const until = new Date(new Date(today + 'T00:00:00+09:00').getTime() + SHOP_DAY).toISOString();
+  try {
+    const [daily, weekly, memberDaily, members] = await db.batch([
+      db.prepare(
+        'SELECT day, SUM(visits) AS visits, COUNT(*) AS visitors FROM shop_daily_visitors ' +
+        'WHERE day BETWEEN ? AND ? GROUP BY day'
+      ).bind(start, today),
+      db.prepare(
+        "SELECT CASE WHEN day >= ? THEN 'recent' ELSE 'previous' END AS period, " +
+        'SUM(visits) AS visits, COUNT(DISTINCT browser_id) AS visitors FROM shop_daily_visitors ' +
+        'WHERE day BETWEEN ? AND ? GROUP BY period'
+      ).bind(recentStart, start, today),
+      db.prepare(
+        "SELECT date(created_at, '+9 hours') AS day, COUNT(*) AS signups FROM users " +
+        'WHERE created_at >= ? AND created_at < ? GROUP BY day'
+      ).bind(from, until),
+      db.prepare('SELECT COUNT(*) AS total FROM users')
+    ]);
+    const rows = dates.map((day) => ({
+      day,
+      visits: daily.results.find((row) => row.day === day)?.visits ?? 0,
+      visitors: daily.results.find((row) => row.day === day)?.visitors ?? 0,
+      signups: memberDaily.results.find((row) => row.day === day)?.signups ?? 0
+    }));
+    function week(period, days) {
+      const summary = weekly.results.find((row) => row.period === period);
+      return {
+        start: days[0].day, end: days.at(-1).day,
+        visits: summary?.visits ?? 0, visitors: summary?.visitors ?? 0,
+        signups: days.reduce((sum, day) => sum + day.signups, 0)
+      };
+    }
+    return json({
+      ok: true, totalMembers: members.results[0].total, today: rows.at(-1),
+      recent: week('recent', rows.slice(7)), previous: week('previous', rows.slice(0, 7)),
+      daily: rows.slice(7).reverse()
+    });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 export default {
+  async scheduled(controller, env) {
+    await env.ORDERS_DB.prepare('DELETE FROM shop_daily_visitors WHERE day < ?')
+      .bind(shopDate(controller.scheduledTime - 29 * SHOP_DAY)).run();
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
+    if (path === '/api/shop-visit') return recordShopVisit(request, env);
+    if (path === '/api/admin-shop-stats') return adminShopStats(request, env);
     if (path === '/api/catalog-menu') return catalogMenu(request, env);
 
     /* ---------- 회원 인증 ---------- */
