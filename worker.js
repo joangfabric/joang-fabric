@@ -228,6 +228,7 @@ function validOrder(order) {
     Array.isArray(order.items) && order.items.length > 0 && order.items.length <= 100 &&
     order.items.every((item) => item && ['code', 'name', 'unit'].every((key) =>
       typeof item[key] === 'string' && item[key].length <= 300) &&
+      (item.productId === undefined || (typeof item.productId === 'string' && PRODUCT_ID.test(item.productId))) &&
       Number.isFinite(item.qty) && item.qty > 0 && money(item.price) && money(item.line) &&
       item.line === Math.round(item.qty * item.price)) &&
     ['subtotal', 'fee', 'total', 'depositAmount'].every((key) => money(order[key])) &&
@@ -243,8 +244,8 @@ async function saveOrder(request, env, user) {
   if (!env.ORDERS_DB || !info) return json({ ok: false, error: 'orders_unavailable' }, 503);
   const { id, items, name, phone, depositor, postcode, address, addressDetail, request: note,
     subtotal, fee, feeLabel, total, depositAmount, island } = order;
-  const orderItems = items.map(({ code, name, unit, qty, price, line }) =>
-    ({ code, name, unit, qty, price, line }));
+  const orderItems = items.map(({ code, name, unit, qty, price, line, productId }) =>
+    ({ code, name, unit, qty, price, line, ...(productId ? { productId } : {}) }));
   const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
     subtotal, fee, feeLabel, total, depositAmount, island: island === true,
     memberId: user.id, memberName: user.name };
@@ -256,8 +257,11 @@ async function saveOrder(request, env, user) {
        SELECT ?, ?, ?, ?
        WHERE NOT EXISTS (
          SELECT 1 FROM json_each(?) AS i
-         LEFT JOIN products p ON p.product_key = lower(json_extract(i.value, '$.code'))
-         WHERE p.body IS NULL OR json_extract(p.body, '$.soldOut') = 1
+         LEFT JOIN products p ON p.product_key = COALESCE(
+           json_extract(i.value, '$.productId'), 'p_legacy_' || lower(hex(lower(json_extract(i.value, '$.code'))))
+         )
+         WHERE p.body IS NULL OR lower(p.code) <> lower(json_extract(i.value, '$.code'))
+           OR json_extract(p.body, '$.soldOut') = 1
            OR json_extract(i.value, '$.price') <> json_extract(p.body, '$.price')
            OR json_extract(i.value, '$.unit') <> json_extract(p.body, '$.unit')
            OR json_extract(i.value, '$.qty') <> CAST(json_extract(i.value, '$.qty') AS INTEGER)
@@ -624,6 +628,8 @@ async function adminShopStats(request, env) {
   }
 }
 
+const PRODUCT_ID = /^p_(?:[a-f0-9]{32}|legacy_[a-f0-9]{2,80})$/;
+const NEW_PRODUCT_ID = /^p_[a-f0-9]{32}$/;
 const PRODUCT_CODE = /^[a-z0-9][a-z0-9._-]{0,39}$/i;
 const PRODUCT_IMAGE_PATH = /^\/api\/product-images\/([a-f0-9]{32})$/;
 const MAX_PRODUCT_PHOTOS = 24;
@@ -642,11 +648,22 @@ function allowedProductPhoto(url, oldPhotos) {
   }
 }
 
+function validProductDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function updatedProduct(data, previous, code) {
   if (!data || typeof data.name !== 'string' || !data.name.trim() || data.name.length > 250 ||
       typeof data.summary !== 'string' || data.summary.length > 500 ||
       typeof data.detail !== 'string' || data.detail.length > 16000 ||
       typeof data.stock_note !== 'string' || data.stock_note.length > 400 ||
+      typeof data.shipping_note !== 'string' || data.shipping_note.length > 400 ||
+      typeof data.price_note !== 'string' || data.price_note.length > 400 ||
+      !Array.isArray(data.colors) || data.colors.length > 50 ||
+      !data.colors.every((color) => typeof color === 'string' && color.trim() && color.length <= 80) ||
+      !(validProductDate(data.posted_date) || (previous && !validProductDate(previous.posted_date) && data.posted_date === '')) ||
       !Number.isSafeInteger(data.price) || data.price < 1 || data.price > 100000000 ||
       !['마', '개', '세트'].includes(data.unit) ||
       (data.width_cm !== null && (!Number.isFinite(data.width_cm) || data.width_cm < 1 || data.width_cm > 1000)) ||
@@ -659,8 +676,6 @@ function updatedProduct(data, previous, code) {
 
   const minOrder = data.unit === '마' ? data.minOrder : 0;
   const setLength = data.unit === '세트' ? data.setLength : 0;
-  const priceChanged = previous && (data.price !== previous.price || data.unit !== previous.unit ||
-    setLength !== (previous.setLength || 0));
   return {
     ...previous, code, name: data.name.trim(),
     name_short: previous?.name === data.name.trim() ? previous.name_short || previous.name : data.name.trim(),
@@ -668,19 +683,25 @@ function updatedProduct(data, previous, code) {
     price: data.price, price_unit: setLength ? setLength + '마 1세트' : '1' + data.unit,
     unit: data.unit, minOrder, setLength, width_cm: data.width_cm,
     bulky: data.bulky, soldOut: data.soldOut, cats: [...new Set(data.cats)],
-    step: 1, sort: previous?.sort ?? -Date.now(),
-    price_note: priceChanged ? '' : previous?.price_note || ''
+    step: 1, sort: previous?.sort ?? -Date.now(), posted_date: data.posted_date,
+    colors: [...new Set(data.colors.map((color) => color.trim()))],
+    price_note: data.price_note.trim(), shipping_note: data.shipping_note.trim()
   };
 }
 
 async function listProducts(request, db) {
   const version = await db.prepare('SELECT COALESCE(SUM(revision), 0) AS version FROM products').first();
-  const etag = '"products-' + version.version + '"';
+  const etag = '"products-id-' + version.version + '"';
   if (request.headers.get('If-None-Match') === etag) {
     return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'no-store' } });
   }
-  const { results } = await db.prepare('SELECT body, revision FROM products WHERE body IS NOT NULL ORDER BY product_key').all();
-  const response = json({ ok: true, products: results.map((row) => ({ ...JSON.parse(row.body), revision: row.revision })) });
+  const { results } = await db.prepare(
+    "SELECT product_key, body, revision FROM products WHERE body IS NOT NULL " +
+    "ORDER BY json_extract(body, '$.posted_date') DESC, json_extract(body, '$.sort'), product_key"
+  ).all();
+  const response = json({ ok: true, products: results.map((row) => ({
+    ...JSON.parse(row.body), id: row.product_key, revision: row.revision
+  })) });
   response.headers.set('ETag', etag);
   return response;
 }
@@ -715,12 +736,14 @@ async function catalogProducts(request, env) {
     const data = input?.data;
     const invalid = () => json({ ok: false, error: 'invalid_product' }, 400);
     const conflict = () => json({ ok: false, error: 'product_changed' }, 409);
-    if (!data || typeof data.code !== 'string' || !PRODUCT_CODE.test(data.code) ||
+    if (!data || typeof data.id !== 'string' || !PRODUCT_ID.test(data.id) ||
         !Number.isSafeInteger(data.revision) || data.revision < 0) return invalid();
-    const key = data.code.toLowerCase();
+    if (method === 'PUT' && (typeof data.code !== 'string' || !PRODUCT_CODE.test(data.code))) return invalid();
+    const key = data.id;
     const row = await db.prepare('SELECT code, revision, body FROM products WHERE product_key = ?').bind(key).first();
-    if ((row && (row.body === null || row.revision !== data.revision || row.code !== data.code)) ||
-        (!row && (method !== 'PUT' || data.revision !== 0))) return conflict();
+    if ((row && (row.body === null || row.revision !== data.revision ||
+          (method === 'PUT' && row.code !== data.code))) ||
+        (!row && (method !== 'PUT' || data.revision !== 0 || !NEW_PRODUCT_ID.test(key)))) return conflict();
 
     const previous = row ? JSON.parse(row.body) : null;
     const uploads = [];
@@ -769,8 +792,11 @@ async function catalogProducts(request, env) {
     }
     const [saved] = await db.batch(writes);
     if (!saved.meta.changes) return conflict();
-    return json({ ok: true, product: product ? { ...product, revision } : null });
-  } catch {
+    return json({ ok: true, product: product ? { ...product, id: key, revision } : null });
+  } catch (error) {
+    if (String(error?.message || '').includes('products_active_code_title')) {
+      return json({ ok: false, error: 'duplicate_product_title' }, 409);
+    }
     return json({ ok: false, error: 'storage_unavailable' }, 503);
   }
 }
