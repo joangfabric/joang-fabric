@@ -2760,6 +2760,7 @@
 
       <div id="smallStockBox" class="small-box" hidden></div>
 
+      <p class="admin-note" id="catalogAvailability" role="status" hidden></p>
       <div id="productGrid" class="product-grid"></div>
       <div id="emptyState" class="empty-state" hidden></div>
 
@@ -3074,37 +3075,45 @@
 
         <div class="admin-panel" id="panelProducts" hidden>
           <div class="panel">
-            <div class="panel-title">🧶 상품 수정 · 품절 전환</div>
-            <div class="admin-note">여기서 바꾼 값은 <b>이 브라우저에서만</b> 보이는 테스트입니다(사이트 손님에게는 그대로의 상품이 보입니다). 가격을 고치고 <b>품절</b>을 체크하면 그 상품이 「품절 상품방」으로 옮겨집니다. <b>부피 큰</b>을 체크하면 그 상품이 장바구니에 들어갈 때 배송비가 4,000원이 됩니다.</div>
+            <div class="panel-title">상품 관리</div>
+            <p class="admin-note">저장한 상품은 자사몰에 반영됩니다. 품절로 바꾸면 품절방으로 이동합니다.</p>
+            <p class="admin-note" id="productStatus" role="status"></p>
+            <button type="button" class="mini-btn" onclick="loadServerProducts()">상품 새로고침</button>
             <div class="admin-scroll">
               <table class="admin-table">
-                <thead><tr><th>코드</th><th>상품명</th><th>가격</th><th>폭</th><th>품절</th><th>부피 큰</th><th>소량</th><th></th></tr></thead>
+                <thead><tr><th>코드</th><th>상품명</th><th>가격</th><th>판매 상태</th><th>관리</th></tr></thead>
                 <tbody id="adminProductRows"></tbody>
               </table>
             </div>
-            <div style="margin-top:12px"><button class="mini-btn" onclick="resetCatalog()">↺ 기본 상품 51건으로 되돌리기</button></div>
           </div>
-          <div class="panel">
-            <div class="panel-title">➕ 새 상품 추가</div>
-            <form onsubmit="addProduct(event)">
-              <div class="field"><label for="npCode">상품 코드</label><input type="text" id="npCode" placeholder="예) U200"></div>
-              <div class="field"><label for="npName">상품명</label><input type="text" id="npName" placeholder="예) U200. 샤* 울트위드 (블랙)"></div>
-              <div class="field-row">
-                <div class="field"><label for="npPrice">판매 단위당 가격(원)</label><input type="number" id="npPrice" min="1" step="1" placeholder="17000"></div>
-                <div class="field"><label for="npUnit">단위</label><select id="npUnit"><option value="마">마</option><option value="개">개</option><option value="세트">남은 원단 한 세트</option></select></div>
-              </div>
-              <div class="field-row">
-                <div class="field"><label for="npWidth">폭(cm)</label><input type="number" id="npWidth" placeholder="154"></div>
-                <div class="field"><label for="npImage">사진 파일명</label><input type="text" id="npImage" placeholder="images/U200.jpg"></div>
-              </div>
-              <div class="field"><label for="npMinOrder">일반 원단 최소 주문량(마)</label><input type="number" id="npMinOrder" min="1" max="100" step="1" placeholder="기본 1"></div>
-              <div class="field"><label for="npSetLength">세트 원단 길이(마)</label><input type="number" id="npSetLength" min="0.1" step="0.1" placeholder="예) 3.5"></div>
-              <div class="field"><label for="npSummary">한 줄 설명</label><input type="text" id="npSummary" placeholder="원단 특징을 한 줄로"></div>
-              <div class="field"><label>카테고리</label>
-                <div class="np-cat-line" id="productMenuChoices"></div>
-              </div>
-              <label class="check-line"><input type="checkbox" id="npBulky"><span>부피가 큰 원단입니다 (배송비 4,000원)</span></label>
-              <button class="btn-wide" type="submit" style="margin-top:12px">상품 추가</button>
+          <div class="panel" id="productEditor">
+            <div class="panel-title" id="productEditorTitle">새 상품 등록</div>
+            <form id="productForm" onsubmit="saveCatalogProduct(event)">
+              <fieldset id="productFields" disabled style="border:0;min-width:0">
+                <div class="field"><label for="npCode">상품 코드</label><input type="text" id="npCode" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,39}" placeholder="예) U200"></div>
+                <div class="field"><label for="npName">상품명</label><input type="text" id="npName" required maxlength="250"></div>
+                <div class="field-row">
+                  <div class="field"><label for="npPrice">판매 단위당 가격(원)</label><input type="number" id="npPrice" min="1" max="100000000" step="1" required></div>
+                  <div class="field"><label for="npUnit">판매 단위</label><select id="npUnit"><option value="마">마</option><option value="개">개</option><option value="세트">남은 원단 한 세트</option></select></div>
+                </div>
+                <div class="field-row">
+                  <div class="field"><label for="npWidth">폭(cm)</label><input type="number" id="npWidth" min="1" max="1000" step="any"></div>
+                  <div class="field"><label for="npMinOrder">최소 주문량(마)</label><input type="number" id="npMinOrder" min="1" max="100" step="1" placeholder="기본 1"></div>
+                </div>
+                <div class="field"><label for="npSetLength">세트 원단 길이(마)</label><input type="number" id="npSetLength" min="0.1" max="1000" step="0.1" placeholder="예) 3.5"></div>
+                <div class="field"><label for="npSummary">한 줄 설명</label><input type="text" id="npSummary" maxlength="500"></div>
+                <div class="field"><label for="npDetail">상세 설명</label><textarea id="npDetail" rows="7" maxlength="16000"></textarea></div>
+                <div class="field"><label for="npStock">재고 안내</label><input type="text" id="npStock" maxlength="400"></div>
+                <div class="field"><label for="npImages">사진 주소 (한 줄에 하나)</label><textarea id="npImages" rows="4" placeholder="images/U200.jpg 또는 https://…"></textarea></div>
+                <div class="field"><label for="npFiles">사진 파일 올리기</label><input type="file" id="npFiles" accept="image/*" multiple>
+                  <p class="admin-note">한 번에 8장까지 선택할 수 있습니다. 기존 사진과 합쳐 최대 24장이며, 저장 순서의 첫 사진이 대표 사진입니다.</p>
+                </div>
+                <div class="field"><label>카테고리</label><div class="np-cat-line" id="productMenuChoices"></div></div>
+                <label class="check-line"><input type="checkbox" id="npBulky"><span>부피가 큰 원단입니다 (배송비 4,000원)</span></label>
+                <label class="check-line"><input type="checkbox" id="npSoldOut"><span>품절</span></label>
+                <button class="btn-wide" type="submit" style="margin-top:12px" id="productSave">상품 등록</button>
+                <button type="button" class="mini-btn" id="productEditCancel" onclick="resetProductEditor()" hidden>수정 취소</button>
+              </fieldset>
             </form>
           </div>
         </div>
@@ -3301,8 +3310,6 @@
     'use strict';
 
     /* ---------- 상수 ---------- */
-    var CATALOG_VERSION = '2026-12-18';
-    var CATALOG_KEY = 'joang.catalog.v1';
     var CART_KEY = 'joang.cart.v1';
     var CONFIG_KEY = 'joang.config.v1';
     var ORDERS_KEY = 'joang.orders.v1';
@@ -3325,7 +3332,7 @@
       { key: 'knit', label: '다이마루·니트', note: '싱글면 · 쭈리 · 골지 · 시보리 · 니트', codes: ['g26', '701a'] },
       { key: 'corduroy', label: '골덴·패딩·레더', note: '골덴 · 패딩·누빔 · 뽀글이 · 퍼 · 레더·에코레더', codes: ['a.833'] },
       { key: 'notion', label: '안감·부자재', note: '안감 · 심지 · 단추 · 지퍼 · 밴드 · 어깨패드' },
-      { key: 'soldout', label: '품절 상품방', note: '품절된 상품을 확인할 수 있습니다.' },
+      { key: 'soldout', label: '품절방', note: '품절된 상품을 확인할 수 있습니다.' },
       { key: 'winter', label: '겨울·아우터 원단', note: '코트 · 재킷 · 패딩', hidden: true }
     ].map(function (menu) {
       return Object.assign({ hidden: false, codes: [] }, menu);
@@ -3419,7 +3426,7 @@
       var v = round1(q), u = unitOf(q, unit);
       return (v % 1 === 0 ? String(v) : v.toFixed(1)) + u;
     }
-    function normalizeImage(src) { return String(src || 'images/R271.jpg').replace(/^.*\/images\//, 'images/'); }
+    function normalizeImage(src) { return String(src || 'images/R271.jpg').replace(/^work\/[^/]+\/images\//, 'images/'); }
     function productImages(p) {
       var list = (p.images && p.images.length) ? p.images.slice() : [];
       if (!list.length) {
@@ -3434,7 +3441,7 @@
     /* ---------- 상태 ---------- */
     var products = [], cart = [], orders = [], config = { freeShipping: false, memo: '' };
     var currentCat = 'all', searchQuery = '', includeSoldout = false, islandFlag = false;
-    var lastOrder = null, shownOrder = null, armedRemove = null, armedReset = false;
+    var lastOrder = null, shownOrder = null;
     var detailImages = [], detailImageIndex = 0;
 
     function metaFor(p) {
@@ -3454,44 +3461,101 @@
         .sort(function (a, b) { return a.sort - b.sort; });
     }
     function loadAll() {
-      var cat = lsGet(CATALOG_KEY, null);
-      if (!cat || cat.version !== CATALOG_VERSION || !cat.items) {
-        cat = { version: CATALOG_VERSION, items: buildCatalog() };
-        lsSet(CATALOG_KEY, cat);
-      }
-      products = cat.items.map(function (p) {
-        var q = Object.assign({}, p);
-        q.image = normalizeImage(q.image);
-        if (q.image_alt) q.image_alt = normalizeImage(q.image_alt);
-        if (q.images && q.images.length) q.images = q.images.map(normalizeImage);
-        if (Number(q.setLength) > 0) q.unit = '세트';
-        else if (!q.unit) q.unit = (q.price_unit || '').indexOf('마') >= 0 ? '마' : '개';
-        q.step = 1;
-        if (typeof q.soldOut !== 'boolean') q.soldOut = false;
-        if (!q.cats) q.cats = [];
-        if ((q.code === 'G26' || q.code === '701a') && q.cats.includes('cotton')) {
-          q.cats = Array.from(new Set(q.cats.map(function (category) { return category === 'cotton' ? 'knit' : category; })));
-        }
-        return q;
-      });
-      var c = lsGet(CART_KEY, []);
-      var savedCart = Array.isArray(c) ? c : [];
-      cart = savedCart.filter(function (item) {
-        var p = item && cartProduct(item);
-        return p && validSaleQty(p, Number(item.qty)) && (p.unit !== '세트' || item.unit === '세트');
-      });
-      if (cart.length !== savedCart.length) {
-        persistCart();
-        showToast('판매 수량이 바뀐 장바구니 상품이 있어요. 상품에서 다시 골라 주세요.');
-      }
+      products = buildCatalog();
+      var savedCart = lsGet(CART_KEY, []);
+      cart = Array.isArray(savedCart) ? savedCart.filter(function (item) {
+        return item && typeof item.code === 'string' && Number.isInteger(item.qty) && item.qty > 0;
+      }) : [];
       config = Object.assign({ freeShipping: false, memo: '' }, lsGet(CONFIG_KEY, {}) || {});
       var o = lsGet(ORDERS_KEY, []);
       legacyOrders = Array.isArray(o) ? o : [];
     }
-    function persistCatalog() { lsSet(CATALOG_KEY, { version: CATALOG_VERSION, items: products }); }
     function persistCart() { lsSet(CART_KEY, cart); }
     function persistConfig() { lsSet(CONFIG_KEY, config); }
     function persistOrders() { lsSet(ORDERS_KEY, legacyOrders); }
+
+    var catalogRequest = null, catalogEtag = '', catalogReady = false, catalogCheckedAt = 0, catalogFirstResult = false;
+    var productSaving = false, editingProduct = null, openProductCode = null;
+
+    function syncProductViews(previous) {
+      var kept = cart.filter(function (item) {
+        var p = item && cartProduct(item);
+        return p && !p.soldOut && validSaleQty(p, Number(item.qty)) && (!item.unit || item.unit === p.unit);
+      });
+      var changed = kept.length !== cart.length || kept.some(function (item) {
+        var before = previous.find(function (p) { return p.code === item.code; });
+        var after = cartProduct(item);
+        return before && (before.price !== after.price || before.bulky !== after.bulky);
+      });
+      cart = kept;
+      persistCart();
+      renderProducts();
+      renderCart();
+      updateCartCount();
+      renderAdminProducts();
+      if (!$('orderView').hidden) renderOrderSummary();
+      if (openProductCode && $('detailModal').classList.contains('active')) {
+        var code = openProductCode;
+        if (products.some(function (p) { return p.code === code; })) openDetail(code);
+        else closeDetail();
+      }
+      if (changed) {
+        showToast('상품 가격이나 판매 상태가 바뀌었습니다. 장바구니를 확인해 주세요.');
+        if (!$('orderView').hidden) {
+          $('formError').textContent = '상품 가격이나 판매 상태가 바뀌었습니다. 주문 내용을 다시 확인해 주세요.';
+          $('formError').classList.add('show');
+        }
+      }
+    }
+
+    function loadServerProducts(force) {
+      if (productSaving && force !== true) return Promise.resolve(false);
+      if (catalogRequest) return catalogRequest;
+      var indicator = $('catalogAvailability');
+      var wasReady = catalogReady;
+      var headers = catalogEtag ? { 'If-None-Match': catalogEtag } : {};
+      catalogRequest = fetch('/api/catalog-products', { cache: 'no-store', headers: headers }).then(async function (res) {
+        if (res.status !== 304) {
+          if (!res.ok) throw new Error('catalog_unavailable');
+          var data = await res.json();
+          if (!Array.isArray(data.products)) throw new Error('invalid_catalog');
+          var previous = products;
+          products = data.products;
+          catalogEtag = res.headers.get('ETag') || '';
+          catalogReady = true;
+          catalogFirstResult = true;
+          syncProductViews(previous);
+        }
+        catalogCheckedAt = Date.now();
+        catalogReady = true;
+        indicator.hidden = true;
+        $('productFields').disabled = productSaving;
+        if (!wasReady && res.status === 304) renderAdminProducts();
+        if (!wasReady && !productSaving) $('productStatus').textContent = '';
+        return true;
+      }).catch(function () {
+        catalogReady = false;
+        if (!catalogFirstResult) {
+          catalogFirstResult = true;
+          renderProducts();
+        }
+        catalogCheckedAt = 0;
+        indicator.textContent = '상품 정보를 갱신하지 못했습니다. 새로고침 후 다시 확인해 주세요.';
+        indicator.hidden = false;
+        $('productFields').disabled = true;
+        $('productStatus').textContent = '서버 상품 목록을 불러오지 못했습니다. 상품 새로고침을 눌러 주세요.';
+        renderAdminProducts();
+        return false;
+      }).finally(function () {
+        catalogRequest = null;
+      });
+      return catalogRequest;
+    }
+
+    function ensureCatalog() {
+      return catalogReady && Date.now() - catalogCheckedAt < 2000
+        ? Promise.resolve(true) : loadServerProducts();
+    }
 
     /* ---------- 카테고리 ---------- */
     function applyCatalogMenu() {
@@ -3516,7 +3580,7 @@
           '<p><label>한 줄 안내 <input data-field="note" maxlength="180" value="' + esc(menu.note) + '"></label></p>' +
           '<p><label>함께 보여줄 상품번호 <input data-field="codes" placeholder="예: R271, D53" value="' + esc(menu.codes.join(', ')) + '"></label></p>' +
           '<label><input data-field="hidden" type="checkbox"' + (menu.hidden ? ' checked' : '') +
-          (menu.key === 'all' ? ' disabled' : '') + '> 메뉴 숨기기</label> ' +
+          (menu.key === 'all' || menu.key === 'soldout' ? ' disabled' : '') + '> 메뉴 숨기기</label> ' +
           '<button type="button" class="mini-btn" onclick="moveCatalogMenu(' + index + ', -1)"' + (index === 0 ? ' disabled' : '') + '>위로</button> ' +
           '<button type="button" class="mini-btn" onclick="moveCatalogMenu(' + index + ', 1)"' + (index === menus.length - 1 ? ' disabled' : '') + '>아래로</button>' +
           '</details>';
@@ -3560,7 +3624,15 @@
         var data = await res.json();
         menuConnected = true;
         menuRevision = data.revision;
-        if (data.menus) CATEGORIES = data.menus;
+        if (data.menus) {
+          CATEGORIES = data.menus;
+          var soldout = CATEGORIES.find(function (menu) { return menu.key === 'soldout'; });
+          if (!soldout) CATEGORIES.push({ key: 'soldout', label: '품절방', note: '품절된 상품을 확인할 수 있습니다.', codes: [], hidden: false });
+          else {
+            soldout.hidden = false;
+            if (soldout.label === '품절 상품방') soldout.label = '품절방';
+          }
+        }
         applyCatalogMenu();
         if (!menuDirty) renderCatalogMenu(CATEGORIES);
         $('catalogMenuSave').disabled = false;
@@ -3651,6 +3723,10 @@
     }
     function setCategory(k) {
       currentCat = k;
+      if (k === 'soldout') {
+        searchQuery = '';
+        $('searchInput').value = '';
+      }
       closeMenu();
       renderProducts();
       var grid = $('productGrid');
@@ -3690,7 +3766,7 @@
       var unitNote = p.unit === '세트' ? fmtQty(p.setLength, '마') + ' 한 세트' : '1' + p.unit;
       return '<div class="product-card">' +
         '<div class="card-img-wrap" onclick="openDetail(\'' + code + '\')">' +
-          '<img src="' + esc(p.image) + '" class="card-img" alt="' + esc(p.name) + ' — 조앙원단" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
+          '<img src="' + esc(normalizeImage(p.images?.[0] || p.image)) + '" class="card-img" alt="' + esc(p.name) + ' — 조앙원단" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
           (p.soldOut ? '<div class="soldout-overlay">품 절</div>' : '') +
         '</div>' +
         '<div class="card-body">' +
@@ -3740,6 +3816,10 @@
       return list;
     }
     function renderProducts() {
+      if (!catalogFirstResult) {
+        $('emptyState').hidden = true;
+        return;
+      }
       var list = visibleProducts();
       $('productGrid').innerHTML = list.map(cardHtml).join('');
       var empty = $('emptyState');
@@ -3803,6 +3883,7 @@
     function openDetail(code) {
       var p = products.filter(function (x) { return x.code === code; })[0];
       if (!p) return;
+      openProductCode = p.code;
       shownOrder = null;
       var meta = [];
       if (detailShowsWidth(p)) meta.push('폭 ' + p.width_cm + 'cm');
@@ -3835,7 +3916,7 @@
       }
       $('detailModal').classList.add('active');
     }
-    function closeDetail() { $('detailModal').classList.remove('active'); }
+    function closeDetail() { openProductCode = null; $('detailModal').classList.remove('active'); }
     function showDetailImage(idx) {
       if (!detailImages.length) return;
       detailImageIndex = Math.max(0, Math.min(detailImages.length - 1, Number(idx) || 0));
@@ -3898,7 +3979,8 @@
       var el = $('qty-' + key(code));
       return el ? Number(el.value) : 1;
     }
-    function addToCart(code, qty) {
+    async function addToCart(code, qty) {
+      if (!await ensureCatalog()) { showToast('상품 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
       var p = products.filter(function (x) { return x.code === code; })[0];
       if (!p) { showToast('상품을 찾을 수 없습니다'); return; }
       if (p.soldOut) { showToast('품절된 상품입니다'); return; }
@@ -4105,7 +4187,8 @@
     }
 
     /* ---------- 주문서 ---------- */
-    function openOrder() {
+    async function openOrder() {
+      if (!await loadServerProducts()) { showToast('상품 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
       if (!cart.length) { showToast('장바구니가 비어 있습니다'); return; }
       closeCart();
       renderOrderSummary();
@@ -4162,6 +4245,11 @@
         body: JSON.stringify({ order: order })
       }).then(function (res) {
         if (res.status === 401) { var denied = new Error('login_required'); denied.code = 'login_required'; throw denied; }
+        if (res.status === 409) return res.json().then(function (data) {
+          var error = new Error(data.error);
+          error.code = data.error;
+          throw error;
+        });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function (d) {
@@ -4260,6 +4348,10 @@
           authReason = 'order';
           openAuth('login');
           return;
+        }
+        if (error && error.code === 'catalog_changed') {
+          loadServerProducts();
+          return fail('품절되거나 가격·수량이 바뀐 상품이 있습니다. 장바구니에서 다시 확인해 주세요.');
         }
         fail('주문 접수 결과를 확인하지 못했습니다. 입력하신 내용을 그대로 두고 다시 시도해 주세요. 문제가 계속되면 010-8256-1810으로 연락 주세요.');
       });
@@ -4565,6 +4657,7 @@
       for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
       if (btn) btn.classList.add('active');
       if (panelId === 'panelOrders') loadAdminOrders();
+      if (panelId === 'panelProducts') loadServerProducts();
       if (panelId === 'panelSettings') loadShopStats();
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
     }
@@ -4621,102 +4714,169 @@
       loadAdminOrders();
     }
     function renderAdminProducts() {
-      var rows = products.slice().sort(function (a, b) { return (a.sort || 999) - (b.sort || 999); }).map(function (p) {
-        var c = esc(p.code);
-        return '<tr>' +
-          '<td style="white-space:nowrap;font-weight:700">' + c + '</td>' +
-          '<td><input type="text" value="' + esc(p.name) + '" onchange="updateProduct(\'' + c + '\',\'name\',this.value)"></td>' +
-          '<td><input type="number" value="' + p.price + '" step="100" style="min-width:80px" onchange="updateProduct(\'' + c + '\',\'price\',this.value)"></td>' +
-          '<td><input type="number" value="' + (p.width_cm || '') + '" style="min-width:64px" placeholder="폭" onchange="updateProduct(\'' + c + '\',\'width_cm\',this.value)"></td>' +
-          '<td style="text-align:center"><input type="checkbox" ' + (p.soldOut ? 'checked' : '') + ' onchange="updateProduct(\'' + c + '\',\'soldOut\',this.checked)"></td>' +
-          '<td style="text-align:center"><input type="checkbox" ' + (p.bulky ? 'checked' : '') + ' onchange="updateProduct(\'' + c + '\',\'bulky\',this.checked)"></td>' +
-          '<td style="text-align:center"><input type="checkbox" ' + ((p.cats || []).indexOf('small') >= 0 ? 'checked' : '') + ' onchange="updateProduct(\'' + c + '\',\'small\',this.checked)"></td>' +
-          '<td><button class="mini-btn danger" onclick="removeProduct(\'' + c + '\')">삭제</button></td>' +
-        '</tr>';
+      var rows = products.slice().sort(function (a, b) { return a.sort - b.sort; }).map(function (p) {
+        var disabled = !catalogReady || productSaving ? ' disabled' : '';
+        return '<tr data-code="' + esc(p.code) + '"><td><b>' + esc(p.code) + '</b></td><td>' +
+          esc(p.name) + '</td><td>' + num(p.price) + '원</td><td>' + (p.soldOut ? '품절' : '판매 중') +
+          '</td><td><button type="button" class="mini-btn" onclick="editCatalogProduct(this)"' + disabled + '>수정</button> ' +
+          '<button type="button" class="mini-btn" onclick="toggleCatalogSoldOut(this)"' + disabled + '>' +
+          (p.soldOut ? '판매 재개' : '품절 처리') +
+          '</button> <button type="button" class="mini-btn danger" onclick="removeProduct(this)"' + disabled + '>삭제</button></td></tr>';
       }).join('');
-      $('adminProductRows').innerHTML = rows;
+      $('adminProductRows').innerHTML = rows || '<tr><td colspan="5">등록된 상품이 없습니다.</td></tr>';
     }
-    function updateProduct(code, field, value) {
-      var p = products.filter(function (x) { return x.code === code; })[0];
+    function productInRow(button) {
+      var code = button.closest('tr').dataset.code;
+      return products.find(function (p) { return p.code === code; });
+    }
+    function setProductCategories(cats) {
+      $('productMenuChoices').querySelectorAll('input').forEach(function (input) {
+        input.checked = cats.includes(input.value);
+      });
+    }
+    function resetProductEditor() {
+      editingProduct = null;
+      $('productForm').reset();
+      $('npCode').readOnly = false;
+      $('productEditCancel').hidden = true;
+      $('productEditorTitle').textContent = '새 상품 등록';
+      $('productSave').textContent = '상품 등록';
+      setProductCategories(['new']);
+    }
+    function editCatalogProduct(button) {
+      var p = productInRow(button);
+      if (!p || !catalogReady) return;
+      resetProductEditor();
+      editingProduct = p;
+      var fields = { npCode: p.code, npName: p.name, npPrice: p.price, npUnit: p.unit,
+        npWidth: p.width_cm, npMinOrder: p.minOrder || '', npSetLength: p.setLength || '',
+        npSummary: p.summary, npDetail: p.detail, npStock: p.stock_note,
+        npImages: productImages(p).join('\n') };
+      Object.keys(fields).forEach(function (id) { $(id).value = fields[id] ?? ''; });
+      $('npCode').readOnly = true;
+      $('npBulky').checked = p.bulky;
+      $('npSoldOut').checked = p.soldOut;
+      $('productEditCancel').hidden = false;
+      $('productEditorTitle').textContent = p.code + ' 상품 수정';
+      $('productSave').textContent = '변경 저장';
+      setProductCategories(p.cats || []);
+      $('productEditor').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      $('npName').focus({ preventScroll: true });
+    }
+    async function writeCatalogProduct(method, buildRequest, editedCode) {
+      if (!catalogReady || productSaving) return false;
+      productSaving = true;
+      var status = $('productStatus');
+      status.textContent = '상품을 저장하는 중입니다.';
+      $('productFields').disabled = true;
+      renderAdminProducts();
+      try {
+        if (catalogRequest) await catalogRequest;
+        var options = await buildRequest();
+        var res = await fetch('/api/catalog-products', Object.assign({ method: method }, options));
+        if (res.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (res.status === 409) {
+          await loadServerProducts(true);
+          throw new Error('같은 상품 코드가 등록됐거나 상품이 먼저 변경됐습니다. 최신 목록에서 상품을 다시 선택해 주세요.');
+        }
+        if (res.status === 400) throw new Error('상품의 입력값과 사진 주소, 파일 크기를 확인해 주세요.');
+        if (!res.ok) throw new Error('상품 저장을 확인하지 못했습니다. 목록을 새로고침해 주세요.');
+        var result = await res.json();
+        if (!result.ok) throw new Error('상품 저장을 확인하지 못했습니다.');
+        var before = products;
+        products = products.filter(function (p) { return p.code !== editedCode; });
+        if (result.product) products.push(result.product);
+        catalogEtag = '';
+        syncProductViews(before);
+        status.textContent = method === 'DELETE' ? '상품을 삭제했습니다.' : '자사몰에 상품을 저장했습니다.';
+        showToast(status.textContent);
+        if (method === 'PUT' || (editingProduct && editingProduct.code === editedCode && method === 'DELETE')) resetProductEditor();
+        return true;
+      } catch (error) {
+        status.textContent = error.message || '상품을 저장하지 못했습니다.';
+        showToast(status.textContent);
+        return false;
+      } finally {
+        productSaving = false;
+        $('productFields').disabled = !catalogReady;
+        renderAdminProducts();
+      }
+    }
+    function productJson(data) {
+      return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) };
+    }
+    function toggleCatalogSoldOut(button) {
+      var p = productInRow(button);
       if (!p) return;
-      if (field === 'price') p.price = Number(value) || 0;
-      else if (field === 'width_cm') p.width_cm = value ? Number(value) : null;
-      else if (field === 'soldOut') p.soldOut = !!value;
-      else if (field === 'bulky') p.bulky = !!value;
-      else if (field === 'small') {
-        var s = (p.cats || []).slice();
-        var i = s.indexOf('small');
-        if (value && i < 0) s.push('small');
-        if (!value && i >= 0) s.splice(i, 1);
-        p.cats = s;
-      } else p[field] = value;
-      persistCatalog();
-      renderProducts();
-      renderCart();
-      renderAdminProducts();
-      showToast('저장했습니다');
+      writeCatalogProduct('PATCH', function () {
+        return productJson({ code: p.code, revision: p.revision, soldOut: !p.soldOut });
+      }, p.code);
     }
-    function removeProduct(code) {
-      if (armedRemove !== code) {
-        armedRemove = code;
-        showToast('한 번 더 누르면 상품이 삭제됩니다');
-        return;
+    function removeProduct(button) {
+      var p = productInRow(button);
+      if (!p || !window.confirm(p.code + ' 상품을 삭제하시겠어요? 품절 표시는 옆의 품절 처리 버튼을 사용해 주세요.')) return;
+      writeCatalogProduct('DELETE', function () {
+        return productJson({ code: p.code, revision: p.revision });
+      }, p.code);
+    }
+    async function prepareProductPhoto(file) {
+      var url = URL.createObjectURL(file);
+      try {
+        var img = new Image();
+        img.src = url;
+        await img.decode();
+        var canvas = document.createElement('canvas');
+        var context = canvas.getContext('2d');
+        var side = 1600;
+        for (var attempt = 0; attempt < 4; attempt += 1) {
+          var scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          context.fillStyle = '#fff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(img, 0, 0, canvas.width, canvas.height);
+          var jpeg = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.84); });
+          if (jpeg && jpeg.size <= 400000) return jpeg;
+          side = Math.round(side * 0.72);
+        }
+      } catch {
+        throw new Error('사진을 읽지 못했습니다. JPG, PNG 또는 휴대폰에서 열리는 이미지 파일을 선택해 주세요.');
+      } finally {
+        URL.revokeObjectURL(url);
       }
-      products = products.filter(function (p) { return p.code !== code; });
-      cart = cart.filter(function (c) { return c.code !== code; });
-      persistCatalog();
-      persistCart();
-      armedRemove = null;
-      renderProducts();
-      renderCart();
-      updateCartCount();
-      renderAdminProducts();
-      showToast('삭제했습니다');
+      throw new Error('사진 용량을 줄이지 못했습니다. 더 작은 사진을 선택해 주세요.');
     }
-    function resetCatalog() {
-      if (!armedReset) {
-        armedReset = true;
-        showToast('한 번 더 누르면 기본 상품 51건으로 돌아갑니다');
-        return;
-      }
-      products = buildCatalog();
-      persistCatalog();
-      armedReset = false;
-      renderProducts();
-      renderCart();
-      renderAdminProducts();
-      showToast('기본 상품으로 되돌렸습니다');
-    }
-    function addProduct(ev) {
-      if (ev) ev.preventDefault();
-      var code = ($('npCode').value || '').trim();
-      var name = ($('npName').value || '').trim();
-      var price = Number($('npPrice').value) || 0;
+    function saveCatalogProduct(event) {
+      event.preventDefault();
+      if (!event.target.reportValidity()) return;
+      var p = editingProduct;
+      var choices = Array.from($('productMenuChoices').querySelectorAll('input'));
+      var visible = new Set(choices.map(function (input) { return input.value; }));
+      var cats = (p?.cats || []).filter(function (cat) { return !visible.has(cat); });
+      choices.forEach(function (input) { if (input.checked) cats.push(input.value); });
+      var files = Array.from($('npFiles').files);
+      var photos = $('npImages').value.split(/\r?\n/).map(function (url) { return url.trim(); }).filter(Boolean);
       var unit = $('npUnit').value;
-      var minOrder = unit === '마' ? Number($('npMinOrder').value) : 0;
-      var setLength = unit === '세트' ? Number($('npSetLength').value) : 0;
-      if (unit === '세트' && !(setLength > 0)) { showToast('세트의 전체 길이를 적어 주세요'); return false; }
-      if (!code || !name || !price) { showToast('코드·상품명·가격을 적어 주세요'); return false; }
-      if (products.some(function (p) { return p.code === code; })) { showToast('같은 코드의 상품이 이미 있습니다'); return false; }
-      var cats = [];
-      var boxes = document.querySelectorAll('.np-cat');
-      for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) cats.push(boxes[i].value);
-      var summary = ($('npSummary').value || '').trim();
-      var p = {
-        code: code, name: name, name_short: name, summary: summary, detail: summary,
-        price: price, price_unit: '1' + unit, unit: unit, step: 1, minOrder: minOrder, setLength: setLength,
-        width_cm: Number($('npWidth').value) || null, colors: [], cats: cats.length ? cats : ['new'],
-        bulky: $('npBulky').checked, soldOut: false, sort: 200 + products.length,
-        image: normalizeImage(($('npImage').value || '').trim() || 'images/R271.jpg'),
-        stock_note: '', shipping_note: '', price_note: ''
-      };
-      products.push(p);
-      persistCatalog();
-      renderProducts();
-      renderAdminProducts();
-      ev.target.reset();
-      showToast('상품을 추가했습니다');
-      return false;
+      var data = { code: $('npCode').value.trim(), revision: p?.revision || 0,
+        name: $('npName').value, price: Number($('npPrice').value), unit: unit,
+        width_cm: Number($('npWidth').value) || null, minOrder: Number($('npMinOrder').value || 1),
+        setLength: Number($('npSetLength').value), summary: $('npSummary').value, detail: $('npDetail').value,
+        stock_note: $('npStock').value, cats: cats, bulky: $('npBulky').checked,
+        soldOut: $('npSoldOut').checked, images: photos };
+      if ((unit === '세트' && !data.setLength) || !photos.length && !files.length ||
+          files.length > 8 || photos.length + files.length > 24) {
+        var status = $('productStatus');
+        status.textContent = unit === '세트' && !data.setLength ? '세트 원단 길이를 입력해 주세요.' :
+          '사진은 1~24장, 한 번에 올리는 파일은 8장까지 선택할 수 있습니다.';
+        showToast(status.textContent);
+        return;
+      }
+      writeCatalogProduct('PUT', async function () {
+        var form = new FormData();
+        form.set('product', JSON.stringify(data));
+        for (var file of files) form.append('photos', await prepareProductPhoto(file), 'photo.jpg');
+        return { body: form };
+      }, data.code);
     }
     function loadAdminOrders() {
       var version = ++orderLoadVersion;
@@ -5249,8 +5409,15 @@
       if (ad) ad.addEventListener('input', autoIsland);
       handleHash();
       recordShopVisit();
+      loadServerProducts();
     }
     window.addEventListener('hashchange', handleHash);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) loadServerProducts();
+    });
+    window.setInterval(function () {
+      if (!document.hidden) loadServerProducts();
+    }, 30000);
     window.addEventListener('pagehide', function () {
       if (!$('myOrdersView').hidden) clearMemberOrders();
     });
@@ -5277,8 +5444,10 @@
       adminResetUserPassword: adminResetUserPassword, copyResetPassword: copyResetPassword,
       goShop: goShop, shareStore: shareStore, openShareModal: openShareModal, closeShareModal: closeShareModal, closePostcode: closePostcode,
       copyStoreUrl: copyStoreUrl, copyShareText: copyShareText, nativeShareStore: nativeShareStore,
-      adminLogin: adminLogin, adminTab: adminTab, updateProduct: updateProduct, removeProduct: removeProduct,
-      addProduct: addProduct, resetCatalog: resetCatalog, setOrderStatus: setOrderStatus, showOrder: showOrder,
+      adminLogin: adminLogin, adminTab: adminTab, editCatalogProduct: editCatalogProduct,
+      saveCatalogProduct: saveCatalogProduct, toggleCatalogSoldOut: toggleCatalogSoldOut, removeProduct: removeProduct,
+      loadServerProducts: loadServerProducts, resetProductEditor: resetProductEditor,
+      setOrderStatus: setOrderStatus, showOrder: showOrder,
       closeOrderModal: closeOrderModal, copyShownOrder: copyShownOrder, backupOrders: backupOrders,
       loadAdminOrders: loadAdminOrders, copyAllOrders: copyAllOrders, closeCopyModal: closeCopyModal, saveMemo: saveMemo, copyMemo: copyMemo, clearMemo: clearMemo,
       toggleFreeShipping: toggleFreeShipping, openAdmin: openAdmin,

@@ -252,10 +252,23 @@ async function saveOrder(request, env, user) {
   const createdAt = new Date().toISOString();
   try {
     await env.ORDERS_DB.prepare(
-      'INSERT INTO orders (id, created_at, body, user_id) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING'
-    ).bind(id, createdAt, serialized, user.id).run();
+      `INSERT INTO orders (id, created_at, body, user_id)
+       SELECT ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM json_each(?) AS i
+         LEFT JOIN products p ON p.product_key = lower(json_extract(i.value, '$.code'))
+         WHERE p.body IS NULL OR json_extract(p.body, '$.soldOut') = 1
+           OR json_extract(i.value, '$.price') <> json_extract(p.body, '$.price')
+           OR json_extract(i.value, '$.unit') <> json_extract(p.body, '$.unit')
+           OR json_extract(i.value, '$.qty') <> CAST(json_extract(i.value, '$.qty') AS INTEGER)
+           OR json_extract(i.value, '$.qty') < CASE WHEN json_extract(p.body, '$.unit') = '마'
+              THEN MAX(1, COALESCE(json_extract(p.body, '$.minOrder'), 1)) ELSE 1 END
+           OR json_extract(i.value, '$.qty') > CASE WHEN json_extract(p.body, '$.unit') = '세트' THEN 1 ELSE 100 END
+       ) ON CONFLICT(id) DO NOTHING`
+    ).bind(id, createdAt, serialized, user.id, JSON.stringify(orderItems)).run();
     const saved = await env.ORDERS_DB.prepare('SELECT body, created_at FROM orders WHERE id = ?').bind(id).first();
-    if (!saved || saved.body !== serialized) return json({ ok: false, error: 'order_conflict' }, 409);
+    if (!saved) return json({ ok: false, error: 'catalog_changed' }, 409);
+    if (saved.body !== serialized) return json({ ok: false, error: 'order_conflict' }, 409);
     return json({ ok: true, id, createdAt: saved.created_at, ...info });
   } catch {
     return json({ ok: false, error: 'orders_unavailable' }, 503);
@@ -611,6 +624,171 @@ async function adminShopStats(request, env) {
   }
 }
 
+const PRODUCT_CODE = /^[a-z0-9][a-z0-9._-]{0,39}$/i;
+const PRODUCT_IMAGE_PATH = /^\/api\/product-images\/([a-f0-9]{32})$/;
+const MAX_PRODUCT_PHOTOS = 24;
+const MAX_UPLOAD_BYTES = 400000;
+
+function allowedProductPhoto(url, oldPhotos) {
+  if (typeof url !== 'string' || url.length > 1600) return false;
+  if (PRODUCT_IMAGE_PATH.test(url)) return oldPhotos.includes(url);
+  if (/^images\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*\.(?:gif|jpe?g|png|webp|avif)$/i.test(url) &&
+      !url.split('/').some((part) => part === '..' || part === '.')) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+function updatedProduct(data, previous, code) {
+  if (!data || typeof data.name !== 'string' || !data.name.trim() || data.name.length > 250 ||
+      typeof data.summary !== 'string' || data.summary.length > 500 ||
+      typeof data.detail !== 'string' || data.detail.length > 16000 ||
+      typeof data.stock_note !== 'string' || data.stock_note.length > 400 ||
+      !Number.isSafeInteger(data.price) || data.price < 1 || data.price > 100000000 ||
+      !['마', '개', '세트'].includes(data.unit) ||
+      (data.width_cm !== null && (!Number.isFinite(data.width_cm) || data.width_cm < 1 || data.width_cm > 1000)) ||
+      !Array.isArray(data.cats) || data.cats.length > 50 ||
+      !data.cats.every((cat) => typeof cat === 'string' && MENU_KEY.test(cat)) ||
+      typeof data.bulky !== 'boolean' || typeof data.soldOut !== 'boolean') return null;
+  if (data.unit === '마' && (!Number.isInteger(data.minOrder) || data.minOrder < 1 || data.minOrder > 100)) return null;
+  if (data.unit === '세트' && (!Number.isFinite(data.setLength) || data.setLength < 0.1 ||
+      data.setLength > 1000 || Math.round(data.setLength * 10) / 10 !== data.setLength)) return null;
+
+  const minOrder = data.unit === '마' ? data.minOrder : 0;
+  const setLength = data.unit === '세트' ? data.setLength : 0;
+  const priceChanged = previous && (data.price !== previous.price || data.unit !== previous.unit ||
+    setLength !== (previous.setLength || 0));
+  return {
+    ...previous, code, name: data.name.trim(),
+    name_short: previous?.name === data.name.trim() ? previous.name_short || previous.name : data.name.trim(),
+    summary: data.summary.trim(), detail: data.detail.trim(), stock_note: data.stock_note.trim(),
+    price: data.price, price_unit: setLength ? setLength + '마 1세트' : '1' + data.unit,
+    unit: data.unit, minOrder, setLength, width_cm: data.width_cm,
+    bulky: data.bulky, soldOut: data.soldOut, cats: [...new Set(data.cats)],
+    step: 1, sort: previous?.sort ?? -Date.now(),
+    price_note: priceChanged ? '' : previous?.price_note || ''
+  };
+}
+
+async function listProducts(request, db) {
+  const version = await db.prepare('SELECT COALESCE(SUM(revision), 0) AS version FROM products').first();
+  const etag = '"products-' + version.version + '"';
+  if (request.headers.get('If-None-Match') === etag) {
+    return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'no-store' } });
+  }
+  const { results } = await db.prepare('SELECT body, revision FROM products WHERE body IS NOT NULL ORDER BY product_key').all();
+  const response = json({ ok: true, products: results.map((row) => ({ ...JSON.parse(row.body), revision: row.revision })) });
+  response.headers.set('ETag', etag);
+  return response;
+}
+
+async function readProductWrite(request) {
+  const length = Number(request.headers.get('Content-Length'));
+  if (length > 8 * MAX_UPLOAD_BYTES + 100000) return null;
+  if (request.method !== 'PUT') return { data: await readJson(request), files: [] };
+  const form = await request.formData().catch(() => null);
+  const raw = form?.get('product');
+  if (typeof raw !== 'string' || raw.length > 64000) return null;
+  let data;
+  try { data = JSON.parse(raw); } catch { return null; }
+  const files = form.getAll('photos');
+  if (files.length > 8 || files.some((file) =>
+    typeof file === 'string' || file.type !== 'image/jpeg' || file.size < 4 || file.size > MAX_UPLOAD_BYTES)) return null;
+  return { data, files };
+}
+
+async function catalogProducts(request, env) {
+  const method = request.method;
+  if (!['GET', 'PUT', 'PATCH', 'DELETE'].includes(method)) return json({ ok: false }, 405);
+  if (method !== 'GET' && (!sameOrigin(request) || !await isAdmin(request, env))) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  try {
+    if (method === 'GET') return await listProducts(request, db);
+
+    const input = await readProductWrite(request);
+    const data = input?.data;
+    const invalid = () => json({ ok: false, error: 'invalid_product' }, 400);
+    const conflict = () => json({ ok: false, error: 'product_changed' }, 409);
+    if (!data || typeof data.code !== 'string' || !PRODUCT_CODE.test(data.code) ||
+        !Number.isSafeInteger(data.revision) || data.revision < 0) return invalid();
+    const key = data.code.toLowerCase();
+    const row = await db.prepare('SELECT code, revision, body FROM products WHERE product_key = ?').bind(key).first();
+    if ((row && (row.body === null || row.revision !== data.revision || row.code !== data.code)) ||
+        (!row && (method !== 'PUT' || data.revision !== 0))) return conflict();
+
+    const previous = row ? JSON.parse(row.body) : null;
+    const uploads = [];
+    let product = null;
+    if (method === 'PATCH') {
+      if (typeof data.soldOut !== 'boolean') return invalid();
+      product = { ...previous, soldOut: data.soldOut };
+    } else if (method === 'PUT') {
+      product = updatedProduct(data, previous, data.code);
+      const photos = data.images;
+      const oldPhotos = previous?.images || [];
+      if (!product || !Array.isArray(photos) || photos.length + input.files.length > MAX_PRODUCT_PHOTOS ||
+          photos.length + input.files.length === 0 || !photos.every((url) => allowedProductPhoto(url, oldPhotos))) {
+        return invalid();
+      }
+      for (const file of input.files) {
+        const bytes = await file.arrayBuffer();
+        const view = new Uint8Array(bytes);
+        if (view[0] !== 255 || view[1] !== 216 || view.at(-2) !== 255 || view.at(-1) !== 217) return invalid();
+        const id = crypto.randomUUID().replace(/-/g, '');
+        uploads.push({ id, bytes });
+      }
+      product.images = [...new Set(photos)].concat(uploads.map(({ id }) => '/api/product-images/' + id));
+      product.image = product.images[0];
+      delete product.image_alt;
+    }
+
+    const body = product ? JSON.stringify(product) : null;
+    const revision = data.revision + 1;
+    const write = row
+      ? db.prepare('UPDATE products SET body = ?, revision = ? WHERE product_key = ? AND revision = ?').bind(body, revision, key, data.revision)
+      : db.prepare('INSERT INTO products (product_key, code, body) VALUES (?, ?, ?) ON CONFLICT(product_key) DO NOTHING').bind(key, data.code, body);
+    const writes = [write];
+    for (const { id, bytes } of uploads) {
+      writes.push(db.prepare(
+        'INSERT INTO product_images (id, product_key, data) SELECT ?, product_key, ? FROM products ' +
+        'WHERE product_key = ? AND revision = ? AND body = ?'
+      ).bind(id, bytes, key, revision, body));
+    }
+    if (method !== 'PATCH' && row) {
+      writes.push(db.prepare(
+        'DELETE FROM product_images WHERE product_key = ? ' +
+        'AND EXISTS (SELECT 1 FROM products WHERE product_key = ? AND revision = ? AND body IS ?) ' +
+        "AND ('/api/product-images/' || id) NOT IN (SELECT value FROM json_each(?))"
+      ).bind(key, key, revision, body, JSON.stringify(product?.images || [])));
+    }
+    const [saved] = await db.batch(writes);
+    if (!saved.meta.changes) return conflict();
+    return json({ ok: true, product: product ? { ...product, revision } : null });
+  } catch {
+    return json({ ok: false, error: 'storage_unavailable' }, 503);
+  }
+}
+
+async function productPhoto(request, env, id) {
+  if (!['GET', 'HEAD'].includes(request.method)) return json({ ok: false }, 405);
+  if (!env.ORDERS_DB) return json({ ok: false }, 503);
+  try {
+    const row = await env.ORDERS_DB.prepare('SELECT data FROM product_images WHERE id = ?').bind(id).first();
+    if (!row) return json({ ok: false }, 404);
+    return new Response(request.method === 'HEAD' ? null : new Uint8Array(row.data), {
+      headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }
+    });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 export default {
   async scheduled(controller, env) {
     await env.ORDERS_DB.prepare('DELETE FROM shop_daily_visitors WHERE day < ?')
@@ -623,6 +801,9 @@ export default {
 
     if (path === '/api/shop-visit') return recordShopVisit(request, env);
     if (path === '/api/admin-shop-stats') return adminShopStats(request, env);
+    const photo = PRODUCT_IMAGE_PATH.exec(path);
+    if (photo) return productPhoto(request, env, photo[1]);
+    if (path === '/api/catalog-products') return catalogProducts(request, env);
     if (path === '/api/catalog-menu') return catalogMenu(request, env);
 
     /* ---------- 회원 인증 ---------- */
