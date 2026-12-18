@@ -3909,14 +3909,44 @@
         '<div class="detail-sub">재고: ' + esc(p.stock_note || '수량 표기 없음') + '</div>' +
         '<div class="detail-sub">배송: ' + esc(p.shipping_note || '기본 택배 3,500원 / 도서산간 6,500원') + '</div>' +
         (note ? '<div class="detail-sub">가격 안내: ' + esc(note) + '</div>' : '');
-      if (p.soldOut) {
-        $('detailFoot').innerHTML = '<button class="btn-secondary" onclick="closeDetail()">닫기</button><button class="btn-primary" disabled style="background:#cbd5e0">품절</button>';
-      } else {
-        $('detailFoot').innerHTML = '<button class="btn-secondary" onclick="closeDetail()">닫기</button>';
-      }
+      $('detailFoot').innerHTML =
+        '<button type="button" class="btn-secondary" onclick="closeDetail()">닫기</button>' +
+        '<button type="button" class="btn-primary" onclick="copyProductLink()">상품 링크 복사</button>' +
+        (p.soldOut ? '<button type="button" class="btn-secondary" disabled style="opacity:.55">품절</button>' : '');
       $('detailModal').classList.add('active');
     }
-    function closeDetail() { openProductCode = null; $('detailModal').classList.remove('active'); }
+    function copyProductLink() {
+      if (!openProductCode) return;
+      var url = new URL(location.pathname, location.origin);
+      url.searchParams.set('product', openProductCode);
+      copyText(url.href, '상품 링크를 복사했습니다.');
+    }
+    function closeDetail() {
+      if (openProductCode) {
+        var url = new URL(location.href);
+        if (url.searchParams.has('product')) {
+          url.searchParams.delete('product');
+          try { history.replaceState(history.state, '', url); } catch (e) {}
+        }
+      }
+      openProductCode = null;
+      $('detailModal').classList.remove('active');
+    }
+    function openSharedProduct() {
+      if ($('shopView').hidden) return;
+      var id = new URLSearchParams(location.search).get('product');
+      if (id === null) return;
+      if (!catalogReady) {
+        showToast('상품 정보를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.');
+        return;
+      }
+      var shared = products.filter(function (p) { return String(p.code).toLowerCase() === id.toLowerCase(); })[0];
+      if (!shared) {
+        showToast('상품을 찾을 수 없습니다. 판매 목록에서 다른 상품을 찾아보실 수 있어요.');
+        return;
+      }
+      openDetail(shared.code);
+    }
     function showDetailImage(idx) {
       if (!detailImages.length) return;
       detailImageIndex = Math.max(0, Math.min(detailImages.length - 1, Number(idx) || 0));
@@ -5409,7 +5439,7 @@
       if (ad) ad.addEventListener('input', autoIsland);
       handleHash();
       recordShopVisit();
-      loadServerProducts();
+      loadServerProducts().then(openSharedProduct);
     }
     window.addEventListener('hashchange', handleHash);
     document.addEventListener('visibilitychange', function () {
@@ -5433,7 +5463,7 @@
       setCategory: setCategory, toggleSoldout: toggleSoldout, handleSearch: handleSearch,
       addToCart: addToCart, readQty: readQty, changeQty: changeQty, removeFromCart: removeFromCart,
       setIsland: setIsland, openCart: openCart, closeCart: closeCart, searchAddress: searchAddress,
-      openDetail: openDetail, closeDetail: closeDetail, addFromDetail: addFromDetail,
+      openDetail: openDetail, closeDetail: closeDetail, copyProductLink: copyProductLink, addFromDetail: addFromDetail,
       showDetailImage: showDetailImage, zoomDetailImage: zoomDetailImage,
       openOrder: openOrder, submitOrder: submitOrder, copyOrder: copyOrder, copyAccount: copyAccount,
       openAuth: openAuth, closeAuth: closeAuth, authMode: authMode, doLogin: doLogin, doRegister: doRegister, doLogout: doLogout,
