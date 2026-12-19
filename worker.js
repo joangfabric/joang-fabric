@@ -815,6 +815,175 @@ async function productPhoto(request, env, id) {
   }
 }
 
+const PUBLIC_SHOP_ORIGIN = 'https://joang-fabric.soo105562.workers.dev';
+
+function publicProductUrl(origin, id) {
+  const url = new URL('/', origin);
+  url.searchParams.set('product', id);
+  return url.href;
+}
+
+function escapeMarkup(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
+}
+
+function plainSummary(value, limit) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return text.length > limit ? text.slice(0, limit - 1).trimEnd() + '…' : text;
+}
+
+function sitemapEntry(url, lastmod) {
+  const date = typeof lastmod === 'string' && Number.isFinite(Date.parse(lastmod))
+    ? '<lastmod>' + new Date(lastmod).toISOString() + '</lastmod>' : '';
+  return '<url><loc>' + escapeMarkup(url) + '</loc>' + date + '</url>';
+}
+
+async function productSitemap(request, env) {
+  try {
+    const [{ results }, home] = await env.ORDERS_DB.batch([
+      env.ORDERS_DB.prepare('SELECT product_key, updated_at FROM products WHERE body IS NOT NULL ORDER BY product_key'),
+      env.ORDERS_DB.prepare('SELECT MAX(updated_at) AS updated_at FROM products')
+    ]);
+    const entries = [sitemapEntry(PUBLIC_SHOP_ORIGIN + '/', home.results[0]?.updated_at)];
+    for (const row of results) {
+      if (PRODUCT_ID.test(row.product_key)) {
+        entries.push(sitemapEntry(publicProductUrl(PUBLIC_SHOP_ORIGIN, row.product_key), row.updated_at));
+      }
+    }
+    return new Response(request.method === 'HEAD' ? null :
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      entries.join('\n') + '\n</urlset>\n', {
+      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-cache' }
+    });
+  } catch {
+    return new Response('Sitemap temporarily unavailable', { status: 503, headers: { 'Retry-After': '60' } });
+  }
+}
+
+function verificationTags(env) {
+  return [
+    ['naver-site-verification', env.NAVER_SITE_VERIFICATION],
+    ['google-site-verification', env.GOOGLE_SITE_VERIFICATION]
+  ].filter(([, token]) => typeof token === 'string' && token.trim() &&
+    token.trim().length <= 256).map(([name, token]) =>
+    '<meta name="' + name + '" content="' + escapeMarkup(token.trim()) + '">').join('');
+}
+
+function publicProductImage(product, origin) {
+  const value = product.images?.[0] || product.image;
+  if (!value) return '';
+  try {
+    const url = new URL(value, origin + '/');
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch {}
+  return '';
+}
+
+function productSeo(product, id, origin) {
+  const name = plainSummary(product.name, 250);
+  const description = plainSummary(product.summary || product.detail || name, 160);
+  const detail = plainSummary(product.detail, 440);
+  const image = publicProductImage(product, origin);
+  const canonical = publicProductUrl(origin, id);
+  const availability = product.soldOut ? 'OutOfStock' : 'InStock';
+  const structured = {
+    '@context': 'https://schema.org', '@type': 'Product', name, sku: id, description, url: canonical,
+    ...(image ? { image: [image] } : {}),
+    offers: {
+      '@type': 'Offer', url: canonical, priceCurrency: 'KRW', price: product.price,
+      availability: 'https://schema.org/' + availability
+    }
+  };
+  const unit = product.unit === '세트' && product.setLength ? product.setLength + '마 한 세트' : '1' + product.unit;
+  const summary = '<h1>' + escapeMarkup(name) + '</h1><p>' + escapeMarkup(description) + '</p>' +
+    (detail && detail !== description ? '<p>' + escapeMarkup(detail) + '</p>' : '') +
+    '<p><strong>' + escapeMarkup(new Intl.NumberFormat('ko-KR').format(product.price)) +
+    '원</strong> / ' + escapeMarkup(unit) + (product.soldOut ? ' · 품절' : '') + '</p>' +
+    (image ? '<img src="' + escapeMarkup(image) + '" alt="' + escapeMarkup(name) + '">' : '');
+  return { title: name + ' | 조앙원단', name, description, image, canonical, structured, summary };
+}
+
+function rewriteShopDocument(asset, tags, seo, method) {
+  const headers = new Headers(asset.headers);
+  for (const key of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(key);
+  headers.set('Cache-Control', 'no-store');
+  if (method === 'HEAD') return new Response(null, { status: asset.status, headers });
+  const rewrite = new HTMLRewriter();
+  rewrite.on('head', { element: (el) => {
+    const jsonLd = seo ? '<script type="application/ld+json">' +
+      JSON.stringify(seo.structured).replace(/</g, '\\u003c') + '</script>' : '';
+    el.append(tags + jsonLd, { html: true });
+  }});
+  if (seo) {
+    rewrite.on('title', { element: (el) => el.setInnerContent(seo.title) });
+    rewrite.on('link[rel="canonical"]', { element: (el) => el.setAttribute('href', seo.canonical) });
+    const fields = {
+      'meta[name="description"]': seo.description,
+      'meta[property="og:type"]': 'product',
+      'meta[property="og:title"]': seo.title,
+      'meta[property="og:description"]': seo.description,
+      'meta[property="og:url"]': seo.canonical,
+      'meta[property="og:image"]': seo.image,
+      'meta[property="og:image:alt"]': seo.image ? seo.name : '',
+      'meta[name="twitter:title"]': seo.title,
+      'meta[name="twitter:description"]': seo.description,
+      'meta[name="twitter:image"]': seo.image
+    };
+    for (const [selector, value] of Object.entries(fields)) {
+      rewrite.on(selector, { element: (el) => {
+        if (value) el.setAttribute('content', escapeMarkup(value));
+        else el.remove();
+      }});
+    }
+    rewrite.on('#productPageIntro', { element: (el) => {
+      el.removeAttribute('hidden');
+      el.setInnerContent(seo.summary, { html: true });
+    }});
+  }
+  return rewrite.transform(new Response(asset.body, { status: asset.status, headers }));
+}
+
+function missingProductPage(request) {
+  return new Response(request.method === 'HEAD' ? null :
+    '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex">' +
+    '<title>상품을 찾을 수 없습니다 | 조앙원단</title><h1>상품을 찾을 수 없습니다.</h1>' +
+    '<p><a href="/">조앙원단 상품 목록으로 돌아가기</a></p></html>', {
+    status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
+
+async function shopDocument(request, env, url) {
+  const tags = verificationTags(env);
+  const product = url.searchParams.get('product');
+  if (!env.ASSETS) return new Response('Store unavailable', { status: 503 });
+  if (product === null && !tags) return env.ASSETS.fetch(request);
+
+  try {
+    let seo = null;
+    if (product !== null) {
+      const isId = PRODUCT_ID.test(product);
+      if (!isId && !PRODUCT_CODE.test(product)) return missingProductPage(request);
+      const id = isId ? product : 'p_legacy_' + Array.from(product.toLowerCase(), (char) =>
+        char.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+      const row = await env.ORDERS_DB.prepare(
+        'SELECT body FROM products WHERE product_key = ? AND body IS NOT NULL'
+      ).bind(id).first();
+      if (!row) return missingProductPage(request);
+      if (!isId) return Response.redirect(publicProductUrl(url.origin, id), 301);
+      seo = productSeo(JSON.parse(row.body), id, PUBLIC_SHOP_ORIGIN);
+    }
+
+    const asset = await env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method }));
+    if (!asset.ok) return asset;
+    return rewriteShopDocument(asset, tags, seo, request.method);
+  } catch {
+    return new Response('Catalog temporarily unavailable', {
+      status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' }
+    });
+  }
+}
+
 export default {
   async scheduled(controller, env) {
     await env.ORDERS_DB.prepare('DELETE FROM shop_daily_visitors WHERE day < ?')
@@ -824,6 +993,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      if (path === '/sitemap.xml') return productSitemap(request, env);
+      if (path === '/' || (path === '/index.html' && url.searchParams.has('product'))) {
+        return shopDocument(request, env, url);
+      }
+    }
+
 
     if (path === '/api/shop-visit') return recordShopVisit(request, env);
     if (path === '/api/admin-shop-stats') return adminShopStats(request, env);

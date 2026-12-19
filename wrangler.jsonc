@@ -4,7 +4,8 @@
   "main": "worker.js",
   "assets": {
     "directory": ".",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html", "/sitemap.xml"]
   },
   "triggers": { "crons": ["5 15 * * *"] },
   "d1_databases": [

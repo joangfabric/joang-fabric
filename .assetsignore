@@ -14,3 +14,4 @@ mypage-schema.sql
 shop-stats-schema.sql
 products-schema.sql
 product-ids-migration.sql
+product-search-migration.sql

@@ -2091,7 +2091,22 @@
     .detail-meta span { background: #f6f4f4; color: var(--shop-muted); }
 
     /* 안내 섹션 */
-    #aboutSection, #policySection, #noticeSection, #visitSection, #gallerySection { scroll-margin-top: 86px; }
+    #aboutSection, #policySection, #noticeSection, #visitSection, #gallerySection, #businessInfo, #productGrid {
+      scroll-margin-top: var(--shop-sticky-edge, 126px);
+    }
+    .shop-jump-links {
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px;
+      padding: 0 12px 6px;
+    }
+    .shop-jump-links a { color: var(--shop-accent); font-size: 13px; padding: 6px 2px; }
+    .shop-jump-links a:focus-visible { outline: 2px solid var(--shop-accent); }
+    .card-title a { color: inherit; text-decoration: none; }
+    .list-more { display: block; margin: 14px auto 0; padding: 8px 14px; min-height: 40px; }
+    .list-more[hidden], #noticeList > [hidden], #galleryList > [hidden], #productPageIntro[hidden] { display: none; }
+    #productPageIntro { padding: 20px 16px; }
+    #productPageIntro h1 { color: var(--shop-accent); margin-bottom: 8px; }
+    #productPageIntro img { display: block; width: min(100%, 320px); height: auto; margin-top: 12px; border-radius: 8px; }
+    #productPageIntro p { margin: 6px 0; }
     .info-card { background: #fff; border: 1px solid var(--shop-line); border-radius: 10px; padding: 18px; margin-bottom: 32px; }
     .info-card p { font-size: 13.5px; line-height: 1.8; color: var(--shop-ink); word-break: keep-all; }
     .info-card p + p { margin-top: 8px; }
@@ -2109,7 +2124,7 @@
     @media (min-width: 900px) {
       .nav-toggle { display: none; }
       .menu-drawer, .menu-overlay { display: none !important; }
-      #shopView .catalog-nav { position: sticky; top: 76px; }
+      #shopView .catalog-nav { position: sticky; top: var(--shop-sticky-edge, 126px); }
     }
     @media (max-width: 599px) {
       .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -2722,10 +2737,17 @@
       <button type="button" onclick="openAuth('login')">로그인</button>
       <button type="button" class="guest-join" onclick="openAuth('register')">가입하기</button>
     </div>
+    <nav class="shop-jump-links" aria-label="자사몰 주요 안내 바로가기">
+      <a href="#noticeSection">공지사항</a>
+      <a href="#gallerySection">작품 갤러리</a>
+      <a href="#visitSection">매장 안내</a>
+      <a href="#policySection">주문 안내</a>
+    </nav>
   </header>
 
   <!-- ================= SHOP VIEW ================= -->
   <div id="shopView">
+    <section id="productPageIntro" class="container" aria-label="공유 상품" hidden></section>
     <section class="hero">
       <div class="hero-content">
         <h1 class="hero-title">
@@ -2762,6 +2784,7 @@
 
       <p class="admin-note" id="catalogAvailability" role="status" hidden></p>
       <div id="productGrid" class="product-grid"></div>
+      <button type="button" class="btn-secondary list-more" id="productMore" aria-controls="productGrid" hidden>상품 더보기</button>
       <div id="emptyState" class="empty-state" hidden></div>
 
         </section>
@@ -2793,17 +2816,18 @@
       <section id="noticeSection">
         <div class="section-title"><span>📢</span> 공지</div>
         <div class="info-card">
-          <ul class="info-list">
+          <ul class="info-list" id="noticeList">
             <li><b>전화 상담 시간</b> — 평일 오전 10시~오후 6시 (대표전화 <a href="tel:01082561810">010-8256-1810</a>)</li>
             <li>새 원단 소식과 배송 안내는 이 자리에 올려 드립니다. 급하신 문의는 상담센터의 1대1 문의 또는 전화로 받습니다.</li>
           </ul>
         </div>
+        <button type="button" class="btn-secondary list-more" id="noticeMore" aria-controls="noticeList" aria-expanded="false" hidden>공지 전체 보기</button>
       </section>
 
       <section id="gallerySection">
         <div class="section-title"><span>👗</span> 조앙원단 구매회원님들의 실제 작품 갤러리</div>
         <div class="section-subtitle">회원님들이 조앙원단으로 직접 정성껏 지으신 핸드메이드 코트와 가방 작품들입니다.</div>
-        <div class="gallery-grid">
+        <div class="gallery-grid" id="galleryList">
           <div class="gallery-card"><img src="images/collage1.jpg" class="gallery-img" alt="조앙원단으로 만든 핸드메이드 코트 모음" loading="lazy"><div class="gallery-caption">✨ 순모 이중지 핸드메이드 코트 컬렉션</div></div>
           <div class="gallery-card"><img src="images/collage2.jpg" class="gallery-img" alt="클래식 더블코트와 남성 코트 착샷" loading="lazy"><div class="gallery-caption">🧥 클래식 더블코트 &amp; 남성 코트 착샷</div></div>
           <div class="gallery-card"><img src="images/collage3.jpg" class="gallery-img" alt="카멜 오버핏과 케이프 숄 코트" loading="lazy"><div class="gallery-caption">🍂 카멜 오버핏 &amp; 케이프 숄 코트 모음</div></div>
@@ -2813,6 +2837,7 @@
           <div class="gallery-card"><img src="images/coat_men.jpg" class="gallery-img" alt="차콜 순모 이중지 남성 싱글 롱코트" loading="lazy"><div class="gallery-caption">👔 차콜 순모 이중지 남성 싱글 롱코트</div></div>
           <div class="gallery-card"><img src="images/jacket_rider.jpg" class="gallery-img" alt="덤블 뽀글이와 순모 배색 라이더 자켓" loading="lazy"><div class="gallery-caption">☕️ 덤블 뽀글이 &amp; 순모 배색 라이더 자켓</div></div>
         </div>
+        <button type="button" class="btn-secondary list-more" id="galleryMore" aria-controls="galleryList" aria-expanded="false" hidden>작품 더보기</button>
       </section>
       <section id="visitSection">
         <div class="section-title"><span>🏠</span> 오시는 길 · 방문 안내</div>
@@ -2828,6 +2853,7 @@
           <div class="visit-links">
             <a class="visit-map-btn" href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%84%B1%EB%8F%99%EA%B5%AC%20%EA%B8%88%ED%98%B8%EB%8F%991%EA%B0%80%20633%20%EB%B2%BD%EC%82%B0%EC%95%84%ED%8C%8C%ED%8A%B8%20%EC%A0%9C%EC%83%81%EA%B0%80%EB%8F%99" target="_blank" rel="noopener">🗺️ 네이버 지도에서 보기</a>
             <a class="visit-call-btn" href="tel:01082561810">📞 전화해서 방문 약속하기</a>
+            <a href="#businessInfo">사업자 정보</a>
           </div>
         </div>
       </section>
@@ -3297,7 +3323,7 @@
           </div>
         </div>
       </div>
-      <div class="footer-biz-info">
+      <div class="footer-biz-info" id="businessInfo">
         <p><strong>상호명</strong>: 조앙원단 | <strong>대표자</strong>: 조수영 | <strong>사업자등록번호</strong>: 372-09-01187 | <strong>통신판매업신고</strong>: 제 2019-서울성동-361호</p>
         <p><strong>사무실(매장) 주소</strong>: 서울특별시 성동구 금호동1가 633 벽산아파트 제상가동 602-1호</p>
         <p><strong>대표전화</strong>: <a href="tel:01082561810">010-8256-1810</a></p>
@@ -3447,6 +3473,8 @@
     /* ---------- 상태 ---------- */
     var products = [], cart = [], orders = [], config = { freeShipping: false, memo: '' };
     var currentCat = 'all', searchQuery = '', includeSoldout = false, islandFlag = false;
+    var PRODUCTS_PER_PAGE = 20;
+    var productLimit = PRODUCTS_PER_PAGE;
     var lastOrder = null, shownOrder = null;
     var detailImages = [], detailImageIndex = 0;
 
@@ -3745,18 +3773,21 @@
       if (menu) menu.innerHTML = links;
     }
     function setCategory(k) {
+      productLimit = PRODUCTS_PER_PAGE;
       currentCat = k;
-      if (k === 'soldout') {
-        searchQuery = '';
-        $('searchInput').value = '';
-      }
+      searchQuery = '';
+      $('searchInput').value = '';
       closeMenu();
       renderProducts();
       var grid = $('productGrid');
-      var y = grid.getBoundingClientRect().top + window.scrollY - 110;
+      var y = grid.getBoundingClientRect().top + window.scrollY - document.querySelector('body > header').offsetHeight - 12;
       window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
     }
-    function toggleSoldout(v) { includeSoldout = !!v; renderProducts(); }
+    function toggleSoldout(v) {
+      includeSoldout = !!v;
+      productLimit = PRODUCTS_PER_PAGE;
+      renderProducts();
+    }
 
     /* ---------- 상품 카드 ---------- */
     function minSaleQty(p) {
@@ -3793,7 +3824,9 @@
           (p.soldOut ? '<div class="soldout-overlay">품 절</div>' : '') +
         '</div>' +
         '<div class="card-body">' +
-          '<h3 class="card-title" onclick="openDetail(\'' + productId + '\')">' + esc(itemTitle(p, true)) + '</h3>' +
+          '<h3 class="card-title"><a href="?product=' + encodeURIComponent(p.id) +
+            '" onclick="if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return; openDetail(\'' + productId + '\'); return false;">' +
+            esc(itemTitle(p, true)) + '</a></h3>' +
           '<div class="card-price-row"><span class="card-price">' + num(p.price) + '원</span><span class="card-unit">/ ' + esc(unitNote) + '</span></div>' +
           (p.soldOut
             ? '<button class="btn-soldout" disabled>품절</button>'
@@ -3838,13 +3871,33 @@
       }
       return list;
     }
+    function updateProductMore(total) {
+      var button = $('productMore');
+      var remaining = Math.max(0, total - productLimit);
+      button.hidden = remaining === 0;
+      if (remaining) button.textContent = '상품 더보기 (+' + Math.min(remaining, PRODUCTS_PER_PAGE) + '개)';
+    }
+    function showMoreProducts() {
+      var list = visibleProducts();
+      var next = list.slice(productLimit, productLimit + PRODUCTS_PER_PAGE);
+      if (!next.length) { updateProductMore(list.length); return; }
+      var grid = $('productGrid');
+      var first = grid.children.length;
+      grid.insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
+      productLimit += next.length;
+      updateProductMore(list.length);
+      var card = grid.children[first];
+      card.tabIndex = -1;
+      card.focus({ preventScroll: true });
+    }
     function renderProducts() {
       if (!catalogFirstResult) {
         $('emptyState').hidden = true;
         return;
       }
       var list = visibleProducts();
-      $('productGrid').innerHTML = list.map(cardHtml).join('');
+      $('productGrid').innerHTML = list.slice(0, productLimit).map(cardHtml).join('');
+      updateProductMore(list.length);
       var empty = $('emptyState');
       if (list.length === 0) {
         empty.hidden = false;
@@ -3865,7 +3918,9 @@
       renderTabs();
     }
     function handleSearch() {
-      searchQuery = ($('searchInput').value || '').trim().toLowerCase();
+      var query = ($('searchInput').value || '').trim().toLowerCase();
+      if (query !== searchQuery) productLimit = PRODUCTS_PER_PAGE;
+      searchQuery = query;
       if (searchQuery) currentCat = 'all';
       renderProducts();
     }
@@ -3969,6 +4024,7 @@
         return;
       }
       openDetail(productId);
+      $('productPageIntro').hidden = true;
     }
     function showDetailImage(idx) {
       if (!detailImages.length) return;
@@ -5449,7 +5505,30 @@
       else if (location.hash === '#my-orders') openMyPage();
       else if (!$('myOrdersView').hidden) goShop();
     }
+    function setupSectionPreview(listId, buttonId, more, less) {
+      var entries = Array.from($(listId).children);
+      var button = $(buttonId);
+      var expanded = false;
+      if (entries.length <= 4) return;
+      function render() {
+        entries.forEach(function (entry, i) { entry.hidden = !expanded && i >= 4; });
+        button.setAttribute('aria-expanded', String(expanded));
+        button.textContent = expanded ? less : more;
+      }
+      button.hidden = false;
+      button.addEventListener('click', function () { expanded = !expanded; render(); });
+      render();
+    }
     function init() {
+      var header = document.querySelector('body > header');
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(function () {
+          document.documentElement.style.setProperty('--shop-sticky-edge', (header.offsetHeight + 12) + 'px');
+        }).observe(header);
+      }
+      $('productMore').addEventListener('click', showMoreProducts);
+      setupSectionPreview('noticeList', 'noticeMore', '공지 전체 보기', '공지 접기');
+      setupSectionPreview('galleryList', 'galleryMore', '작품 더보기', '작품 접기');
       loadAll();
       renderCatalogMenu(CATEGORIES);
       $('catalogMenuForm').addEventListener('input', function () { menuDirty = true; });
