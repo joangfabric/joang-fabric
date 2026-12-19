@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS home_photo (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  photo BLOB NOT NULL
+);

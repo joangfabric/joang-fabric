@@ -1798,10 +1798,18 @@
       position: relative;
       justify-self: center;
     }
+    @font-face {
+      font-family: 'Maru Buri';
+      src: url('https://hangeul.pstatic.net/0/hangeul/2023/fonts/MaruBuri-SemiBold.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+      unicode-range: U+C870, U+C559, U+C6D0, U+B2E8;
+    }
     .brand-title {
       color: var(--shop-accent);
-      font-size: clamp(23px, 3vw, 30px);
-      font-weight: 800;
+      font-family: 'Maru Buri', 'Noto Serif KR', serif;
+      font-size: clamp(25px, 3.2vw, 33px);
+      font-weight: 600;
       line-height: 1.12;
       white-space: nowrap;
     }
@@ -1847,16 +1855,28 @@
     }
     body > header .cart-symbol .cart-count.zero { display: none; }
     #shopView .hero {
-      padding: clamp(24px, 4vw, 50px) 18px;
+      padding: clamp(16px, 2.6vw, 32px) 18px;
       border-color: var(--shop-line);
     }
     #shopView .hero-title {
-      color: var(--shop-ink);
-      font-size: clamp(18px, 2.3vw, 29px);
-      font-weight: 700;
+      color: var(--shop-muted);
+      font-size: clamp(15px, 2vw, 18px);
+      font-weight: 500;
       line-height: 1.55;
-      margin-bottom: 16px;
+      margin: 12px 0 0;
     }
+    .home-photo {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      object-position: center 64%;
+      background: #f5f4f0;
+      border-radius: 10px;
+    }
+    .home-photo-frame { max-width: 500px; margin: 16px auto 0; }
+    #homePhotoForm .home-photo { max-width: 240px; margin-bottom: 12px; }
+    #catalogHeading[hidden] { display: none; }
     #shopView .hero-search {
       display: flex;
       max-width: 540px;
@@ -1908,25 +1928,6 @@
       background: currentColor;
       transform: rotate(45deg);
       transform-origin: left;
-    }
-    #shopView .hero-share-btn {
-      width: auto;
-      min-height: 44px;
-      margin: 0 auto;
-      padding: 8px 17px;
-      background: #fff;
-      border: 1px solid var(--shop-accent);
-      border-radius: 6px;
-      color: var(--shop-accent);
-      box-shadow: none;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    #shopView .hero-share-btn:hover {
-      color: var(--shop-accent);
-      border-color: var(--shop-accent);
-      box-shadow: none;
-      transform: none;
     }
     #shopView .catalog-nav .tab-btn {
       padding: 9px 10px;
@@ -2203,7 +2204,10 @@
     /* ---------- 회원 로그인 · 10초 회원가입 ---------- */
     .guest-account { display: flex; justify-content: flex-end; gap: 6px;
       max-width: 1240px; margin: 0 auto; padding: 0 16px 8px; }
-    .guest-account[hidden] { display: none; }
+    #guestAccount { display: flex; gap: inherit; }
+    #guestAccount[hidden] { display: none; }
+    .guest-account .store-share { display: inline-flex; align-items: center; gap: 5px; }
+    .store-share svg { width: 16px; height: 16px; }
     .guest-account button { border: 1px solid var(--shop-line); background: #fff; color: var(--shop-ink);
       border-radius: 7px; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px;
       min-height: 34px; cursor: pointer; }
@@ -2733,9 +2737,15 @@
         </button>
       </div>
     </div>
-    <div class="guest-account" id="guestAccount">
-      <button type="button" onclick="openAuth('login')">로그인</button>
-      <button type="button" class="guest-join" onclick="openAuth('register')">가입하기</button>
+    <div class="guest-account">
+      <div id="guestAccount">
+        <button type="button" onclick="openAuth('login')">로그인</button>
+        <button type="button" class="guest-join" onclick="openAuth('register')">가입하기</button>
+      </div>
+      <button type="button" class="store-share" onclick="shareStore()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v9h16v-9h-2"/></svg>
+        공유
+      </button>
     </div>
     <nav class="shop-jump-links" aria-label="자사몰 주요 안내 바로가기">
       <a href="#noticeSection">공지사항</a>
@@ -2750,15 +2760,17 @@
     <section id="productPageIntro" class="container" aria-label="공유 상품" hidden></section>
     <section class="hero">
       <div class="hero-content">
-        <h1 class="hero-title">
-          조앙원단은 한 땀 한 땀의 정성이 빛나도록,<br>
-          옷의 완성도를 높여주는 원단을 소개합니다.
-        </h1>
         <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
           <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품번호 또는 원단명 검색">
           <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
         </form>
-        <button type="button" class="hero-share-btn" onclick="shareStore()">공유하기</button>
+        <div id="homeWelcome">
+          <h1 class="hero-title">한 땀의 정성이 빛나는 원단.</h1>
+          <div class="home-photo-frame">
+            <img id="homePhoto" class="home-photo" src="/api/home-photo" alt="조앙원단 대표 사진"
+              loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
+          </div>
+        </div>
       </div>
     </section>
 
@@ -2775,9 +2787,8 @@
           </div>
         </aside>
         <section class="catalog-results" aria-label="원단 상품 목록">
-      <div class="cat-head">
+      <div class="cat-head" id="catalogHeading" hidden>
         <p class="cat-note" id="catNote"></p>
-        <label class="soldout-toggle" id="soldoutToggleWrap"><input type="checkbox" id="includeSoldout" onchange="toggleSoldout(this.checked)"> 품절 포함 보기</label>
       </div>
 
       <div id="smallStockBox" class="small-box" hidden></div>
@@ -3186,6 +3197,20 @@
 
         <div class="admin-panel" id="panelSettings" hidden>
           <div class="panel">
+            <h3 class="panel-title">첫 화면 대표 사진</h3>
+            <form id="homePhotoForm">
+              <img id="homePhotoPreview" class="home-photo" src="/api/home-photo" alt="첫 화면에 표시될 사진"
+                loading="lazy" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
+              <div class="field">
+                <label for="homePhotoFile">새 사진 선택</label>
+                <input type="file" id="homePhotoFile" accept="image/*" required>
+              </div>
+              <p class="admin-note">선택한 사진은 이 모양으로 들어갑니다. 크기는 자동으로 맞춥니다.</p>
+              <button class="mini-btn" id="homePhotoSave" type="submit" disabled>대표 사진 저장</button>
+              <p class="admin-note" id="homePhotoStatus" role="status"></p>
+            </form>
+          </div>
+          <div class="panel">
             <div class="shop-stats-heading">
               <h3 class="panel-title">방문·가입 통계</h3>
               <button class="mini-btn" type="button" id="shopStatsRefresh" onclick="loadShopStats()">통계 새로고침</button>
@@ -3355,7 +3380,7 @@
       { key: 'pick', label: '상시 업뎃, 추천 상품', note: '추천 원단 · 특별 할인 · 얼마 남지 않은 원단', codes: ['a.833', 'h54', 'g26'] },
       { key: 'best', label: '베스트 상품', note: '문의와 주문이 많았던 원단을 모았습니다.' },
       { key: 'new', label: '신상품', note: '새로 들어온 원단입니다.' },
-      { key: 'all', label: '전체 상품', note: '판매 중인 상품을 한 번에 볼 수 있습니다.' },
+      { key: 'all', label: '전체 상품', note: '' },
       { key: 'small', label: '소량 원단 할인', note: '얼마 남지 않은 원단을 할인가로 만나보세요.' },
       { key: 'imported', label: '수입 원단', note: '수입 린넨 · 수입 트위드 · 수입 울', codes: ['s240'] },
       { key: 'handmade', label: '핸드메이드 원단', note: '순모 이중지 · 울혼방 이중지', codes: ['r271', 'd53', 'r182'] },
@@ -3472,7 +3497,7 @@
 
     /* ---------- 상태 ---------- */
     var products = [], cart = [], orders = [], config = { freeShipping: false, memo: '' };
-    var currentCat = 'all', searchQuery = '', includeSoldout = false, islandFlag = false;
+    var currentCat = 'all', searchQuery = '', islandFlag = false;
     var PRODUCTS_PER_PAGE = 20;
     var productLimit = PRODUCTS_PER_PAGE;
     var lastOrder = null, shownOrder = null;
@@ -3783,11 +3808,6 @@
       var y = grid.getBoundingClientRect().top + window.scrollY - document.querySelector('body > header').offsetHeight - 12;
       window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
     }
-    function toggleSoldout(v) {
-      includeSoldout = !!v;
-      productLimit = PRODUCTS_PER_PAGE;
-      renderProducts();
-    }
 
     /* ---------- 상품 카드 ---------- */
     function minSaleQty(p) {
@@ -3864,7 +3884,7 @@
     function visibleProducts() {
       var list = products.slice().sort(compareProducts).filter(matchesQuery);
       if (currentCat === 'all') {
-        if (!includeSoldout) list = list.filter(function (p) { return !p.soldOut; });
+        list = list.filter(function (p) { return !p.soldOut; });
       } else {
         var menu = CATEGORIES.find(function (entry) { return entry.key === currentCat; });
         if (menu) list = list.filter(function (p) { return belongsToMenu(p, menu); });
@@ -3891,6 +3911,7 @@
       card.focus({ preventScroll: true });
     }
     function renderProducts() {
+      $('homeWelcome').hidden = currentCat !== 'all' || !!searchQuery || new URLSearchParams(location.search).has('product');
       if (!catalogFirstResult) {
         $('emptyState').hidden = true;
         return;
@@ -3912,9 +3933,9 @@
         empty.hidden = true;
       }
       $('smallStockBox').hidden = (currentCat !== 'small');
-      $('soldoutToggleWrap').hidden = (currentCat !== 'all');
-      var c = CATEGORIES.filter(function (x) { return x.key === currentCat; })[0];
-      if (c) $('catNote').textContent = c.note;
+      var note = currentCat === 'all' ? '' : CATEGORIES.find(function (menu) { return menu.key === currentCat; })?.note || '';
+      $('catalogHeading').hidden = !note;
+      $('catNote').textContent = note;
       renderTabs();
     }
     function handleSearch() {
@@ -5519,7 +5540,68 @@
       button.addEventListener('click', function () { expanded = !expanded; render(); });
       render();
     }
+    function setupHomePhotoEditor() {
+      var form = $('homePhotoForm');
+      var input = $('homePhotoFile');
+      var preview = $('homePhotoPreview');
+      var save = $('homePhotoSave');
+      var status = $('homePhotoStatus');
+      var pendingPhoto = null;
+      var previewUrl = '';
+      var currentUrl = '/api/home-photo';
+
+      input.addEventListener('change', async function () {
+        var file = input.files[0];
+        pendingPhoto = null;
+        save.disabled = true;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = '';
+        preview.src = currentUrl;
+        status.textContent = '';
+        if (!file) return;
+        status.textContent = '사진을 미리 보는 중입니다.';
+        try {
+          var jpeg = await prepareProductPhoto(file);
+          if (input.files[0] !== file) return;
+          pendingPhoto = jpeg;
+          previewUrl = URL.createObjectURL(jpeg);
+          preview.src = previewUrl;
+          save.disabled = false;
+          status.textContent = '';
+        } catch (error) {
+          if (input.files[0] === file) status.textContent = error.message;
+        }
+      });
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!pendingPhoto || input.disabled) return;
+        input.disabled = true;
+        save.disabled = true;
+        status.textContent = '대표 사진을 저장하는 중입니다.';
+        try {
+          var reply = await fetch('/api/home-photo', { method: 'PUT', body: pendingPhoto });
+          if (reply.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+          if (!reply.ok) throw new Error('사진을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          currentUrl = '/api/home-photo?v=' + Date.now();
+          $('homePhoto').src = currentUrl;
+          preview.src = currentUrl;
+          URL.revokeObjectURL(previewUrl);
+          previewUrl = '';
+          pendingPhoto = null;
+          form.reset();
+          status.textContent = '대표 사진을 저장했습니다.';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          input.disabled = false;
+          save.disabled = !pendingPhoto;
+        }
+      });
+    }
+
     function init() {
+      setupHomePhotoEditor();
       var header = document.querySelector('body > header');
       if (typeof ResizeObserver === 'function') {
         new ResizeObserver(function () {
@@ -5579,7 +5661,7 @@
     });
 
     Object.assign(window, {
-      setCategory: setCategory, toggleSoldout: toggleSoldout, handleSearch: handleSearch,
+      setCategory: setCategory, handleSearch: handleSearch,
       addToCart: addToCart, readQty: readQty, changeQty: changeQty, removeFromCart: removeFromCart,
       setIsland: setIsland, openCart: openCart, closeCart: closeCart, searchAddress: searchAddress,
       openDetail: openDetail, closeDetail: closeDetail, copyProductLink: copyProductLink, addFromDetail: addFromDetail,

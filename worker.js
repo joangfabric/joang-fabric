@@ -815,6 +815,51 @@ async function productPhoto(request, env, id) {
   }
 }
 
+/* ---------- 첫 화면 대표 사진 ---------- */
+async function shopHomePhoto(request, env) {
+  const method = request.method;
+  const db = env.ORDERS_DB;
+  if (method === 'GET' || method === 'HEAD') {
+    let row;
+    try {
+      row = await db?.prepare(method === 'HEAD'
+        ? 'SELECT id FROM home_photo WHERE id = 1'
+        : 'SELECT photo FROM home_photo WHERE id = 1').first();
+    } catch {
+      // The initial static photo also works before the schema is installed.
+    }
+    if (!row) {
+      return new Response(null, {
+        status: 307,
+        headers: { Location: '/images/home-victoria-linen.webp', 'Cache-Control': 'no-store' }
+      });
+    }
+    return new Response(method === 'HEAD' ? null : new Uint8Array(row.photo), {
+      headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }
+    });
+  }
+  if (method !== 'PUT') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  if (!await isAdmin(request, env)) return json({ ok: false }, 401);
+  if (!db) return json({ ok: false }, 503);
+  if (request.headers.get('Content-Type') !== 'image/jpeg' ||
+      Number(request.headers.get('Content-Length')) > MAX_UPLOAD_BYTES) return json({ ok: false }, 400);
+
+  const photo = await request.arrayBuffer().catch(() => null);
+  if (!photo || photo.byteLength < 4 || photo.byteLength > MAX_UPLOAD_BYTES) return json({ ok: false }, 400);
+  const bytes = new Uint8Array(photo);
+  if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) {
+    return json({ ok: false }, 400);
+  }
+  try {
+    await db.prepare('INSERT INTO home_photo (id, photo) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET photo = excluded.photo')
+      .bind(photo).run();
+    return json({ ok: true });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 const PUBLIC_SHOP_ORIGIN = 'https://joang-fabric.soo105562.workers.dev';
 
 function publicProductUrl(origin, id) {
@@ -1020,6 +1065,7 @@ export default {
     if (photo) return productPhoto(request, env, photo[1]);
     if (path === '/api/catalog-products') return catalogProducts(request, env);
     if (path === '/api/catalog-menu') return catalogMenu(request, env);
+    if (path === '/api/home-photo') return shopHomePhoto(request, env);
 
     /* ---------- 회원 인증 ---------- */
     if (path === '/api/auth/me') {
