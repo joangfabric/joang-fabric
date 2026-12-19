@@ -2095,9 +2095,8 @@
     .shop-jump-links a:focus-visible { outline: 2px solid var(--shop-accent); }
     .card-title a { color: inherit; text-decoration: none; }
     .list-more { display: block; margin: 14px auto 0; padding: 8px 14px; min-height: 40px; }
+    .shop-back-to-top { display: none; }
     .list-more[hidden], #noticeList > [hidden], #galleryList > [hidden], #productPageIntro[hidden] { display: none; }
-    /* 2026-12-19: 상품 더보기 버튼 아래 여백과 옅은 구분선으로 소개 영역과 나눈다 */
-    #aboutSection { margin-top: 34px; padding-top: 28px; border-top: 1px solid var(--shop-line); }
     #productPageIntro { padding: 20px 16px; }
     #productPageIntro h1 { color: var(--shop-accent); margin-bottom: 8px; }
     #productPageIntro img { display: block; width: min(100%, 320px); height: auto; margin-top: 12px; border-radius: 8px; }
@@ -2130,6 +2129,30 @@
       #shopView .catalog-nav { position: sticky; top: var(--shop-sticky-edge, 126px); }
     }
     @media (max-width: 599px) {
+      #shopView .catalog-layout {
+        padding-bottom: 28px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--shop-line);
+      }
+      #shopView .product-grid { margin-bottom: 0; }
+      .shop-back-to-top {
+        position: fixed;
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        z-index: 40;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--shop-line);
+        border-radius: 50%;
+        color: var(--shop-accent);
+        background: #fff;
+        box-shadow: 0 2px 9px rgba(0, 0, 0, .12);
+        cursor: pointer;
+      }
+      .shop-back-to-top svg { width: 22px; height: 22px; }
+      .shop-back-to-top:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
       .product-grid, .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       #shopView .card-img-wrap, .gallery-img { height: auto; aspect-ratio: 1; }
       #shopView .card-body { padding: 7px 6px 8px; }
@@ -2887,6 +2910,9 @@
         </div>
       </section>
     </main>
+    <button type="button" class="shop-back-to-top" id="shopBackToTop" aria-label="맨 위로 가기" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+    </button>
   </div>
 
   <!-- ================= CART DRAWER ================= -->
@@ -5628,6 +5654,16 @@
           document.documentElement.style.setProperty('--shop-sticky-edge', (header.offsetHeight + 12) + 'px');
         }).observe(header);
       }
+      var backToTop = $('shopBackToTop');
+      function updateBackToTop() { backToTop.hidden = window.scrollY <= window.innerHeight; }
+      window.addEventListener('scroll', updateBackToTop, { passive: true });
+      window.addEventListener('resize', updateBackToTop);
+      window.addEventListener('pageshow', updateBackToTop);
+      backToTop.addEventListener('click', function () {
+        header.querySelector('.brand').focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+      updateBackToTop();
       $('productMore').addEventListener('click', showMoreProducts);
       setupSectionPreview('noticeList', 'noticeMore', '공지 전체 보기', '공지 접기');
       setupSectionPreview('galleryList', 'galleryMore', '작품 더보기', '작품 접기');
