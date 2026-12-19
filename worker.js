@@ -969,8 +969,20 @@ async function shopDocument(request, env, url) {
       const row = await env.ORDERS_DB.prepare(
         'SELECT body FROM products WHERE product_key = ? AND body IS NOT NULL'
       ).bind(id).first();
+      if (!isId) {
+        if (row) return Response.redirect(publicProductUrl(url.origin, id), 301);
+        const match = await env.ORDERS_DB.prepare(
+          'SELECT product_key FROM products WHERE body IS NOT NULL AND lower(code) = ? ' +
+          "ORDER BY json_extract(body, '$.posted_date') DESC, updated_at DESC, product_key LIMIT 1"
+        ).bind(product.toLowerCase()).first();
+        if (!match) return missingProductPage(request);
+        // A code can be reused, so resolve it again on the next visit.
+        return new Response(null, {
+          status: 301,
+          headers: { Location: publicProductUrl(url.origin, match.product_key), 'Cache-Control': 'no-store' }
+        });
+      }
       if (!row) return missingProductPage(request);
-      if (!isId) return Response.redirect(publicProductUrl(url.origin, id), 301);
       seo = productSeo(JSON.parse(row.body), id, PUBLIC_SHOP_ORIGIN);
     }
 
