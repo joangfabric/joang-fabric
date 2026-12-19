@@ -97,7 +97,6 @@
     }
     .brand-icon { font-size: 24px; }
     .brand-title { font-size: 20px; font-weight: 800; color: var(--primary); letter-spacing: -0.5px; }
-    .brand-sub { font-size: 10px; color: var(--text-muted); letter-spacing: 0.8px; text-transform: uppercase; font-weight: 600; }
 
     .header-actions {
       display: flex;
@@ -1813,14 +1812,6 @@
       line-height: 1.12;
       white-space: nowrap;
     }
-    .brand-sub {
-      margin-top: 4px;
-      color: var(--shop-muted);
-      font-size: 10px;
-      letter-spacing: 0.05em;
-      text-align: right;
-      text-transform: none;
-    }
     body > header .header-actions { grid-column: 3; justify-self: end; }
     body > header .header-actions .cart-btn {
       width: 44px;
@@ -1863,7 +1854,7 @@
       font-size: clamp(15px, 2vw, 18px);
       font-weight: 500;
       line-height: 1.55;
-      margin: 12px 0 0;
+      margin: 0;
     }
     .home-photo {
       display: block;
@@ -1874,14 +1865,15 @@
       background: #f5f4f0;
       border-radius: 10px;
     }
-    .home-photo-frame { max-width: 500px; margin: 16px auto 0; }
+    .home-photo-frame { max-width: 500px; margin: 10px auto 0; }
     #homePhotoForm .home-photo { max-width: 240px; margin-bottom: 12px; }
     #catalogHeading[hidden] { display: none; }
     #shopView .hero-search {
       display: flex;
-      max-width: 540px;
-      margin: 0 auto 13px;
+      max-width: 500px;
+      margin: 0 auto;
     }
+    #shopView #homeWelcome:not([hidden]) + .hero-search { margin-top: 16px; }
     #shopView .hero-search .search-input {
       flex: 1;
       min-width: 0;
@@ -2128,13 +2120,23 @@
       #shopView .catalog-nav { position: sticky; top: var(--shop-sticky-edge, 126px); }
     }
     @media (max-width: 599px) {
-      .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-      #shopView .card-img-wrap { height: 160px; }
-      #shopView .card-body { padding: 10px 10px 11px; }
-      #shopView .card-title { font-size: 13px; }
-      #shopView .card-price { font-size: 15.5px; }
-      #shopView .card-price-row { margin: 6px 0 8px; }
-      #shopView .card-buy { gap: 0; }
+      .product-grid, .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      #shopView .card-img-wrap, .gallery-img { height: auto; aspect-ratio: 1; }
+      #shopView .card-body { padding: 7px 6px 8px; }
+      #shopView .card-title { font-size: 12px; overflow-wrap: anywhere; }
+      #shopView .card-price { font-size: clamp(12px, 3.7vw, 15px); white-space: nowrap; }
+      #shopView .card-price-row { flex-wrap: wrap; gap: 2px 4px; margin: 6px 0 8px; }
+      #shopView .card-unit { font-size: 10px; white-space: nowrap; }
+      #shopView .card-unit-fabric { display: none; }
+      #shopView .card-buy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+      #shopView .card-buy .qty-step {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+        height: 36px;
+      }
+      #shopView .card-buy .qty-fixed { display: none; }
+      #shopView .card-buy :is(.qty-btn, .qty-input) { width: 100%; min-width: 0; }
+      #shopView .card-buy .qty-unit { padding-right: 4px; white-space: nowrap; }
+      #shopView .gallery-caption { padding: 6px; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
       #shopView .qty-step { height: 34px; }
       #shopView .qty-btn { width: 23px; font-size: 13px; }
       #shopView .qty-input { width: 24px; font-size: 13px; }
@@ -2717,10 +2719,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg>
       </button>
       <a class="brand" href="#" onclick="goShop();return false;" aria-label="조앙원단 처음으로">
-        <div>
-          <div class="brand-title">조앙원단</div>
-          <div class="brand-sub">joang-f</div>
-        </div>
+        <div class="brand-title">조앙원단</div>
       </a>
       <div class="header-actions">
         <button type="button" class="account-chip" id="accountChip" onclick="openMyPage()" hidden></button>
@@ -2760,10 +2759,6 @@
     <section id="productPageIntro" class="container" aria-label="공유 상품" hidden></section>
     <section class="hero">
       <div class="hero-content">
-        <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
-          <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품번호 또는 원단명 검색">
-          <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
-        </form>
         <div id="homeWelcome">
           <h1 class="hero-title">한 땀의 정성이 빛나는 원단.</h1>
           <div class="home-photo-frame">
@@ -2771,6 +2766,10 @@
               loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
           </div>
         </div>
+        <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
+          <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품번호 또는 원단명 검색">
+          <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
+        </form>
       </div>
     </section>
 
@@ -3838,6 +3837,7 @@
     function cardHtml(p) {
       var productId = esc(p.id);
       var unitNote = p.unit === '세트' ? fmtQty(p.setLength, '마') + ' 한 세트' : '1' + p.unit;
+      var unitClass = p.unit === '마' ? ' card-unit-fabric' : '';
       return '<div class="product-card">' +
         '<div class="card-img-wrap" onclick="openDetail(\'' + productId + '\')">' +
           '<img src="' + esc(normalizeImage(p.images?.[0] || p.image)) + '" class="card-img" alt="' + esc(p.name) + ' — 조앙원단" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
@@ -3847,7 +3847,8 @@
           '<h3 class="card-title"><a href="?product=' + encodeURIComponent(p.id) +
             '" onclick="if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return; openDetail(\'' + productId + '\'); return false;">' +
             esc(itemTitle(p, true)) + '</a></h3>' +
-          '<div class="card-price-row"><span class="card-price">' + num(p.price) + '원</span><span class="card-unit">/ ' + esc(unitNote) + '</span></div>' +
+          '<div class="card-price-row"><span class="card-price">' + num(p.price) + '원</span>' +
+            '<span class="card-unit' + unitClass + '">/ ' + esc(unitNote) + '</span></div>' +
           (p.soldOut
             ? '<button class="btn-soldout" disabled>품절</button>'
             : '<div class="card-buy">' + qtyBuyHtml(p, 'qty-' + key(p.id), p.name + ' 수량') +
