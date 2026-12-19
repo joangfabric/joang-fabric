@@ -2096,6 +2096,8 @@
     .card-title a { color: inherit; text-decoration: none; }
     .list-more { display: block; margin: 14px auto 0; padding: 8px 14px; min-height: 40px; }
     .list-more[hidden], #noticeList > [hidden], #galleryList > [hidden], #productPageIntro[hidden] { display: none; }
+    /* 2026-12-19: 상품 더보기 버튼 아래 여백과 옅은 구분선으로 소개 영역과 나눈다 */
+    #aboutSection { margin-top: 34px; padding-top: 28px; border-top: 1px solid var(--shop-line); }
     #productPageIntro { padding: 20px 16px; }
     #productPageIntro h1 { color: var(--shop-accent); margin-bottom: 8px; }
     #productPageIntro img { display: block; width: min(100%, 320px); height: auto; margin-top: 12px; border-radius: 8px; }
@@ -2107,6 +2109,14 @@
     .info-list li { position: relative; padding-left: 13px; font-size: 13.5px; line-height: 1.7; color: var(--shop-ink); word-break: keep-all; }
     .info-list li::before { content: ''; position: absolute; left: 0; top: 9px; width: 4px; height: 4px; border-radius: 50%; background: var(--shop-accent); }
     .info-list a { color: var(--shop-accent); }
+    /* 2026-12-19: 주문 시 주의사항 맨 위 1·2·3단계 주문 방법 */
+    .order-guide { margin-bottom: 16px; padding-bottom: 15px; border-bottom: 1px dashed var(--shop-line); }
+    .order-guide-title { font-size: 14.5px; font-weight: 800; color: var(--shop-accent); margin-bottom: 10px; }
+    .order-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: order-step; }
+    .order-steps li { position: relative; padding-left: 30px; font-size: 13.5px; line-height: 1.7; color: var(--shop-ink); word-break: keep-all; counter-increment: order-step; }
+    .order-steps li::before { content: counter(order-step); position: absolute; left: 0; top: 1px; width: 21px; height: 21px; border-radius: 50%; background: var(--shop-accent); color: #fff; font-size: 12px; font-weight: 800; line-height: 21px; text-align: center; }
+    .order-steps b { color: var(--shop-accent); font-weight: 700; }
+    .order-guide-help { margin-top: 12px; padding: 10px 12px; background: #f6f4f4; border-radius: 8px; font-size: 13px !important; line-height: 1.65 !important; color: var(--shop-ink); }
 
     @media (max-width: 899px) {
       .nav-toggle { display: grid; }
@@ -2813,11 +2823,20 @@
       <section id="policySection">
         <div class="section-title"><span>📋</span> 주문 시 주의사항</div>
         <div class="info-card">
+          <div class="order-guide" aria-label="주문 방법">
+            <div class="order-guide-title">주문 방법</div>
+            <ol class="order-steps">
+              <li>원하는 원단과 수량(<b>−</b> / <b>+</b> 버튼)을 골라 <b>담기</b>를 누릅니다.</li>
+              <li>오른쪽 위 <b>장바구니(🛒)</b> 아이콘을 눌러 상품과 배송비를 확인한 뒤 <b>주문서 작성</b> 버튼을 누릅니다.</li>
+              <li>받으실 분·주소를 입력하고 주문을 완료하신 뒤, <b>안내되는 계좌로 입금해 주시면 확인 후 발송</b>해 드립니다.</li>
+            </ol>
+            <p class="order-guide-help">주문하시다가 막히거나 불편하시면 언제든 상담센터 1대1 문의로 편하게 채팅 남겨 주세요.</p>
+          </div>
           <ul class="info-list">
             <li>원단은 <b>1마부터 1마 단위</b>로 담을 수 있습니다. 부자재·세트 상품은 상품에 적힌 판매 단위로 담깁니다.</li>
             <li>배송비는 <b>기본 3,500원</b>, 부피가 큰 원단(뽀글이·패딩·밍크퍼 등)이 포함되면 <b>4,000원</b>, 제주·도서산간은 <b>6,500원</b>입니다.</li>
             <li>판매 금액과 주문 가능한 수량은 상품마다 표시된 내용을 확인해 주세요.</li>
-            <li>주문은 장바구니에 담은 뒤 주문서를 작성하고 <b>계좌이체</b>로 입금하시면 됩니다. 입금 계좌는 주문을 접수하신 뒤 화면에서 안내드립니다.</li>
+            <li>입금 계좌는 주문을 접수하신 뒤 화면에서 안내드립니다.</li>
             <li>배송은 <b>로젠택배</b>로 보내 드립니다.</li>
           </ul>
         </div>
