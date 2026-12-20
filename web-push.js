@@ -131,21 +131,23 @@ export async function sendWebPush(config, subscription, kind, source, ttl = 3600
   return response.status;
 }
 
-export async function drainWebPush(env) {
+export async function drainWebPush(env, shipment = false) {
   const config = pushConfig(env);
   const db = env.ORDERS_DB;
   if (!config || !db) return;
   const now = Math.floor(Date.now() / 1000);
   const lease = crypto.randomUUID();
+  const jobs = shipment ? 'shipment_push_deliveries' : 'push_deliveries';
+  const subscriptions = shipment ? 'shipment_push_subscriptions' : 'push_subscriptions';
   const claimed = await db.prepare(
-    'UPDATE push_deliveries SET lease = ?, available_at = ?, attempts = attempts + 1 WHERE rowid IN (' +
-    'SELECT rowid FROM push_deliveries WHERE done_at IS NULL AND available_at <= ? ' +
+    'UPDATE ' + jobs + ' SET lease = ?, available_at = ?, attempts = attempts + 1 WHERE rowid IN (' +
+    'SELECT rowid FROM ' + jobs + ' WHERE done_at IS NULL AND available_at <= ? ' +
     'ORDER BY available_at, created_at LIMIT 3)'
   ).bind(lease, now + 90, now).run();
   if (!claimed.meta.changes) return;
   const { results } = await db.prepare(
     'SELECT d.kind, d.source_id, d.endpoint, d.subscription_id, d.created_at, d.attempts, s.p256dh, s.auth ' +
-    'FROM push_deliveries d LEFT JOIN push_subscriptions s ON s.subscription_id = d.subscription_id ' +
+    'FROM ' + jobs + ' d LEFT JOIN ' + subscriptions + ' s ON s.subscription_id = d.subscription_id ' +
     'WHERE d.lease = ? AND d.done_at IS NULL'
   ).bind(lease).all();
   const outcomes = await Promise.all(results.map(async (delivery) => {
@@ -164,16 +166,16 @@ export async function drainWebPush(env) {
     const retry = attempts < 6 && (status === 401 || status === 403 || status === 429 || status >= 500);
     if (retry) {
       changes.push(db.prepare(
-        'UPDATE push_deliveries SET available_at = ?, lease = NULL WHERE kind = ? AND source_id = ? AND endpoint = ? AND lease = ?'
+        'UPDATE ' + jobs + ' SET available_at = ?, lease = NULL WHERE kind = ? AND source_id = ? AND endpoint = ? AND lease = ?'
       ).bind(now + Math.min(1800, 60 * 2 ** (attempts - 1)), kind, source, endpoint, lease));
     } else {
       changes.push(db.prepare(
-        'UPDATE push_deliveries SET done_at = ?, lease = NULL WHERE kind = ? AND source_id = ? AND endpoint = ? AND lease = ?'
+        'UPDATE ' + jobs + ' SET done_at = ?, lease = NULL WHERE kind = ? AND source_id = ? AND endpoint = ? AND lease = ?'
       ).bind(time, kind, source, endpoint, lease));
       if (status === 404 || status === 410) {
-        changes.push(db.prepare('DELETE FROM push_subscriptions WHERE subscription_id = ?').bind(subscriptionId));
+        changes.push(db.prepare('DELETE FROM ' + subscriptions + ' WHERE subscription_id = ?').bind(subscriptionId));
       }
-      completed.set(kind + ':' + source, { kind, source });
+      if (!shipment) completed.set(kind + ':' + source, { kind, source });
     }
   }
   for (const { kind, source } of completed.values()) {

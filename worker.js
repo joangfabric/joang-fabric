@@ -1462,7 +1462,7 @@ async function shopDocument(request, env, url) {
   }
 }
 
-async function staffPushSettings(request, env) {
+async function pushSettings(request, env, shipment = false) {
   const method = request.method;
   if (method !== 'GET' && method !== 'POST') return json({ ok: false }, 405);
   if (!sameOrigin(request)) return json({ ok: false }, 403);
@@ -1470,22 +1470,25 @@ async function staffPushSettings(request, env) {
   if (!user) return json({ ok: false }, 401);
   const db = env.ORDERS_DB;
   try {
-    const allowed = await db.prepare('SELECT 1 AS allowed FROM staff_roles WHERE user_id = ?').bind(user.id).first();
-    if (!allowed) return json({ ok: false }, 403);
+    if (!shipment) {
+      const allowed = await db.prepare('SELECT 1 AS allowed FROM staff_roles WHERE user_id = ?').bind(user.id).first();
+      if (!allowed) return json({ ok: false }, 403);
+    }
+    const table = shipment ? 'shipment_push_subscriptions' : 'push_subscriptions';
     const config = pushConfig(env);
     if (method === 'GET') return json({ ok: true, publicKey: config?.publicKey ?? null });
     const data = await readInquiryInput(request);
     const endpoint = data?.subscription?.endpoint ?? data?.endpoint;
-    if (!pushEndpoint(endpoint) || !['subscribe', 'unsubscribe', 'status', 'test'].includes(data?.action)) {
+    if (!pushEndpoint(endpoint) || !['subscribe', 'unsubscribe', 'status', ...(shipment ? [] : ['test'])].includes(data?.action)) {
       return json({ ok: false, error: 'invalid_subscription' }, 400);
     }
     if (data.action === 'status') {
-      const saved = await db.prepare('SELECT 1 AS active FROM push_subscriptions WHERE user_id = ? AND endpoint = ?')
+      const saved = await db.prepare('SELECT 1 AS active FROM ' + table + ' WHERE user_id = ? AND endpoint = ?')
         .bind(user.id, endpoint).first();
       return json({ ok: true, active: !!saved });
     }
     if (data.action === 'unsubscribe') {
-      await db.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').bind(user.id, endpoint).run();
+      await db.prepare('DELETE FROM ' + table + ' WHERE user_id = ? AND endpoint = ?').bind(user.id, endpoint).run();
       return json({ ok: true });
     }
     if (!config) return json({ ok: false, error: 'push_not_configured' }, 503);
@@ -1493,9 +1496,9 @@ async function staffPushSettings(request, env) {
       if (!await validatePushSubscription(data.subscription)) return json({ ok: false, error: 'invalid_subscription' }, 400);
       const { p256dh, auth } = data.subscription.keys;
       const result = await db.prepare(
-        'INSERT INTO push_subscriptions (endpoint, subscription_id, user_id, p256dh, auth) VALUES (?, ?, ?, ?, ?) ' +
+        'INSERT INTO ' + table + ' (endpoint, subscription_id, user_id, p256dh, auth) VALUES (?, ?, ?, ?, ?) ' +
         'ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth ' +
-        'WHERE push_subscriptions.user_id = excluded.user_id'
+        'WHERE ' + table + '.user_id = excluded.user_id'
       ).bind(endpoint, crypto.randomUUID(), user.id, p256dh, auth).run();
       return result.meta.changes ? json({ ok: true }) : json({ ok: false, error: 'device_in_use' }, 409);
     }
@@ -1521,8 +1524,8 @@ async function staffPushSettings(request, env) {
   }
 }
 
-function scheduleWebPush(ctx, env, response) {
-  if (response.ok && ctx) ctx.waitUntil(drainWebPush(env).catch(() => {
+function scheduleWebPush(ctx, env, response, shipment = false) {
+  if (response.ok && ctx) ctx.waitUntil(drainWebPush(env, shipment).catch(() => {
     console.warn('Web Push delivery retry is pending');
   }));
   return response;
@@ -1531,12 +1534,14 @@ function scheduleWebPush(ctx, env, response) {
 export default {
   async scheduled(controller, env) {
     if (controller.cron === '*/5 * * * *') {
-      await drainWebPush(env);
+      await Promise.all([drainWebPush(env), drainWebPush(env, true)]);
       return;
     }
     await env.ORDERS_DB.prepare('DELETE FROM shop_daily_visitors WHERE day < ?')
       .bind(shopDate(controller.scheduledTime - 29 * SHOP_DAY)).run();
     await env.ORDERS_DB.prepare('DELETE FROM push_deliveries WHERE done_at < ?')
+      .bind(new Date(controller.scheduledTime - 7 * SHOP_DAY).toISOString()).run();
+    await env.ORDERS_DB.prepare('DELETE FROM shipment_push_deliveries WHERE done_at < ?')
       .bind(new Date(controller.scheduledTime - 7 * SHOP_DAY).toISOString()).run();
   },
 
@@ -1592,7 +1597,8 @@ export default {
       const response = await inquiriesApi(request, env, url, path);
       return path === '/api/inquiries' && response.status === 201 ? scheduleWebPush(ctx, env, response) : response;
     }
-    if (path === '/api/staff-push') return staffPushSettings(request, env);
+    if (path === '/api/staff-push') return pushSettings(request, env);
+    if (path === '/api/member-shipment-push') return pushSettings(request, env, true);
     if (path === '/api/staff-dashboard') return staffDashboard(request, env);
     if (path === '/api/staff-activity') return staffActivity(request, env, url);
     if (path === '/api/home-notice') return publicHomeNotice(request, env);
@@ -1603,7 +1609,7 @@ export default {
       return operationsSettings(request, env, path);
     }
     if (path === '/api/member-orders') return memberOrders(request, env, url);
-    if (path === '/api/admin-shipment') return saveShipment(request, env);
+    if (path === '/api/admin-shipment') return scheduleWebPush(ctx, env, await saveShipment(request, env), true);
     if (path === '/api/admin-orders') return manageOrders(request, env);
     if (path === '/api/admin-session') {
       if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);

@@ -2436,7 +2436,9 @@
       }
     }
 
-  </style>
+      .shipment-note { margin: 10px 0 0; color: #4a5568; font-size: .9rem; line-height: 1.6; word-break: keep-all; }
+    #memberShipmentPushToggle { min-height: 44px; padding-inline: 14px; font-size: .9rem; }
+</style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
   <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
   <script type="application/ld+json">
@@ -3236,6 +3238,7 @@
         <div class="panel">
           <div class="panel-title">🧾 주문 상품</div>
           <div id="orderSummary"></div>
+          <p class="shipment-note">로젠택배로 보내드리며, 배송은 보통 3~5일 정도 걸립니다. 급히 받으셔야 한다면 주문서 요청사항에 필요하신 날짜를 적어주세요.</p>
         </div>
         <div class="form-error" id="formError"></div>
         <div class="panel">
@@ -3314,6 +3317,10 @@
       <h2>마이페이지</h2>
     </div>
     <div class="page-body">
+      <div class="panel" id="memberShipmentPush" hidden>
+        <button type="button" class="mini-btn" id="memberShipmentPushToggle" onclick="toggleShipmentPush()" disabled>배송 알림 받기</button>
+        <p class="shipment-note" id="memberShipmentPushStatus" role="status"></p>
+      </div>
       <div id="memberOrdersBody"></div>
       <section class="inquiry-section" aria-labelledby="memberInquiryHeading">
         <div class="inquiry-item-head">
@@ -5237,6 +5244,7 @@
     /* ---------- 마이페이지 ---------- */
     var memberOrderLoad = 0;
     var memberOrdersOwner = null;
+    var shipmentPushState = null;
     var rozenTrackingUrl = 'https://www.ilogen.com/web/personal/trace.pop/';
 
     function clearMemberOrders() {
@@ -5258,6 +5266,7 @@
       showView('myOrdersView');
       loadMemberOrders();
       loadMemberInquiries();
+      prepareShipmentPush();
     }
     function memberPaymentHtml(o, payment) {
       if (o.status !== '입금 대기') return '';
@@ -5366,6 +5375,7 @@
       if (name !== 'myOrdersView' && !$('myOrdersView').hidden) {
         clearMemberOrders();
         clearMemberInquiries();
+        resetShipmentPush();
       }
       if (name !== 'adminView' && !$('adminView').hidden) clearAdminInquiries();
       if (name !== 'staffView' && !$('staffView').hidden) {
@@ -6100,6 +6110,8 @@
       return String(value || '');
     }
     function renderAccount() {
+      if (currentUser) prepareShipmentPush();
+      else resetShipmentPush();
       syncInquiryAccount();
       refreshStaff();
       var chip = $('accountChip'), out = $('logoutBtn');
@@ -6823,10 +6835,7 @@
           } else if (result.body.error === 'subscribe_first') pushEnabled = false;
           throw new Error(pushApiError(result));
         }
-        if (action === 'unsubscribe') {
-          pushEnabled = false;
-          await subscription.unsubscribe().catch(function () {});
-        }
+        if (action === 'unsubscribe') pushEnabled = false;
         if (action === 'subscribe') pushEnabled = true;
         showPushResult(action === 'test' ? '테스트 알림을 보냈습니다. 휴대폰 알림을 확인해 주세요.' :
           pushEnabled ? '이 기기에서 새 주문·문의 알림을 받고 있습니다.' : '이 기기의 알림을 껐습니다.');
@@ -6835,6 +6844,94 @@
           '연결을 확인한 뒤 다시 시도해 주세요.' : error.message);
       } finally {
         if (version === pushGeneration) { pushBusy = false; pushButtons(); }
+      }
+    }
+
+    function resetShipmentPush() {
+      shipmentPushState = null;
+      $('memberShipmentPush').hidden = true;
+    }
+    function renderShipmentPush(state, message) {
+      if (shipmentPushState !== state) return;
+      var button = $('memberShipmentPushToggle');
+      button.disabled = !state.registration || state.busy;
+      button.textContent = state.enabled ? '배송 알림 끄기' : '배송 알림 받기';
+      $('memberShipmentPushStatus').textContent = message;
+    }
+    async function prepareShipmentPush() {
+      if ($('myOrdersView').hidden || !currentUser || shipmentPushState?.owner === currentUser.id) return;
+      var state = { owner: currentUser.id, enabled: false, busy: true };
+      shipmentPushState = state;
+      $('memberShipmentPush').hidden = false;
+      renderShipmentPush(state, '이 기기의 알림 설정을 확인하는 중입니다.');
+      if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        renderShipmentPush(state, '이 브라우저에서는 알림을 사용할 수 없습니다. 아이폰은 홈 화면에 자사몰을 추가한 뒤 그 아이콘으로 열어 주세요.');
+        return;
+      }
+      try {
+        var response = await fetch('/api/member-shipment-push', { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        var settings = await response.json();
+        if (!settings.publicKey) {
+          renderShipmentPush(state, '배송 알림을 준비 중입니다.');
+          return;
+        }
+        await navigator.serviceWorker.register('/push-sw.js');
+        var registration = await navigator.serviceWorker.ready;
+        var subscription = await registration.pushManager.getSubscription();
+        if (shipmentPushState !== state) return;
+        if (subscription) {
+          var result = await postJson('/api/member-shipment-push', { action: 'status', endpoint: subscription.endpoint });
+          if (!result.ok) throw new Error();
+          state.enabled = !!result.body.active;
+        }
+        state.registration = registration;
+        state.key = pushKeyBytes(settings.publicKey);
+        state.busy = false;
+        renderShipmentPush(state, state.enabled ? '이 기기에서 배송 알림을 받고 있습니다.' : '상품을 발송하면 이 휴대폰에 알려드려요.');
+      } catch {
+        renderShipmentPush(state, '알림 설정을 불러오지 못했습니다. 마이페이지를 다시 열어 주세요.');
+      }
+    }
+    async function toggleShipmentPush() {
+      var state = shipmentPushState;
+      if (!state?.registration || state.busy || state.owner !== currentUser?.id) return;
+      var enabling = !state.enabled;
+      var message = '';
+      state.busy = true;
+      renderShipmentPush(state, '알림 설정을 변경하고 있습니다.');
+      try {
+        if (enabling && await Notification.requestPermission() !== 'granted') {
+          throw new Error('휴대폰이나 브라우저의 설정에서 이 사이트의 알림을 허용해 주세요.');
+        }
+        var subscription = await state.registration.pushManager.getSubscription();
+        if (shipmentPushState !== state) return;
+        if (enabling) {
+          if (subscription?.options.applicationServerKey &&
+              String(new Uint8Array(subscription.options.applicationServerKey)) !== String(state.key)) {
+            await subscription.unsubscribe();
+            subscription = null;
+          }
+          if (!subscription) subscription = await state.registration.pushManager.subscribe({
+            userVisibleOnly: true, applicationServerKey: state.key
+          });
+        }
+        if (shipmentPushState !== state) return;
+        if (subscription) {
+          var result = await postJson('/api/member-shipment-push', enabling ?
+            { action: 'subscribe', subscription: subscription.toJSON() } :
+            { action: 'unsubscribe', endpoint: subscription.endpoint });
+          if (result.status === 409) throw new Error('이 브라우저는 다른 계정의 배송 알림에 연결돼 있습니다.');
+          if (result.status === 401) throw new Error('배송 알림을 설정하려면 다시 로그인해 주세요.');
+          if (!result.ok) throw new Error('알림 설정을 바꾸지 못했습니다. 다시 시도해 주세요.');
+        }
+        state.enabled = enabling;
+        message = enabling ? '이 기기에서 배송 알림을 받고 있습니다.' : '이 기기의 배송 알림을 껐습니다.';
+      } catch (error) {
+        message = error.constructor === Error ? error.message : '알림 설정을 바꾸지 못했습니다. 다시 시도해 주세요.';
+      } finally {
+        state.busy = false;
+        renderShipmentPush(state, message);
       }
     }
 
@@ -7120,6 +7217,7 @@
       if (!('serviceWorker' in navigator)) return;
       navigator.serviceWorker.addEventListener('message', function (event) {
         var data = event.data || {};
+        if (data.type === 'shipment-open') openMyPage();
         if (data.type === 'staff-open' || data.type === 'staff-focus') focusStaffFromPush(data.kind);
       });
     }
