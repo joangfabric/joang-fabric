@@ -2299,6 +2299,36 @@
     @media (display-mode: standalone) {
       .guest-account .install-home-btn, #menuInstallBtn, #menuInstallBlock { display: none !important; }
     }
+    /* 2026-12-20: 모바일(특히 큰 글씨) 상단 헤더 — 1행 ≡·조앙원단·🛒, 회원/비회원 메뉴는 아래 줄 */
+    @media (max-width: 899px) {
+      body > header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        column-gap: 6px;
+        padding: 10px 16px 8px;
+      }
+      body > header .header-inner,
+      body > header .header-actions,
+      body > header .guest-account,
+      body > header #guestAccount { display: contents; }
+      body > header .nav-toggle { order: 1; flex: 0 0 auto; }
+      body > header .brand { order: 2; flex: 1 1 0; min-width: 0; justify-content: center; }
+      body > header .brand-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+      body > header .header-actions .cart-btn { order: 3; flex: 0 0 auto; }
+      /* 첫째 줄(≡·조앙원단·🛒) 뒤에 줄바꿈 */
+      body > header::before { content: ''; order: 4; flex: 0 0 100%; height: 0; }
+      body > header .account-chip,
+      body > header .logout-btn,
+      body > header #guestAccount button,
+      body > header .store-share { order: 5; flex: 0 0 auto; margin-top: 4px; }
+      body > header .store-share { order: 6; }
+      body > header .account-chip { max-width: none; }
+      body > header .install-home-btn { order: 7; margin-top: 4px; }
+      body > header .shop-jump-links { order: 10; flex: 0 0 100%; padding: 4px 0 0; }
+      body > header .staff-header-links { order: 11; flex: 0 0 100%; }
+    }
     .install-guide-card { max-width: 430px; max-height: 90dvh; }
     .install-guide-card .modal-body { min-height: 0; overflow-y: auto; }
     .install-guide-lead { font-size: 14px; line-height: 1.7; color: var(--shop-ink); background: #f4f7f5; border: 1px solid #e1ebe4; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; word-break: keep-all; }
