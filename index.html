@@ -2119,7 +2119,12 @@
     .staff-role-list { margin: 0 0 12px; padding-left: 22px; }
     .home-notice { max-width: 540px; margin: 14px auto 0; border: 1px solid var(--shop-line);
       border-radius: 10px; padding: 12px 14px; background: #f5f8f5; text-align: left; }
-    .home-notice:not([hidden]) + .hero-title { margin-top: 12px; }
+    .home-notice:not([hidden]) ~ .hero-title { margin-top: 12px; }
+    .home-notice-nav { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 10px; }
+    .home-notice-nav button:disabled { opacity: .45; cursor: default; }
+    #homeNoticeDetails { touch-action: pan-y pinch-zoom; }
+    #homeNoticeReopen { margin: 10px auto; }
+    #homeNoticeLink { margin-top: 10px; }
     .home-notice summary { cursor: pointer; color: var(--shop-accent); font-weight: 800; overflow-wrap: anywhere; }
     .home-notice-message { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .home-notice-photo { display: block; width: 100%; max-width: 380px; max-height: 220px; object-fit: contain;
@@ -2867,16 +2872,23 @@
         <div id="homeWelcome">
           <section class="home-notice" id="homeNotice" aria-label="첫 화면 알림" hidden>
             <details id="homeNoticeDetails" open>
-              <summary id="homeNoticeTitle"></summary>
+              <summary id="homeNoticeTitle" tabindex="0"></summary>
               <p class="home-notice-message" id="homeNoticeMessage"></p>
               <img class="home-notice-photo" id="homeNoticePhoto" alt="알림 사진" hidden>
+              <button type="button" class="mini-btn" id="homeNoticeLink" hidden></button>
             </details>
+            <div class="home-notice-nav" id="homeNoticeNav" aria-label="알림 넘기기" hidden>
+              <button type="button" class="mini-btn" id="homeNoticePrev">이전</button>
+              <span id="homeNoticePage" aria-live="polite"></span>
+              <button type="button" class="mini-btn" id="homeNoticeNext">다음</button>
+            </div>
             <div class="home-notice-actions">
               <button type="button" class="mini-btn" id="homeNoticeHideToday">오늘 하루 보지 않기</button>
-              <button type="button" class="mini-btn" id="homeNoticeClose">닫기</button>
+              <button type="button" class="mini-btn" id="homeNoticeClose">끄기</button>
             </div>
           </section>
-          <h1 class="hero-title">한 땀의 정성이 빛나는 원단.</h1>
+          <button type="button" class="mini-btn" id="homeNoticeReopen" hidden>알림 다시 보기</button>
+          <h1 class="hero-title" tabindex="-1">한 땀의 정성이 빛나는 원단.</h1>
           <div class="home-photo-frame">
             <img id="homePhoto" class="home-photo" src="/api/home-photo" alt="조앙원단 대표 사진"
               loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
@@ -3227,10 +3239,20 @@
     <div class="page-body">
       <details id="staffNoticeEditor" class="panel staff-notice-editor" hidden>
         <summary>✏️ 팝업 알림 글쓰기</summary>
+        <div class="field">
+          <label for="noticeEditSlot">알림 번호</label>
+          <select id="noticeEditSlot" disabled>
+            <option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="4">4번</option>
+          </select>
+          <p class="admin-note">번호가 작은 알림부터 보여요. 배송 휴무처럼 먼저 보여줄 글은 1번에 올려 주세요.</p>
+        </div>
             <form id="noticeEditForm">
               <fieldset id="noticeEditor" class="inquiry-fields" disabled>
                 <div class="field"><label for="noticeEditTitle">제목</label><input id="noticeEditTitle" type="text" maxlength="80" required></div>
                 <div class="field"><label for="noticeEditMessage">알림 내용</label><textarea id="noticeEditMessage" maxlength="500" required></textarea></div>
+                <div class="field"><label for="noticeEditLink">안내 버튼 (선택)</label>
+                  <select id="noticeEditLink"><option value="">없음</option><option value="order">주문 방법 보기</option><option value="support">1대1 문의하기</option></select>
+                </div>
                 <div class="field"><label for="noticeEditStart">표시 시작일</label><input id="noticeEditStart" type="date" required></div>
                 <div class="field"><label for="noticeEditEnd">표시 종료일</label><input id="noticeEditEnd" type="date" required></div>
                 <img id="noticeEditPreview" class="home-notice-photo" alt="저장된 알림 사진" hidden>
@@ -6019,6 +6041,12 @@
     var homeNoticeRequest = 0;
     var activeHomeNoticeKey = '';
     var closedHomeNoticeKey = '';
+    var dismissedHomeNoticeDay = '';
+    var homeNoticeDay = '';
+    var homeNoticePages = [];
+    var homeNoticeIndex = 0;
+    var editableHomeNotices = [];
+    var noticeEditorDirty = false;
     var savedHomeNotice = null;
     var noticeEditorAccount = null;
     var noticeEditorVersion = 0;
@@ -6027,6 +6055,9 @@
       noticeEditorVersion++;
       noticeEditorAccount = null;
       savedHomeNotice = null;
+      editableHomeNotices = [];
+      noticeEditorDirty = false;
+      $('noticeEditSlot').disabled = true;
       $('staffNoticeEditor').open = false;
       $('noticeEditForm').reset();
       $('noticeEditPreview').removeAttribute('src');
@@ -6077,12 +6108,45 @@
       }
     }
 
+    function paintHomeNotice() {
+      var notice = homeNoticePages[homeNoticeIndex];
+      if (!notice) return;
+      $('homeNoticeTitle').textContent = notice.title;
+      $('homeNoticeMessage').textContent = notice.message;
+      var image = $('homeNoticePhoto');
+      image.hidden = !notice.hasPhoto;
+      if (notice.hasPhoto) image.src = '/api/home-notice-photo?id=' + (notice.id || 1) + '&v=' + notice.revision;
+      else image.removeAttribute('src');
+      var link = $('homeNoticeLink');
+      link.hidden = !notice.link;
+      link.textContent = notice.link === 'order' ? '주문 방법 보기' : '1대1 문의하기';
+      $('homeNoticeDetails').open = true;
+      $('homeNoticeNav').hidden = homeNoticePages.length < 2;
+      $('homeNoticePage').textContent = (homeNoticeIndex + 1) + ' / ' + homeNoticePages.length;
+      $('homeNoticePrev').disabled = homeNoticeIndex === 0;
+      $('homeNoticeNext').disabled = homeNoticeIndex >= homeNoticePages.length - 1;
+    }
+    function moveHomeNotice(direction) {
+      var next = homeNoticeIndex + direction;
+      if (next < 0 || next >= homeNoticePages.length) return;
+      homeNoticeIndex = next;
+      paintHomeNotice();
+    }
+    function showHomeNotice() {
+      var hiddenDay = '';
+      try { hiddenDay = (localStorage.getItem('joang-home-notice-hidden') || '').split(':')[0]; } catch {}
+      var dismissed = dismissedHomeNoticeDay === homeNoticeDay || hiddenDay === homeNoticeDay;
+      var closed = !dismissed && homeNoticePages.length > 0 && closedHomeNoticeKey === homeNoticeDay;
+      $('homeNotice').hidden = !homeNoticePages.length || dismissed || closed;
+      $('homeNoticeReopen').hidden = !closed;
+    }
     function hideHomeNotice(today) {
-      if (today && activeHomeNoticeKey) {
-        try { localStorage.setItem('joang-home-notice-hidden', activeHomeNoticeKey); } catch {}
-      }
-      closedHomeNoticeKey = activeHomeNoticeKey;
-      $('homeNotice').hidden = true;
+      if (today) {
+        dismissedHomeNoticeDay = homeNoticeDay;
+        try { localStorage.setItem('joang-home-notice-hidden', homeNoticeDay); } catch {}
+      } else closedHomeNoticeKey = homeNoticeDay;
+      showHomeNotice();
+      (today ? $('homeWelcome').querySelector('h1') : $('homeNoticeReopen')).focus({ preventScroll: true });
     }
     async function refreshHomeNotice() {
       var version = ++homeNoticeRequest;
@@ -6091,26 +6155,47 @@
         if (!response.ok) return;
         var data = await response.json();
         if (version !== homeNoticeRequest) return;
-        var notice = data.notice;
-        var key = notice ? data.day + ':' + notice.revision : '';
-        var hiddenKey = '';
-        try { hiddenKey = localStorage.getItem('joang-home-notice-hidden'); } catch {}
-        if (!key || key === hiddenKey || key === closedHomeNoticeKey) {
-          $('homeNotice').hidden = true;
-          return;
-        }
+        var pages = data.notices || (data.notice ? [data.notice] : []);
+        var key = data.day + ':' + pages.map(function (notice) { return notice.id + ':' + notice.revision; }).join(',');
+        homeNoticeDay = data.day;
         if (activeHomeNoticeKey !== key) {
+          var selectedId = homeNoticePages[homeNoticeIndex]?.id;
           activeHomeNoticeKey = key;
-          $('homeNoticeTitle').textContent = notice.title;
-          $('homeNoticeMessage').textContent = notice.message;
-          var image = $('homeNoticePhoto');
-          image.hidden = !notice.hasPhoto;
-          if (notice.hasPhoto) image.src = '/api/home-notice-photo?v=' + notice.revision;
-          else image.removeAttribute('src');
-          $('homeNoticeDetails').open = true;
+          homeNoticePages = pages;
+          homeNoticeIndex = Math.max(0, pages.findIndex(function (notice) { return notice.id === selectedId; }));
+          paintHomeNotice();
         }
-        $('homeNotice').hidden = false;
+        showHomeNotice();
       } catch {}
+    }
+    function bindHomeNoticeCarousel() {
+      var details = $('homeNoticeDetails');
+      var start = null;
+      details.addEventListener('touchstart', function (event) {
+        var first = event.touches[0];
+        start = event.touches.length === 1 ? { x: first.clientX, y: first.clientY } : null;
+      }, { passive: true });
+      details.addEventListener('touchcancel', function () { start = null; }, { passive: true });
+      details.addEventListener('touchend', function (event) {
+        if (!start) return;
+        var touch = event.changedTouches[0];
+        var dx = touch.clientX - start.x;
+        var dy = touch.clientY - start.y;
+        start = null;
+        if (Math.abs(dx) >= 45 && Math.abs(dx) > 1.4 * Math.abs(dy)) moveHomeNotice(dx < 0 ? 1 : -1);
+      }, { passive: true });
+      $('homeNoticePrev').addEventListener('click', function () { moveHomeNotice(-1); });
+      $('homeNoticeNext').addEventListener('click', function () { moveHomeNotice(1); });
+      $('homeNoticeReopen').addEventListener('click', function () {
+        closedHomeNoticeKey = '';
+        showHomeNotice();
+        $('homeNoticeTitle').focus();
+      });
+      $('homeNoticeLink').addEventListener('click', function () {
+        var notice = homeNoticePages[homeNoticeIndex];
+        if (notice?.link === 'order') goSection('policySection');
+        if (notice?.link === 'support') openSupport();
+      });
     }
 
     async function loadStaffRoles() {
@@ -6150,11 +6235,29 @@
       finally { button.disabled = false; }
     }
 
+    function syncNoticeSlots() {
+      for (var option of $('noticeEditSlot').options) {
+        var row = editableHomeNotices.find(function (notice) { return notice.id === Number(option.value); });
+        option.textContent = option.value + '번 · ' + (row?.title || '빈 자리') + (row?.title && !row.enabled ? ' (꺼짐)' : '');
+      }
+    }
+    function selectNoticeSlot(id) {
+      $('noticeEditSlot').value = String(id);
+      fillHomeNoticeEditor(editableHomeNotices.find(function (notice) { return notice.id === id; }) || { id });
+      $('noticeEditStatus').textContent = '';
+    }
+    function rememberNotice(notice) {
+      editableHomeNotices = editableHomeNotices.filter(function (row) { return row.id !== notice.id; }).concat(notice);
+      syncNoticeSlots();
+      fillHomeNoticeEditor(notice);
+    }
     function fillHomeNoticeEditor(notice) {
       savedHomeNotice = notice;
+      noticeEditorDirty = false;
       var today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
       $('noticeEditTitle').value = notice?.title || '';
       $('noticeEditMessage').value = notice?.message || '';
+      $('noticeEditLink').value = notice?.link || '';
       $('noticeEditStart').value = notice?.starts_on || today;
       $('noticeEditEnd').value = notice?.ends_on || today;
       $('noticeEditEnabled').checked = !!notice?.enabled;
@@ -6165,7 +6268,7 @@
       $('noticeDelete').hidden = !notice?.title;
       var preview = $('noticeEditPreview');
       preview.hidden = !notice?.hasPhoto;
-      if (notice?.hasPhoto) preview.src = '/api/staff-home-notice-photo?v=' + notice.revision;
+      if (notice?.hasPhoto) preview.src = '/api/staff-home-notice-photo?id=' + notice.id + '&v=' + notice.revision;
       else preview.removeAttribute('src');
     }
     async function loadHomeNoticeEditor() {
@@ -6174,6 +6277,7 @@
       noticeEditorAccount = currentUser?.id;
       $('noticeEditorReload').hidden = true;
       $('noticeEditor').disabled = true;
+      $('noticeEditSlot').disabled = true;
       status.textContent = '저장된 알림을 불러오는 중입니다.';
       try {
         var response = await fetch('/api/staff-home-notice', { cache: 'no-store' });
@@ -6182,8 +6286,10 @@
         if (!response.ok) throw new Error();
         var data = await response.json();
         if (version !== noticeEditorVersion) return;
-        fillHomeNoticeEditor(data.notice);
-        status.textContent = '';
+        editableHomeNotices = data.notices || (data.notice ? [{ ...data.notice, id: 1 }] : []);
+        syncNoticeSlots();
+        selectNoticeSlot(savedHomeNotice?.id || Number($('noticeEditSlot').value));
+        $('noticeEditSlot').disabled = false;
         $('noticeEditor').disabled = false;
       } catch {
         if (version !== noticeEditorVersion) return;
@@ -6198,6 +6304,8 @@
       var previous = savedHomeNotice;
       var version = noticeEditorVersion;
       var data = {
+        id: previous.id,
+        link: unpublish ? previous.link || '' : $('noticeEditLink').value,
         title: unpublish ? previous.title : $('noticeEditTitle').value.trim(),
         message: unpublish ? previous.message : $('noticeEditMessage').value.trim(),
         start: unpublish ? previous.starts_on : $('noticeEditStart').value,
@@ -6213,6 +6321,7 @@
       var file = !unpublish && !data.removePhoto ? $('noticeEditFile').files[0] : null;
       editor.disabled = true;
       status.textContent = '저장하는 중입니다.';
+      $('noticeEditSlot').disabled = true;
       try {
         var form = new FormData();
         form.set('notice', JSON.stringify(data));
@@ -6229,18 +6338,24 @@
         var result = await response.json();
         if (version !== noticeEditorVersion) return;
         $('noticeEditorReload').hidden = true;
-        fillHomeNoticeEditor({
-          title: data.title, message: data.message, starts_on: data.start, ends_on: data.end,
+        rememberNotice({
+          id: data.id, link: data.link, title: data.title, message: data.message, starts_on: data.start, ends_on: data.end,
           enabled: data.enabled, revision: result.revision,
           hasPhoto: !!file || (!data.removePhoto && !!previous?.hasPhoto)
         });
-        status.textContent = data.enabled ? '알림을 저장했습니다.' : '알림을 내렸습니다.';
+        status.textContent = unpublish ? '알림을 내렸습니다.' :
+          data.enabled ? '알림을 저장했습니다.' : '꺼진 상태로 알림을 저장했습니다.';
         refreshHomeNotice();
       } catch (error) {
         if (version === noticeEditorVersion) {
           status.textContent = error instanceof TypeError ? '연결을 확인한 뒤 다시 시도해 주세요.' : error.message;
         }
-      } finally { if (version === noticeEditorVersion) editor.disabled = false; }
+      } finally {
+        if (version === noticeEditorVersion) {
+          editor.disabled = false;
+          $('noticeEditSlot').disabled = false;
+        }
+      }
     }
     async function deleteHomeNotice() {
       var editor = $('noticeEditor');
@@ -6250,10 +6365,11 @@
       var status = $('noticeEditStatus');
       editor.disabled = true;
       status.textContent = '알림을 지우는 중입니다.';
+      $('noticeEditSlot').disabled = true;
       try {
         var response = await fetch('/api/staff-home-notice', {
           method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ revision: savedHomeNotice.revision })
+          body: JSON.stringify({ id: savedHomeNotice.id, revision: savedHomeNotice.revision })
         });
         if (version !== noticeEditorVersion) return;
         if (response.status === 401 || response.status === 403) { refreshStaff(); return; }
@@ -6266,12 +6382,17 @@
         var data = await response.json();
         if (version !== noticeEditorVersion) return;
         $('noticeEditorReload').hidden = true;
-        fillHomeNoticeEditor({ revision: data.revision });
+        rememberNotice({ id: savedHomeNotice.id, revision: data.revision });
         status.textContent = '알림을 삭제했습니다.';
         refreshHomeNotice();
       } catch {
         if (version === noticeEditorVersion) status.textContent = '알림을 지우지 못했습니다. 다시 시도해 주세요.';
-      } finally { if (version === noticeEditorVersion) editor.disabled = false; }
+      } finally {
+        if (version === noticeEditorVersion) {
+          editor.disabled = false;
+          $('noticeEditSlot').disabled = false;
+        }
+      }
     }
     /* ---------- 기기별 주문·문의 푸시 ---------- */
     var pushRegistration = null;
@@ -6418,12 +6539,21 @@
         event.preventDefault();
         saveHomeNoticeEditor(false);
       });
+      $('noticeEditForm').addEventListener('input', function () { noticeEditorDirty = true; });
+      $('noticeEditSlot').addEventListener('change', function () {
+        if (noticeEditorDirty && !window.confirm('저장하지 않은 내용을 두고 다른 알림으로 이동할까요?')) {
+          $('noticeEditSlot').value = String(savedHomeNotice.id);
+          return;
+        }
+        selectNoticeSlot(Number($('noticeEditSlot').value));
+      });
       $('noticeUnpublish').addEventListener('click', function () { saveHomeNoticeEditor(true); });
       $('noticeEditorReload').addEventListener('click', loadHomeNoticeEditor);
       $('noticeDelete').addEventListener('click', deleteHomeNotice);
       $('staffNoticeEditor').addEventListener('toggle', function (event) {
         if (event.currentTarget.open && !noticeEditorAccount) loadHomeNoticeEditor();
       });
+      bindHomeNoticeCarousel();
       $('homeNoticeClose').addEventListener('click', function () { hideHomeNotice(false); });
       $('homeNoticeHideToday').addEventListener('click', function () { hideHomeNotice(true); });
       refreshHomeNotice();

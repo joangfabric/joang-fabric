@@ -473,6 +473,11 @@ async function operationsSettings(request, env, path) {
   }
 }
 
+function homeNoticeId(value = 1) {
+  const id = Number(value);
+  return Number.isInteger(id) && id >= 1 && id <= 4 ? id : 0;
+}
+
 async function staffHomeNotice(request, env, photoOnly) {
   const method = request.method;
   if (!(photoOnly ? method === 'GET' : ['GET', 'POST', 'DELETE'].includes(method))) return json({ ok: false }, 405);
@@ -484,20 +489,21 @@ async function staffHomeNotice(request, env, photoOnly) {
     const access = await db.prepare('SELECT role FROM staff_roles WHERE user_id = ?').bind(user.id).first();
     if (!access) return json({ ok: false }, 403);
     if (photoOnly) return await homeNoticePhoto(request, db, true);
-    if (request.method === 'POST') return await saveHomeNotice(request, db);
+    if (method === 'POST') return await saveHomeNotice(request, db);
     if (method === 'DELETE') {
       const data = await readInquiryInput(request);
-      if (!Number.isSafeInteger(data?.revision) || data.revision < 1) return json({ ok: false }, 400);
+      const id = homeNoticeId(data?.id);
+      if (!id || !Number.isSafeInteger(data?.revision) || data.revision < 1) return json({ ok: false }, 400);
       const result = await db.prepare(
-        "UPDATE home_notice SET title = '', message = '', starts_on = '', ends_on = '', enabled = 0, " +
-        'photo = NULL, revision = revision + 1 WHERE id = 1 AND revision = ?'
-      ).bind(data.revision).run();
+        "UPDATE home_notice_pages SET title = '', message = '', starts_on = '', ends_on = '', enabled = 0, link = '', " +
+        'photo = NULL, revision = revision + 1 WHERE id = ? AND revision = ?'
+      ).bind(id, data.revision).run();
       return result.meta.changes ? json({ ok: true, revision: data.revision + 1 }) : json({ ok: false }, 409);
     }
-    const notice = await db.prepare(
-      'SELECT title, message, starts_on, ends_on, enabled, revision, photo IS NOT NULL AS hasPhoto FROM home_notice WHERE id = 1'
-    ).first();
-    return json({ ok: true, notice: notice ?? null });
+    const { results } = await db.prepare(
+      'SELECT id, title, message, starts_on, ends_on, enabled, revision, link, photo IS NOT NULL AS hasPhoto FROM home_notice_pages ORDER BY id'
+    ).all();
+    return json({ ok: true, notice: results.find((row) => row.id === 1) ?? null, notices: results });
   } catch {
     return json({ ok: false }, 503);
   }
@@ -522,32 +528,38 @@ async function saveHomeNotice(request, db) {
   } catch {
     return json({ ok: false }, 400);
   }
+  const id = homeNoticeId(data?.id);
+  const link = data?.link ?? '';
   const title = inquiryText(data?.title, 80);
   const message = inquiryText(data?.message, 500);
-  if (!title || !message || !validProductDate(data.start) || !validProductDate(data.end) ||
+  if (!id || !['', 'order', 'support'].includes(link) || !title || !message || !validProductDate(data.start) || !validProductDate(data.end) ||
       data.end < data.start || typeof data.enabled !== 'boolean' || typeof data.removePhoto !== 'boolean' ||
       !Number.isSafeInteger(data.revision) || data.revision < 0) return json({ ok: false }, 400);
-  const values = [title, message, data.start, data.end, Number(data.enabled)];
+  const values = [title, message, data.start, data.end, Number(data.enabled), link];
   const replacePhoto = Number(photo !== null || data.removePhoto);
   const result = data.revision === 0
-    ? await db.prepare('INSERT INTO home_notice VALUES (1, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT(id) DO NOTHING')
-      .bind(...values, photo).run()
+    ? await db.prepare(
+      'INSERT INTO home_notice_pages (id,title,message,starts_on,ends_on,enabled,link,revision,photo) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT(id) DO NOTHING'
+    ).bind(id, ...values, photo).run()
     : await db.prepare(
-      'UPDATE home_notice SET title = ?, message = ?, starts_on = ?, ends_on = ?, enabled = ?, revision = revision + 1, ' +
-      'photo = CASE WHEN ? THEN ? ELSE photo END WHERE id = 1 AND revision = ?'
-    ).bind(...values, replacePhoto, photo, data.revision).run();
+      'UPDATE home_notice_pages SET title = ?, message = ?, starts_on = ?, ends_on = ?, enabled = ?, link = ?, ' +
+      'revision = revision + 1, photo = CASE WHEN ? THEN ? ELSE photo END WHERE id = ? AND revision = ?'
+    ).bind(...values, replacePhoto, photo, id, data.revision).run();
   return result.meta.changes ? json({ ok: true, revision: data.revision + 1 }) : json({ ok: false }, 409);
 }
 
 async function homeNoticePhoto(request, db, admin) {
   if (request.method !== 'GET') return json({ ok: false }, 405);
-  const revision = Number(new URL(request.url).searchParams.get('v'));
-  if (!Number.isSafeInteger(revision) || revision < 1) return json({ ok: false }, 404);
+  const params = new URL(request.url).searchParams;
+  const id = homeNoticeId(params.get('id') ?? 1);
+  const revision = Number(params.get('v'));
+  if (!id || !Number.isSafeInteger(revision) || revision < 1) return json({ ok: false }, 404);
   const day = shopDate(Date.now());
   try {
-    const query = 'SELECT photo FROM home_notice WHERE id = 1 AND revision = ? AND photo IS NOT NULL';
-    const row = admin ? await db.prepare(query).bind(revision).first() :
-      await db.prepare(query + ' AND enabled = 1 AND starts_on <= ? AND ends_on >= ?').bind(revision, day, day).first();
+    const query = 'SELECT photo FROM home_notice_pages WHERE id = ? AND revision = ? AND photo IS NOT NULL';
+    const row = admin ? await db.prepare(query).bind(id, revision).first() :
+      await db.prepare(query + ' AND enabled = 1 AND starts_on <= ? AND ends_on >= ?').bind(id, revision, day, day).first();
     return row ? new Response(new Uint8Array(row.photo), {
       headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
     }) : json({ ok: false }, 404);
@@ -560,10 +572,11 @@ async function publicHomeNotice(request, env) {
   if (request.method !== 'GET') return json({ ok: false }, 405);
   const day = shopDate(Date.now());
   try {
-    const row = await env.ORDERS_DB.prepare(
-      'SELECT title, message, revision, photo IS NOT NULL AS hasPhoto FROM home_notice WHERE id = 1 AND enabled = 1 AND starts_on <= ? AND ends_on >= ?'
-    ).bind(day, day).first();
-    return json({ ok: true, day, notice: row ?? null });
+    const { results } = await env.ORDERS_DB.prepare(
+      'SELECT id, title, message, revision, link, photo IS NOT NULL AS hasPhoto FROM home_notice_pages ' +
+      'WHERE enabled = 1 AND starts_on <= ? AND ends_on >= ? ORDER BY id'
+    ).bind(day, day).all();
+    return json({ ok: true, day, notice: results[0] ?? null, notices: results });
   } catch {
     return json({ ok: false }, 503);
   }

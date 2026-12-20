@@ -20,3 +20,4 @@ inquiries-schema.sql
 staff-and-notice-schema.sql
 web-push.js
 web-push-schema.sql
+home-notice-pages-schema.sql
