@@ -2041,6 +2041,7 @@
     .inquiry-item time { font-size: 12px; color: var(--shop-muted); }
     .inquiry-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 12px; }
     .inquiry-reply { background: #f4f7f5; padding: 10px; border-radius: 6px; }
+    .inquiry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
     .support-row { border: 1px solid var(--shop-line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
     .support-label { font-size: 11.5px; font-weight: 700; color: var(--shop-muted); }
     .support-value { font-size: 16px; font-weight: 800; color: var(--shop-ink); margin-top: 2px; }
@@ -3380,6 +3381,7 @@
       </div>
       <section id="staffActivity" aria-labelledby="staffActivityTitle" hidden>
         <h3 id="staffActivityTitle"></h3>
+        <p class="admin-note" id="staffActivityHint" hidden>문의 원문을 확인하고 이 자리에서 바로 답변을 저장할 수 있습니다. 답변완료로 저장한 답변은 손님 마이페이지에 표시됩니다.</p>
         <p class="admin-note" id="staffActivityStatus" role="status"></p>
         <ul id="staffActivityRows"></ul>
         <button type="button" class="mini-btn" id="staffActivityMore" hidden>이전 내역 더보기</button>
@@ -5096,11 +5098,10 @@
         '<form data-id="' + esc(row.id) + '" data-revision="' + esc(row.revision) + '">' +
         '<div class="field"><label for="inquiryReply-' + esc(row.id) + '">답변</label>' +
         '<textarea id="inquiryReply-' + esc(row.id) + '" name="reply" maxlength="2000" rows="3">' +
-        esc(row.reply) + '</textarea></div><div class="field"><label for="inquiryState-' +
-        esc(row.id) + '">상태</label><select name="status" id="inquiryState-' + esc(row.id) + '">' +
-        '<option value="pending"' + (row.status === 'pending' ? ' selected' : '') + '>대기중</option>' +
-        '<option value="answered"' + (row.status === 'answered' ? ' selected' : '') + '>답변완료</option></select></div>' +
-        '<button type="submit" class="mini-btn">답변 저장</button><p class="admin-note" role="status"></p></form></article>';
+        esc(row.reply) + '</textarea></div><div class="inquiry-actions">' +
+        '<button type="submit" class="mini-btn" data-inquiry-status="answered">답변완료 저장</button>' +
+        '<button type="submit" class="mini-btn" data-inquiry-status="pending">대기중으로 저장</button></div>' +
+        '<p class="admin-note" role="status"></p></form></article>';
     }
     async function loadAdminInquiries(button) {
       if (!adminInquiriesActive()) return;
@@ -5129,41 +5130,48 @@
         status.textContent = '문의 내역을 불러오지 못했습니다. 다시 시도해 주세요.';
       }
     }
-    async function saveAdminInquiry(event) {
+    /* A방·B방 공통: 기본 버튼은 '답변완료 저장' 한 번으로 status='answered', 보조 버튼은 '대기중으로 저장'. */
+    async function saveInquiryReply(event, active, onSaved) {
       event.preventDefault();
       var form = event.target;
-      if (!form.matches('form[data-id]') || !adminInquiriesActive()) return;
-      var button = form.querySelector('button[type="submit"]');
+      if (!form.matches('form[data-id]') || !active() || form.dataset.saving === '1') return;
+      var submitter = event.submitter || form.querySelector('button[type="submit"]');
+      var state = submitter && submitter.dataset.inquiryStatus === 'pending' ? 'pending' : 'answered';
       var status = form.querySelector('[role="status"]');
-      if (button.disabled) return;
       var reply = form.elements.reply.value.trim();
-      var state = form.elements.status.value;
       if (state === 'answered' && !reply) {
         status.textContent = '답변을 작성한 뒤 답변완료로 저장해 주세요.';
         return;
       }
-      button.disabled = true;
+      var buttons = Array.from(form.querySelectorAll('button'));
+      form.dataset.saving = '1';
+      buttons.forEach(function (button) { button.disabled = true; });
       form.elements.reply.disabled = true;
-      form.elements.status.disabled = true;
       status.textContent = '저장하는 중입니다.';
       try {
         var response = await postJson('/api/admin-inquiries', {
-          id: Number(form.dataset.id), revision: Number(form.dataset.revision), status: state, reply
+          id: Number(form.dataset.id), revision: Number(form.dataset.revision), status: state, reply: reply
         });
-        if (!form.isConnected || !adminInquiriesActive()) return;
+        if (!form.isConnected || !active()) return;
         if (response.status === 409) throw new Error('다른 곳에서 이 문의가 변경됐습니다. 작성한 답변을 복사한 뒤 새로고침해 주세요.');
-        if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (response.status === 401 || response.status === 403) throw new Error('관리자 로그인이 필요합니다. 다시 로그인해 주세요.');
         if (!response.ok) throw new Error('저장하지 못했습니다. 다시 시도해 주세요.');
         form.dataset.revision = response.body.revision;
-        form.closest('article').querySelector('[data-inquiry-state]').textContent = inquiryStatusLabel(state);
+        var item = form.closest('article, li');
+        if (item) {
+          var badge = item.querySelector('[data-inquiry-state]');
+          if (badge) badge.textContent = inquiryStatusLabel(state);
+        }
         status.textContent = state === 'answered' ? '답변완료로 저장했습니다.' : '대기중으로 저장했습니다.';
-        refreshInquiryCount();
+        if (onSaved) onSaved();
       } catch (error) {
-        if (form.isConnected) status.textContent = error.message;
+        if (form.isConnected && active()) status.textContent = error.message;
       } finally {
-        form.elements.reply.disabled = false;
-        form.elements.status.disabled = false;
-        button.disabled = false;
+        delete form.dataset.saving;
+        if (form.isConnected) {
+          buttons.forEach(function (button) { button.disabled = false; });
+          form.elements.reply.disabled = false;
+        }
       }
     }
     function setupInquiries() {
@@ -5179,7 +5187,12 @@
         var button = event.target.closest('button[data-before]');
         if (button) loadAdminInquiries(button);
       });
-      $('adminInquiryList').addEventListener('submit', saveAdminInquiry);
+      $('adminInquiryList').addEventListener('submit', function (event) {
+        saveInquiryReply(event, adminInquiriesActive, refreshInquiryCount);
+      });
+      $('staffActivityRows').addEventListener('submit', function (event) {
+        saveInquiryReply(event, function () { return !$('staffView').hidden; }, refreshStaff);
+      });
     }
 
     /* ---------- 마이페이지 ---------- */
@@ -5321,6 +5334,7 @@
         resetStaffPush();
       }
       if (name !== 'staffView' && !$('staffView').hidden) clearStaffActivity();
+      if (name !== 'staffView') pendingStaffFocus = '';
       ['shopView', 'orderView', 'staffOrderView', 'doneView', 'staffView', 'adminView', 'myOrdersView'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== name);
@@ -6277,6 +6291,7 @@
     var staffActivityRequest = 0;
     var staffActivityKind = '';
     var staffActivityNext = null;
+    var pendingStaffFocus = '';
     var manualSaving = false;
     var manualSubmission = null;
     var homeNoticeRequest = 0;
@@ -6335,6 +6350,12 @@
       if (!data || (noticeEditorAccount && noticeEditorAccount !== currentUser?.id)) resetStaffNoticeEditor();
       if (!data) resetStaffPush();
       else if (!$('staffView').hidden && pushOwner !== currentUser?.id) prepareStaffPush();
+      /* 푸시 알림(#staff?focus=pendingInquiries 등)으로 들어오면 로그인·권한 확인 뒤 해당 목록을 바로 펼칩니다. */
+      if (data && pendingStaffFocus && !$('staffView').hidden) {
+        var focusKind = pendingStaffFocus;
+        pendingStaffFocus = '';
+        loadStaffActivity(focusKind);
+      }
     }
     async function refreshStaff() {
       var version = ++staffRequest;
@@ -6789,7 +6810,7 @@
       });
       $('staffCounts').addEventListener('click', function (event) {
         var card = event.target.closest('button[data-kind]');
-        if (card) loadStaffActivity(card.dataset.kind);
+        if (card) { pendingStaffFocus = ''; loadStaffActivity(card.dataset.kind); }
       });
       $('staffActivityMore').addEventListener('click', function () { loadStaffActivity(staffActivityKind, true); });
       $('manualOrderForm').addEventListener('submit', submitManualOrder);
@@ -6957,10 +6978,27 @@
       $('staffActivity').hidden = true;
       $('staffActivityRows').textContent = '';
       $('staffActivityStatus').textContent = '';
+      $('staffActivityHint').hidden = true;
       $('staffActivityMore').hidden = true;
       $('staffCounts').querySelectorAll('button[data-kind]').forEach(function (button) {
         button.setAttribute('aria-pressed', 'false');
       });
+    }
+    /* B방 미답변 문의: 마스킹·요약 대신 원문·연락처·답변 입력을 그대로 보여 주고 바로 저장합니다. */
+    function staffInquiryHtml(row) {
+      return '<li class="panel inquiry-item" data-inquiry-row="' + esc(row.id) + '">' +
+        '<div class="inquiry-item-head"><h4>' + esc(row.name) + ' <small>(' + (row.member ? '회원' : '비회원') + '</small>)</h4>' +
+        '<strong data-inquiry-state>' + esc(inquiryStatusLabel(row.status)) + '</strong></div>' +
+        '<p class="admin-note"><a href="tel:' + esc(row.phone) + '">' + esc(fmtPhone(row.phone)) + '</a> · ' +
+        '<time datetime="' + esc(row.createdAt) + '">' + esc(inquiryDate(row.createdAt)) + '</time></p>' +
+        '<p class="inquiry-text">' + esc(row.message) + '</p>' +
+        '<form data-id="' + esc(row.id) + '" data-revision="' + esc(row.revision) + '">' +
+        '<div class="field"><label for="staffInquiryReply-' + esc(row.id) + '">답변</label>' +
+        '<textarea id="staffInquiryReply-' + esc(row.id) + '" name="reply" maxlength="2000" rows="3">' +
+        esc(row.reply) + '</textarea></div><div class="inquiry-actions">' +
+        '<button type="submit" class="mini-btn" data-inquiry-status="answered">답변완료 저장</button>' +
+        '<button type="submit" class="mini-btn" data-inquiry-status="pending">대기중으로 저장</button></div>' +
+        '<p class="admin-note" role="status"></p></form></li>';
     }
     async function loadStaffActivity(kind, more) {
       if (!canUseStaffOrders() || $('staffView').hidden || !Object.hasOwn(STAFF_ACTIVITY_LABELS, kind)) return;
@@ -6980,6 +7018,7 @@
       }
       region.hidden = false;
       $('staffActivityTitle').textContent = STAFF_ACTIVITY_LABELS[kind];
+      $('staffActivityHint').hidden = kind !== 'pendingInquiries';
       $('staffCounts').querySelectorAll('button[data-kind]').forEach(function (card) {
         card.setAttribute('aria-pressed', String(card.dataset.kind === kind));
       });
@@ -6997,11 +7036,11 @@
         var data = await response.json();
         if (version !== staffActivityRequest || $('staffView').hidden) return;
         var html = data.rows.map(function (row) {
-          var label = kind === 'pendingInquiries' ? row.summary :
-            row.product + (row.extraItems ? ' 외 ' + row.extraItems + '건' : '');
+          if (kind === 'pendingInquiries') return staffInquiryHtml(row);
+          var label = row.product + (row.extraItems ? ' 외 ' + row.extraItems + '건' : '');
           return '<li class="panel"><strong>' + esc(row.name) + '</strong> · ' + esc(row.status) +
-            '<div>' + esc(label) + (kind === 'pendingInquiries' ? '' : ' · ' + num(row.total) + '원') +
-            '</div><time datetime="' + esc(row.createdAt) + '">' + esc(inquiryDate(row.createdAt)) + '</time></li>';
+            '<div>' + esc(label) + ' · ' + num(row.total) + '원</div>' +
+            '<time datetime="' + esc(row.createdAt) + '">' + esc(inquiryDate(row.createdAt)) + '</time></li>';
         }).join('');
         list.insertAdjacentHTML('beforeend', html);
         staffActivityNext = data.next;
@@ -7018,10 +7057,32 @@
     function handleHash() {
       if (location.hash === '#admin') openAdmin();
       else if (location.hash === '#my-orders') openMyPage();
-      else if (location.hash === '#staff') {
+      else if (/^#staff(?:\?.*)?$/.test(location.hash)) {
+        var focus = '';
+        try { focus = new URLSearchParams(location.hash.split('?')[1] || '').get('focus') || ''; } catch (e) {}
+        pendingStaffFocus = Object.hasOwn(STAFF_ACTIVITY_LABELS, focus) ? focus : '';
         showView('staffView');
         refreshStaff();
       } else if (!$('myOrdersView').hidden || !$('staffView').hidden) goShop();
+    }
+    /* 푸시 알림 클릭: 열려 있는 창에 포커스를 주거나 새 창으로 열면서 해당 B방 목록을 펌칩니다. */
+    function focusStaffFromPush(kind) {
+      var focus = kind === 'inquiry' ? 'pendingInquiries' : kind === 'order' ? 'newOrders' : '';
+      var target = '#staff' + (focus ? '?focus=' + focus : '');
+      if (location.hash === target) {
+        pendingStaffFocus = focus;
+        if ($('staffView').hidden) showView('staffView');
+        refreshStaff();
+      } else {
+        location.hash = target;
+      }
+    }
+    function listenForPushClicks() {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        var data = event.data || {};
+        if (data.type === 'staff-open' || data.type === 'staff-focus') focusStaffFromPush(data.kind);
+      });
     }
     function setupSectionPreview(listId, buttonId, more, less) {
       var entries = Array.from($(listId).children);
@@ -7101,6 +7162,7 @@
       setupHomePhotoEditor();
       setupInquiries();
       initStaffAndNotice();
+      listenForPushClicks();
       updateInstallButtons();
       var header = document.querySelector('body > header');
       if (typeof ResizeObserver === 'function') {

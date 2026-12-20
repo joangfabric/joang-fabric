@@ -424,11 +424,16 @@ async function inquiriesApi(request, env, url, path) {
     return json({ ok: false, error: 'method_not_allowed' }, 405);
   }
   if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
-  if (admin && !await isAdmin(request, env)) return json({ ok: false, error: 'unauthorized' }, 401);
   const db = env.ORDERS_DB;
   if (!db) return json({ ok: false, error: 'inquiries_unavailable' }, 503);
   try {
-    const user = admin ? null : await currentUser(request, env);
+    const user = await currentUser(request, env);
+    /* A방(운영자 비밀번호 세션)과 B방(직원 권한 회원 로그인) 모두 문의 원문 조회·답변 저장을 할 수 있습니다. */
+    if (admin && !await isAdmin(request, env)) {
+      if (!user) return json({ ok: false, error: 'unauthorized' }, 401);
+      const allowed = await db.prepare('SELECT 1 AS allowed FROM staff_roles WHERE user_id = ?').bind(user.id).first();
+      if (!allowed) return json({ ok: false, error: 'staff_required' }, 403);
+    }
     if (submitting) return await submitInquiry(request, db, user);
     if (!admin && !user) return json({ ok: false, error: 'login_required' }, 401);
     if (write) return await replyToInquiry(request, db);
@@ -480,16 +485,6 @@ function maskStaffName(value) {
   return chars[0] + '*' + (chars.length > 2 ? chars.at(-1) : '');
 }
 
-function summarizeStaffInquiry(message) {
-  // A copied excerpt could disclose a phone number or address from free text.
-  const start = String(message || '').slice(0, 250);
-  if (/취소|반품|교환|환불/.test(start)) return '취소·교환·반품 관련 문의';
-  if (/배송|택배|운송장|주소|수령|발송/.test(start)) return '배송·수령 관련 문의';
-  if (/결제|입금|계좌|주문/.test(start)) return '주문·결제 관련 문의';
-  if (/재고|원단|색상|소재|품절|가격|수량/.test(start)) return '상품·재고 관련 문의';
-  return '상세 내용 확인이 필요한 문의';
-}
-
 async function staffActivity(request, env, url) {
   if (request.method !== 'GET') return json({ ok: false }, 405);
   if (!sameOrigin(request)) return json({ ok: false }, 403);
@@ -516,7 +511,8 @@ async function staffActivity(request, env, url) {
     const role = await db.prepare('SELECT role FROM staff_roles WHERE user_id = ?').bind(user.id).first();
     if (!role) return json({ ok: false }, 403);
     const alias = inquiries ? 'i' : 'o';
-    const select = inquiries ? 'SELECT i.id, i.name, i.status, i.created_at, substr(i.message, 1, 250) AS message FROM inquiries i' :
+    /* B방 직원에게는 미답변 문의 원문·연락처·답변 입력에 필요한 값을 그대로 내려줍니다(A방 전용 정보는 주문 목록만 마스킹 유지). */
+    const select = inquiries ? 'SELECT i.id, i.user_id, i.name, i.phone, i.status, i.reply, i.message, i.created_at, i.answered_at, i.revision FROM inquiries i' :
       "SELECT o.id, o.status, o.created_at, json_extract(o.body, '$.name') AS name, " +
       "json_extract(o.body, '$.total') AS total, json_array_length(o.body, '$.items') AS items, " +
       "json_extract(p.body, '$.name') AS product FROM orders o LEFT JOIN products p ON p.product_key = COALESCE(" +
@@ -526,13 +522,15 @@ async function staffActivity(request, env, url) {
       ' ORDER BY ' + alias + '.created_at DESC, ' + alias + '.id DESC LIMIT ?')
       .bind(...(cursor || []), STAFF_ACTIVITY_LIMIT + 1).all();
     const page = results.slice(0, STAFF_ACTIVITY_LIMIT);
-    const rows = page.map((row) => ({
-      name: maskStaffName(row.name), status: inquiries ? '대기중' : row.status, createdAt: row.created_at,
-      ...(inquiries ? { summary: summarizeStaffInquiry(row.message) } : {
-        product: row.product || '상품',
-        extraItems: Math.max(0, Number(row.items) - 1),
-        total: row.total
-      })
+    const rows = page.map((row) => (inquiries ? {
+      id: row.id, name: row.name, member: !!row.user_id, phone: row.phone, message: row.message,
+      status: row.status, reply: row.reply || '', createdAt: row.created_at, answeredAt: row.answered_at,
+      revision: row.revision
+    } : {
+      name: maskStaffName(row.name), status: row.status, createdAt: row.created_at,
+      product: row.product || '상품',
+      extraItems: Math.max(0, Number(row.items) - 1),
+      total: row.total
     }));
     const last = page.at(-1);
     return json({ ok: true, rows, next: results.length > page.length ? btoa(last.created_at + '|' + last.id) : null });

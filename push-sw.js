@@ -4,6 +4,18 @@ const MESSAGES = {
   test: '휴대폰 알림 테스트입니다.'
 };
 
+/* 알림 종류별로 열 화면: 문의는 B방 미답변 문의, 주문은 B방 미확인 새 주문, 테스트는 B방. */
+const FOCUS = {
+  inquiry: 'pendingInquiries',
+  order: 'newOrders',
+  test: ''
+};
+
+function destinationFor(kind) {
+  const focus = Object.hasOwn(FOCUS, kind) ? FOCUS[kind] : '';
+  return new URL('/#staff' + (focus ? '?focus=' + focus : ''), self.location.origin).href;
+}
+
 self.addEventListener('push', (event) => {
   let data;
   try { data = event.data?.json(); } catch { return; }
@@ -13,17 +25,33 @@ self.addEventListener('push', (event) => {
     body: MESSAGES[data.kind],
     icon: '/push-icon-192.png',
     tag: 'joang-' + data.tag,
-    renotify: false
+    renotify: false,
+    data: { kind: data.kind }
   }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const destination = new URL('/#staff', self.location.origin).href;
+  const kind = event.notification.data?.kind;
+  const destination = destinationFor(kind);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const existing = windows.find((client) => client.url === destination);
-    if (existing) return existing.focus();
+    const existing = windows.find((client) => {
+      try { return new URL(client.url).origin === self.location.origin; } catch { return false; }
+    });
+    if (existing) {
+      try {
+        if (existing.url === destination) {
+          existing.postMessage({ type: 'staff-focus', kind: kind || '' });
+        } else {
+          const navigated = await existing.navigate(destination);
+          if (!navigated) existing.postMessage({ type: 'staff-open', kind: kind || '' });
+        }
+      } catch {
+        try { existing.postMessage({ type: 'staff-open', kind: kind || '' }); } catch {}
+      }
+      return existing.focus();
+    }
     return self.clients.openWindow(destination);
   })());
 });
