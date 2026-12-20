@@ -2329,6 +2329,44 @@
     .reset-result[hidden] { display: none; }
     .reset-pw { font-size: 17px; font-weight: 800; letter-spacing: 1.5px; color: var(--primary); }
 
+    /* ===== 주문서 A4 인쇄 (운영방 #orderModal → 🖨️ 인쇄) — 인쇄할 때만 적용 ===== */
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      html, body { background: #ffffff !important; height: auto !important; overflow: visible !important; }
+      /* 주문서 창이 열려 있을 때만: 배경 페이지·헤더·다른 모달·토스트를 모두 숨긴다 */
+      body:has(#orderModal.active) > *:not(#orderModal) { display: none !important; }
+      #orderModal { display: none !important; }
+      #orderModal.active {
+        display: block !important; position: static !important; inset: auto !important;
+        padding: 0 !important; margin: 0 !important; background: #ffffff !important;
+        backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      }
+      #orderModal .modal-card {
+        display: block !important; width: 100% !important; max-width: none !important;
+        max-height: none !important; height: auto !important; margin: 0 !important;
+        overflow: visible !important; border-radius: 0 !important; box-shadow: none !important;
+        background: #ffffff !important;
+      }
+      #orderModal .modal-header {
+        display: block !important; padding: 0 0 8px !important; margin: 0 0 12px !important;
+        border-bottom: 1.5px solid #000000 !important;
+      }
+      #orderModal .modal-title { color: #000000 !important; font-size: 16pt !important; font-weight: 800 !important; }
+      #orderModal .modal-close,
+      #orderModal .modal-footer,
+      #orderModal .modal-body form,
+      #orderModal .modal-body button { display: none !important; }
+      #orderModal .modal-body {
+        display: block !important; flex: none !important; padding: 0 !important;
+        max-height: none !important; overflow: visible !important;
+      }
+      #orderModal .detail-text {
+        color: #000000 !important; font-size: 11pt !important; line-height: 1.7 !important;
+        white-space: pre-line !important; word-break: keep-all !important;
+        orphans: 3; widows: 3;
+      }
+    }
+
   </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
   <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
@@ -3448,6 +3486,7 @@
       <div class="modal-body" id="orderModalBody"></div>
       <div class="modal-footer">
         <button class="btn-secondary" onclick="closeOrderModal()">닫기</button>
+        <button class="btn-secondary" onclick="printShownOrder()">🖨️ 인쇄</button>
         <button class="btn-primary" onclick="copyShownOrder()">📋 주문서 복사</button>
       </div>
     </div>
@@ -4751,6 +4790,10 @@
     }
     function copyOrder() { copyText(orderText(lastOrder), '주문서가 복사되었습니다.'); }
     function copyShownOrder() { copyText(orderText(shownOrder || lastOrder), '주문서가 복사되었습니다.'); }
+    function printShownOrder() {
+      if (!shownOrder) { showToast('인쇄할 주문서가 없습니다'); return; }
+      window.print();
+    }
     function copyAccount(i) {
       var pi = currentPayInfo();
       var a = (pi && pi.accounts) ? pi.accounts[i] : null;
@@ -6580,7 +6623,7 @@
       saveCatalogProduct: saveCatalogProduct, toggleCatalogSoldOut: toggleCatalogSoldOut, removeProduct: removeProduct,
       loadServerProducts: loadServerProducts, resetProductEditor: resetProductEditor,
       setOrderStatus: setOrderStatus, showOrder: showOrder,
-      closeOrderModal: closeOrderModal, copyShownOrder: copyShownOrder, backupOrders: backupOrders,
+      closeOrderModal: closeOrderModal, copyShownOrder: copyShownOrder, printShownOrder: printShownOrder, backupOrders: backupOrders,
       loadAdminOrders: loadAdminOrders, copyAllOrders: copyAllOrders, closeCopyModal: closeCopyModal, saveMemo: saveMemo, copyMemo: copyMemo, clearMemo: clearMemo,
       toggleFreeShipping: toggleFreeShipping, openAdmin: openAdmin,
       openMenu: openMenu, closeMenu: closeMenu, goSection: goSection,
