@@ -1,3 +1,5 @@
+import { drainWebPush, pushConfig, pushEndpoint, sendWebPush, validatePushSubscription } from './web-push.js';
+
 /**
  * 조앙원단 자사몰 Worker (https://joang-fabric.soo105562.workers.dev/)
  *
@@ -1329,13 +1331,85 @@ async function shopDocument(request, env, url) {
   }
 }
 
+async function staffPushSettings(request, env) {
+  const method = request.method;
+  if (method !== 'GET' && method !== 'POST') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  try {
+    const allowed = await db.prepare('SELECT 1 AS allowed FROM staff_roles WHERE user_id = ?').bind(user.id).first();
+    if (!allowed) return json({ ok: false }, 403);
+    const config = pushConfig(env);
+    if (method === 'GET') return json({ ok: true, publicKey: config?.publicKey ?? null });
+    const data = await readInquiryInput(request);
+    const endpoint = data?.subscription?.endpoint ?? data?.endpoint;
+    if (!pushEndpoint(endpoint) || !['subscribe', 'unsubscribe', 'status', 'test'].includes(data?.action)) {
+      return json({ ok: false, error: 'invalid_subscription' }, 400);
+    }
+    if (data.action === 'status') {
+      const saved = await db.prepare('SELECT 1 AS active FROM push_subscriptions WHERE user_id = ? AND endpoint = ?')
+        .bind(user.id, endpoint).first();
+      return json({ ok: true, active: !!saved });
+    }
+    if (data.action === 'unsubscribe') {
+      await db.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').bind(user.id, endpoint).run();
+      return json({ ok: true });
+    }
+    if (!config) return json({ ok: false, error: 'push_not_configured' }, 503);
+    if (data.action === 'subscribe') {
+      if (!await validatePushSubscription(data.subscription)) return json({ ok: false, error: 'invalid_subscription' }, 400);
+      const { p256dh, auth } = data.subscription.keys;
+      const result = await db.prepare(
+        'INSERT INTO push_subscriptions (endpoint, subscription_id, user_id, p256dh, auth) VALUES (?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth ' +
+        'WHERE push_subscriptions.user_id = excluded.user_id'
+      ).bind(endpoint, crypto.randomUUID(), user.id, p256dh, auth).run();
+      return result.meta.changes ? json({ ok: true }) : json({ ok: false, error: 'device_in_use' }, 409);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const saved = await db.prepare(
+      'UPDATE push_subscriptions SET last_test_at = ? WHERE user_id = ? AND endpoint = ? AND last_test_at <= ? ' +
+      'RETURNING endpoint, p256dh, auth, subscription_id'
+    ).bind(now, user.id, endpoint, now - 30).first();
+    if (!saved) {
+      const subscribed = await db.prepare('SELECT 1 FROM push_subscriptions WHERE user_id = ? AND endpoint = ?')
+        .bind(user.id, endpoint).first();
+      return subscribed ? json({ ok: false, error: 'wait_to_test' }, 429) : json({ ok: false, error: 'subscribe_first' }, 409);
+    }
+    const status = await sendWebPush(config, saved, 'test', crypto.randomUUID(), 300);
+    if (status === 404 || status === 410) {
+      await db.prepare('DELETE FROM push_subscriptions WHERE subscription_id = ?').bind(saved.subscription_id).run();
+      return json({ ok: false, error: 'subscription_expired' }, 410);
+    }
+    return status >= 200 && status < 300 ? json({ ok: true }) : json({ ok: false, error: 'push_rejected' }, 502);
+  } catch {
+    return json({ ok: false, error: 'push_unavailable' }, 503);
+  }
+}
+
+function scheduleWebPush(ctx, env, response) {
+  if (response.ok && ctx) ctx.waitUntil(drainWebPush(env).catch(() => {
+    console.warn('Web Push delivery retry is pending');
+  }));
+  return response;
+}
+
 export default {
   async scheduled(controller, env) {
+    if (controller.cron === '*/5 * * * *') {
+      await drainWebPush(env);
+      return;
+    }
     await env.ORDERS_DB.prepare('DELETE FROM shop_daily_visitors WHERE day < ?')
       .bind(shopDate(controller.scheduledTime - 29 * SHOP_DAY)).run();
+    await env.ORDERS_DB.prepare('DELETE FROM push_deliveries WHERE done_at < ?')
+      .bind(new Date(controller.scheduledTime - 7 * SHOP_DAY).toISOString()).run();
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
@@ -1376,16 +1450,18 @@ export default {
     if (path === '/api/admin-reset-user-password') return adminResetUserPassword(request, env);
 
     /* ---------- 주문 접수 → 입금 계좌 안내 (회원 로그인 필수) ---------- */
-    if (path === '/api/order') {
+    if (path === '/api/order' || path === '/api/orders') {
       if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
       if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
       const member = await currentUser(request, env);
       if (!member) return json({ ok: false, error: 'login_required' }, 401);
-      return saveOrder(request, env, member);
+      return scheduleWebPush(ctx, env, await saveOrder(request, env, member));
     }
     if (['/api/inquiries', '/api/member-inquiries', '/api/admin-inquiries'].includes(path)) {
-      return inquiriesApi(request, env, url, path);
+      const response = await inquiriesApi(request, env, url, path);
+      return path === '/api/inquiries' && response.status === 201 ? scheduleWebPush(ctx, env, response) : response;
     }
+    if (path === '/api/staff-push') return staffPushSettings(request, env);
     if (path === '/api/staff-dashboard') return staffDashboard(request, env);
     if (path === '/api/home-notice') return publicHomeNotice(request, env);
     if (path === '/api/home-notice-photo') return homeNoticePhoto(request, env.ORDERS_DB, false);

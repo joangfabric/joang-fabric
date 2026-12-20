@@ -18,3 +18,5 @@ product-search-migration.sql
 home-photo-schema.sql
 inquiries-schema.sql
 staff-and-notice-schema.sql
+web-push.js
+web-push-schema.sql

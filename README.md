@@ -130,3 +130,21 @@ Worker와 정적 파일을 배포하기 전에 `npx wrangler d1 execute joang-or
 2. 첫 설정 때 기존 `/#admin` 주소에서 운영방에 들어갑니다. 설정 → 관리자 권한에서 가입한 회원의 전화번호로 실무 관리자 또는 운영진을 지정합니다. 일반 회원으로 변경하면 다음 요청부터 요약 접근이 막힙니다. 모바일 메뉴 맨 아래에서 A는 운영진 방, B는 관리자 화면으로 연결합니다. 운영진만 A를 볼 수 있으며, A에는 기존 운영방 인증이 적용됩니다.
 3. 요약에는 건수만 표시합니다. 운영방에서 주문 상세를 열면 미확인 새 주문에서 제외됩니다. 입금 대기·입금 확인 건수는 주문 상태를 따릅니다. 기능 적용 당시의 미입금 주문도 상세를 확인하기 전에는 미확인으로 집계됩니다.
 4. 실무 관리자와 운영진은 회원 로그인 후 관리자 → 팝업 알림 글쓰기에서 제목, 내용, 표시 기간과 선택 사진 한 장을 저장합니다. 공용 운영방 비밀번호 없이 알림을 관리하며, 회원을 일반 권한으로 바꾸면 이후 알림 조회·편집도 막힙니다. 예약은 한국 시간 기준이고 종료일 밤까지 표시됩니다. 한 번에 알림 한 건을 설정할 수 있으며, 판매가 끝나면 지금 내리기로 중단합니다. 알림 삭제는 현재 글과 사진을 비웁니다. 오늘 하루 보지 않기는 해당 브라우저에만 적용됩니다.
+
+### 새 주문·1대1 문의 Web Push
+
+1. 문의함 및 관리자 역할 스키마가 적용된 D1에 `npx wrangler d1 execute joang-orders --remote --file=web-push-schema.sql`을 **배포 전 한 번만** 실행합니다. `orders.notified_at` 열을 추가하므로 이미 적용한 DB에 반복 실행하지 않습니다. 기존 주문·문의는 소급해서 보내지 않습니다.
+2. 신뢰할 수 있는 운영자 컴퓨터에서 P-256 VAPID 키를 한 번 생성합니다. 아래 명령은 Node 내장 기능만 쓰며 Worker의 런타임 의존성이 아닙니다. 생성된 비밀키를 저장소나 채팅에 올리지 않습니다.
+
+   ```sh
+   node --input-type=module -e 'import {generateKeyPairSync} from "node:crypto"; const {privateKey}=generateKeyPairSync("ec",{namedCurve:"P-256"}); const {x,y,d}=privateKey.export({format:"jwk"}); const publicKey=Buffer.concat([Buffer.from([4]),Buffer.from(x,"base64url"),Buffer.from(y,"base64url")]).toString("base64url"); console.log("VAPID_PUBLIC_KEY="+publicKey+"\nVAPID_PRIVATE_KEY="+d);'
+   npx wrangler secret put VAPID_PUBLIC_KEY
+   npx wrangler secret put VAPID_PRIVATE_KEY
+   npx wrangler secret put VAPID_SUBJECT
+   ```
+
+   각 명령에 해당 값을 입력합니다. `VAPID_SUBJECT`에는 운영자가 확인하는 `mailto:` 주소 또는 HTTPS 연락처 주소를 사용합니다. 같은 키를 계속 사용하며, 키를 교체할 때는 각 기기에서 알림을 끈 뒤 다시 켭니다.
+3. Worker와 정적 파일을 함께 배포합니다. HTTPS의 **관리자(B)** 에서 기기마다 **이 기기에서 알림 받기 → 브라우저 허용 → 테스트 알림 보내기**를 진행합니다. 아이폰은 자사몰을 홈 화면에 추가하고 해당 아이콘으로 열어 테스트합니다. Google·Mozilla·Apple·Microsoft의 허용된 HTTPS 푸시 서비스로만 발송합니다.
+4. 알림 본문에는 주문 또는 문의 접수 문구만 들어가며, 알림을 누르면 `/#staff`를 엽니다. 관리자 권한 철회 시 해당 계정 구독은 삭제됩니다. 기기에 알림을 계속 받으려면 로그인 화면을 닫아도 되며, 공유 기기에서는 **알림 끄기**로 구독을 종료할 수 있습니다.
+5. D1 트리거가 접수와 함께 기기별 발송 작업을 만듭니다. 빠른 발송은 접수 응답과 분리되며, 5분마다 남은 작업을 소량 재시도합니다. `notified_at`은 해당 접수에 보낼 작업이 모두 처리된 시각입니다. 발송 대상 없음·구독 만료·재시도 소진도 처리 완료에 포함됩니다. 푸시 서비스 응답과 D1 기록 사이의 장애는 원자적으로 처리할 수 없으므로, 같은 이벤트에는 동일 Topic과 알림 태그를 사용해 중복 표시를 줄입니다.
+6. 카카오 및 별도 유료 알림 서비스는 사용하지 않습니다. Worker와 D1의 무료 사용량 제한은 적용됩니다.

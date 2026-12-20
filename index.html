@@ -2,6 +2,8 @@
 <html lang="ko" data-wide>
 <head>
   <meta charset="UTF-8">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/push-icon-192.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>조앙원단 (JOANG FABRIC) — 프리미엄 핸드메이드 원단·의류용 원단·부자재</title>
   <meta name="description" content="조앙원단 공식 쇼핑몰. 의류 브랜드 샘플실 순모·캐시미어 핸드메이드 이중지, 린넨, 면 원단과 단추·안감·심지 바느질 부자재를 둘러보고 조앙원단에서 주문하세요.">
@@ -3206,6 +3208,13 @@
             </form>
         <button type="button" class="mini-btn" id="noticeEditorReload" hidden>알림 다시 불러오기</button>
       </details>
+      <section id="staffPushPanel" class="panel" aria-labelledby="staffPushTitle" hidden>
+        <h3 class="panel-title" id="staffPushTitle">이 기기의 새 주문·문의 알림</h3>
+        <button type="button" class="mini-btn" id="staffPushEnable" disabled>이 기기에서 알림 받기</button>
+        <button type="button" class="mini-btn" id="staffPushDisable" disabled>알림 끄기</button>
+        <button type="button" class="mini-btn" id="staffPushTest" disabled>테스트 알림 보내기</button>
+        <p class="admin-note" id="staffPushStatus" role="status"></p>
+      </section>
       <button type="button" class="mini-btn" id="staffRefresh">건수 새로고침</button>
       <p class="admin-note" id="staffStatus" role="status"></p>
       <dl class="staff-counts" id="staffCounts" hidden>
@@ -5125,7 +5134,10 @@
         clearMemberInquiries();
       }
       if (name !== 'adminView' && !$('adminView').hidden) clearAdminInquiries();
-      if (name !== 'staffView' && !$('staffView').hidden) resetStaffNoticeEditor();
+      if (name !== 'staffView' && !$('staffView').hidden) {
+        resetStaffNoticeEditor();
+        resetStaffPush();
+      }
       ['shopView', 'orderView', 'doneView', 'staffView', 'adminView', 'myOrdersView'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== name);
@@ -5997,6 +6009,8 @@
       $('staffCounts').hidden = !data;
       $('staffNoticeEditor').hidden = !data;
       if (!data || (noticeEditorAccount && noticeEditorAccount !== currentUser?.id)) resetStaffNoticeEditor();
+      if (!data) resetStaffPush();
+      else if (!$('staffView').hidden && pushOwner !== currentUser?.id) prepareStaffPush();
     }
     async function refreshStaff() {
       var version = ++staffRequest;
@@ -6216,7 +6230,145 @@
         if (version === noticeEditorVersion) status.textContent = '알림을 지우지 못했습니다. 다시 시도해 주세요.';
       } finally { if (version === noticeEditorVersion) editor.disabled = false; }
     }
+    /* ---------- 기기별 주문·문의 푸시 ---------- */
+    var pushRegistration = null;
+    var staffPushPublicKey = null;
+    var pushPreparing = false;
+    var pushBusy = false;
+    var pushOwner = null;
+    var pushGeneration = 0;
+    var pushEnabled = false;
+
+    function pushKeyBytes(key) {
+      return Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), function (char) { return char.charCodeAt(0); });
+    }
+    function pushButtons() {
+      $('staffPushEnable').disabled = pushBusy || !pushRegistration || !staffPushPublicKey || pushEnabled;
+      $('staffPushDisable').disabled = pushBusy || !pushRegistration || !pushEnabled;
+      $('staffPushTest').disabled = pushBusy || !staffPushPublicKey || !pushEnabled;
+    }
+    function showPushResult(message) { $('staffPushStatus').textContent = message; }
+    function resetStaffPush() {
+      pushGeneration++;
+      pushOwner = null;
+      staffPushPublicKey = null;
+      pushEnabled = false;
+      pushPreparing = false;
+      pushBusy = false;
+      $('staffPushPanel').hidden = true;
+      showPushResult('');
+      pushButtons();
+    }
+    function pushApiError(result) {
+      if (result.status === 401 || result.status === 403) return '알림을 관리하려면 관리자 계정으로 다시 로그인해 주세요.';
+      switch (result.body?.error) {
+        case 'push_not_configured': return '운영자가 알림 설정을 마치면 사용할 수 있습니다.';
+        case 'invalid_subscription': return '이 브라우저의 알림 서비스를 지원하지 않습니다.';
+        case 'device_in_use': return '이 브라우저가 다른 관리자 계정에 연결되어 있습니다.';
+        case 'wait_to_test': return '테스트는 30초 뒤에 다시 보낼 수 있습니다.';
+        case 'subscribe_first':
+        case 'subscription_expired': return '알림 구독이 끝났습니다. 이 기기의 알림을 다시 켜 주세요.';
+        default: return '알림을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      }
+    }
+    async function prepareStaffPush() {
+      if ($('staffView').hidden || !currentUser || pushPreparing || pushBusy) return;
+      if (pushOwner && pushOwner !== currentUser.id) resetStaffPush();
+      pushOwner = currentUser.id;
+      $('staffPushPanel').hidden = false;
+      if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        showPushResult('이 브라우저는 알림을 지원하지 않습니다. 아이폰은 자사몰을 홈 화면에 추가한 뒤 그 아이콘으로 열어 주세요.');
+        return;
+      }
+      var generation = ++pushGeneration;
+      pushPreparing = true;
+      showPushResult('이 기기의 알림 상태를 확인하는 중입니다.');
+      try {
+        var response = await fetch('/api/staff-push', { cache: 'no-store' });
+        var data = await response.json();
+        if (generation !== pushGeneration) return;
+        if (!response.ok) throw new Error(pushApiError({ status: response.status, body: data }));
+        staffPushPublicKey = data.publicKey;
+        if (!staffPushPublicKey) {
+          showPushResult('운영자가 알림 설정을 마치면 사용할 수 있습니다.');
+          return;
+        }
+        await navigator.serviceWorker.register('/push-sw.js');
+        var registration = await navigator.serviceWorker.ready;
+        var subscription = await registration.pushManager.getSubscription();
+        var result = subscription ? await postJson('/api/staff-push', { action: 'status', endpoint: subscription.endpoint }) : null;
+        if (generation !== pushGeneration) return;
+        pushRegistration = registration;
+        if (result && !result.ok) throw new Error(pushApiError(result));
+        pushEnabled = !!result?.body.active;
+        showPushResult(pushEnabled ? '이 기기에서 새 주문·문의 알림을 받고 있습니다.' : '이 기기의 알림은 꺼져 있습니다.');
+      } catch (error) {
+        if (generation === pushGeneration) showPushResult(error instanceof TypeError ? '알림 설정을 불러오지 못했습니다.' : error.message);
+      } finally {
+        if (generation === pushGeneration) { pushPreparing = false; pushButtons(); }
+      }
+    }
+    async function changeStaffPush(action) {
+      if (!pushRegistration || pushBusy || (action !== 'unsubscribe' && !staffPushPublicKey)) return;
+      var version = pushGeneration;
+      var registration = pushRegistration;
+      var applicationServerKey = staffPushPublicKey;
+      pushBusy = true;
+      pushButtons();
+      try {
+        // Permission prompts must begin with the user's click.
+        if (action === 'subscribe' && await Notification.requestPermission() !== 'granted') {
+          throw new Error('브라우저에서 알림을 허용해 주세요. 차단하셨다면 사이트의 알림 설정을 확인해 주세요.');
+        }
+        var subscription = await registration.pushManager.getSubscription();
+        if (version !== pushGeneration) return;
+        if (action === 'subscribe') {
+          if (subscription?.options.applicationServerKey &&
+              Array.from(new Uint8Array(subscription.options.applicationServerKey)).join() !==
+              Array.from(pushKeyBytes(applicationServerKey)).join()) {
+            await subscription.unsubscribe();
+            subscription = null;
+          }
+          subscription = subscription || await registration.pushManager.subscribe({
+            userVisibleOnly: true, applicationServerKey: pushKeyBytes(applicationServerKey)
+          });
+        }
+        if (version !== pushGeneration) return;
+        if (!subscription) {
+          pushEnabled = false;
+          throw new Error('알림을 먼저 켜 주세요.');
+        }
+        var payload = action === 'subscribe' ? { action, subscription: subscription.toJSON() } :
+          { action, endpoint: subscription.endpoint };
+        var result = await postJson('/api/staff-push', payload);
+        if (version !== pushGeneration) return;
+        if (!result.ok) {
+          if (result.status === 410) {
+            await subscription.unsubscribe();
+            pushEnabled = false;
+          } else if (result.body.error === 'subscribe_first') pushEnabled = false;
+          throw new Error(pushApiError(result));
+        }
+        if (action === 'unsubscribe') {
+          pushEnabled = false;
+          await subscription.unsubscribe().catch(function () {});
+        }
+        if (action === 'subscribe') pushEnabled = true;
+        showPushResult(action === 'test' ? '테스트 알림을 보냈습니다. 휴대폰 알림을 확인해 주세요.' :
+          pushEnabled ? '이 기기에서 새 주문·문의 알림을 받고 있습니다.' : '이 기기의 알림을 껐습니다.');
+      } catch (error) {
+        if (version === pushGeneration) showPushResult(error instanceof TypeError ?
+          '연결을 확인한 뒤 다시 시도해 주세요.' : error.message);
+      } finally {
+        if (version === pushGeneration) { pushBusy = false; pushButtons(); }
+      }
+    }
+
     function initStaffAndNotice() {
+      $('staffPushEnable').addEventListener('click', function () { changeStaffPush('subscribe'); });
+      $('staffPushDisable').addEventListener('click', function () { changeStaffPush('unsubscribe'); });
+      $('staffPushTest').addEventListener('click', function () { changeStaffPush('test'); });
+
       $('staffRefresh').addEventListener('click', refreshStaff);
       $('staffRoleForm').addEventListener('submit', saveStaffRole);
       $('noticeEditForm').addEventListener('submit', function (event) {
