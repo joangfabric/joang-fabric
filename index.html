@@ -3455,6 +3455,9 @@
                   <div class="field"><label for="npPrice">판매 단위당 가격(원)</label><input type="number" id="npPrice" min="1" max="100000000" step="1" required></div>
                   <div class="field"><label for="npUnit">판매 단위</label><select id="npUnit"><option value="마">마</option><option value="개">개</option><option value="세트">남은 원단 한 세트</option></select></div>
                 </div>
+                <div class="field"><label for="npPriceUnit">판매 단위 표시 (묶음 판매일 때)</label><input type="text" id="npPriceUnit" maxlength="40" placeholder="예) 1쌈(5개), 10개, 1롤">
+                  <p class="admin-note">비워 두면 위 판매 단위(1마·1개·N마 한 세트)로 표시됩니다. 1쌈·10개·1롤처럼 묶음으로 파는 상품은 손님 화면에 보일 단위를 적어 주세요.</p>
+                </div>
                 <div class="field-row">
                   <div class="field"><label for="npWidth">폭(cm)</label><input type="number" id="npWidth" min="1" max="1000" step="any"></div>
                   <div class="field"><label for="npMinOrder">최소 주문량(마)</label><input type="number" id="npMinOrder" min="1" max="100" step="1" placeholder="기본 1"></div>
@@ -3843,6 +3846,42 @@
       var v = round1(q), u = unitOf(q, unit);
       return (v % 1 === 0 ? String(v) : v.toFixed(1)) + u;
     }
+    function defaultPriceUnit(p) {
+      return Number(p.setLength) > 0 ? p.setLength + '마 1세트' : '1' + p.unit;
+    }
+    function customUnitLabel(p) {
+      var label = String(p.price_unit || '').trim();
+      return label && label !== defaultPriceUnit(p) ? label : '';
+    }
+    function priceUnitLabel(p) {
+      return customUnitLabel(p) || (p.unit === '세트' ? fmtQty(p.setLength, '마') + ' 한 세트' : '1' + p.unit);
+    }
+    function unitPriceLabel(p) {
+      return customUnitLabel(p) || fmtQty(1, p.unit);
+    }
+    function unitQtySuffix(p) {
+      var label = customUnitLabel(p);
+      if (!label) return p.unit;
+      var m = label.match(/^1([^\d(]+)/);
+      return m ? m[1].trim() : '묶음';
+    }
+    function productQtyText(qty, p) {
+      var label = customUnitLabel(p);
+      if (!label) return fmtQty(qty, p.unit);
+      var q = round1(qty);
+      if (q === 1) return label;
+      var m = label.match(/^(\d+)([^\d(]+?)(?:\((\d+)([^)]+)\))?$/);
+      if (m) {
+        var n = Number(m[1]) * q;
+        var inner = m[3] ? round1(Number(m[3]) * q) + m[4] : '';
+        if (Math.round(n) === n) return String(n) + m[2].trim() + (inner ? '(' + inner + ')' : '');
+      }
+      return q + ' × ' + label;
+    }
+    function orderItemQtyText(it) {
+      var p = products.find(function (x) { return x.id === productIdForLine(it); });
+      return p ? productQtyText(it.qty, p) : fmtQty(it.qty, it.unit);
+    }
     function normalizeImage(src) { return String(src || 'images/R271.jpg').replace(/^work\/[^/]+\/images\//, 'images/'); }
     function productImages(p) {
       var list = (p.images && p.images.length) ? p.images.slice() : [];
@@ -4198,7 +4237,7 @@
     }
     function cardHtml(p) {
       var productId = esc(p.id);
-      var unitNote = p.unit === '세트' ? fmtQty(p.setLength, '마') + ' 한 세트' : '1' + p.unit;
+      var unitNote = priceUnitLabel(p);
       var unitClass = p.unit === '마' ? ' card-unit-fabric' : '';
       return '<div class="product-card">' +
         '<div class="card-img-wrap" onclick="openDetail(\'' + productId + '\')">' +
@@ -4229,7 +4268,7 @@
         '<button type="button" class="qty-btn" onclick="stepQty(\'' + productId + '\',-1,\'' + id + '\')" aria-label="수량 줄이기">−</button>' +
         '<input class="qty-input" id="' + id + '" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" step="1" value="' + min + '" aria-label="' + esc(label) + '" onchange="normalizeQtyInput(this,\'' + productId + '\')" onblur="normalizeQtyInput(this,\'' + productId + '\')">' +
         '<button type="button" class="qty-btn" onclick="stepQty(\'' + productId + '\',1,\'' + id + '\')" aria-label="수량 늘리기">＋</button>' +
-        '<span class="qty-unit">' + esc(p.unit) + '</span>' +
+        '<span class="qty-unit">' + esc(unitQtySuffix(p)) + '</span>' +
       '</div>';
     }
     function qtyBuyHtml(p, id, label) {
@@ -4331,7 +4370,7 @@
     function priceNoteShown(p) {
       var note = String(p.price_note || '').trim();
       if (!note) return '';
-      var base = fmtQty(1, p.unit) + ' ' + num(p.price) + '원';
+      var base = unitPriceLabel(p) + ' ' + num(p.price) + '원';
       var compact = note.replace(/\s/g, '');
       var baseCompact = base.replace(/\s/g, '');
       if (compact === baseCompact) return '';
@@ -4362,7 +4401,7 @@
           return '<button type="button" class="detail-thumb' + (idx === 0 ? ' active' : '') + '" onclick="showDetailImage(' + idx + ')" aria-label="사진 ' + (idx + 1) + ' 보기">' +
             '<img src="' + esc(src) + '" alt="' + esc(p.name) + ' 사진 ' + (idx + 1) + '" loading="lazy" onerror="this.src=\'preview-products.jpg\'"></button>';
         }).join('') + '</div>' : '') +
-        '<div class="detail-price">' + fmtQty(1, p.unit) + ' ' + num(p.price) + '원</div>' +
+        '<div class="detail-price">' + esc(unitPriceLabel(p)) + ' ' + num(p.price) + '원</div>' +
         (p.soldOut ? '' : '<div class="detail-buy">' + qtyBuyHtml(p, 'dqty-' + key(p.id), p.name + ' 수량') +
           '<button class="detail-add" onclick="addFromDetail(\'' + esc(p.id) + '\')">' + cartIconSvg() + '<span>장바구니 담기</span></button></div>') +
         '<div class="detail-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
@@ -4491,7 +4530,7 @@
       persistCart();
       renderCart();
       updateCartCount();
-      showToast((p.name_short || p.name) + ' ' + fmtQty(qty, p.unit) + ' 담았습니다');
+      showToast((p.name_short || p.name) + ' ' + productQtyText(qty, p) + ' 담았습니다');
       openCart();
     }
     function changeQty(productId, delta) {
@@ -4616,10 +4655,10 @@
         return '<div class="cart-item">' +
           '<img class="cart-thumb" src="' + esc(normalizeImage(p.image)) + '" alt="" onerror="this.src=\'preview-products.jpg\'">' +
           '<div><div class="ci-name">' + esc(itemTitle(p)) + '</div>' +
-            '<div class="ci-unit">' + num(p.price) + '원 / 1' + p.unit + '</div>' +
+            '<div class="ci-unit">' + num(p.price) + '원 / ' + esc(unitPriceLabel(p)) + '</div>' +
             '<div class="ci-qty">' + (p.unit === '세트' ? '<span>1세트</span>' :
               '<button onclick="changeQty(\'' + esc(p.id) + '\',-1)" aria-label="수량 줄이기"' + (c.qty <= minSaleQty(p) ? ' disabled' : '') + '>−</button>' +
-              '<span>' + fmtQty(c.qty, p.unit) + '</span>' +
+              '<span>' + esc(productQtyText(c.qty, p)) + '</span>' +
               '<button onclick="changeQty(\'' + esc(p.id) + '\',1)" aria-label="수량 늘리기"' + (c.qty >= maxSaleQty(p) ? ' disabled' : '') + '>＋</button>') +
             '</div></div>' +
           '<div class="ci-right"><div class="ci-price">' + num(line) + '원</div>' +
@@ -4701,7 +4740,7 @@
         var p = cartProduct(c);
         if (!p) return '';
         return '<div class="os-line"><div><div class="os-name">' + esc(itemTitle(p)) + '</div>' +
-          '<div class="os-qty">' + fmtQty(c.qty, p.unit) + ' × ' + num(p.price) + '원</div></div>' +
+          '<div class="os-qty">' + esc(productQtyText(c.qty, p)) + ' × ' + num(p.price) + '원</div></div>' +
           '<div class="os-price">' + num(Math.round(p.price * c.qty)) + '원</div></div>';
       }).join('') +
         '<div class="os-line"><div class="os-name">배송비 (' + esc(t.label) + ')</div><div class="os-price">' + num(t.fee) + '원</div></div>' +
@@ -4857,7 +4896,7 @@
       var when = new Date(o.createdAt).toLocaleString('ko-KR');
       var itemsHtml = o.items.map(function (it) {
         return '<div class="os-line"><div><div class="os-name">' + esc(it.name) + '</div><div class="os-qty">' +
-          fmtQty(it.qty, it.unit) + ' × ' + num(it.price) + '원</div></div><div class="os-price">' + num(it.line) + '원</div></div>';
+          esc(orderItemQtyText(it)) + ' × ' + num(it.price) + '원</div></div><div class="os-price">' + num(it.line) + '원</div></div>';
       }).join('');
       var pi = currentPayInfo();
       var acctList = (pi && pi.accounts) ? pi.accounts : [];
@@ -4909,7 +4948,7 @@
       L.push('');
       L.push('주문 상품');
       o.items.forEach(function (it) {
-        L.push('- ' + it.name + ' / ' + fmtQty(it.qty, it.unit) + ' × ' + num(it.price) + '원 = ' + num(it.line) + '원');
+        L.push('- ' + it.name + ' / ' + orderItemQtyText(it) + ' × ' + num(it.price) + '원 = ' + num(it.line) + '원');
       });
       L.push('');
       L.push('상품 합계: ' + num(o.subtotal) + '원');
@@ -5251,7 +5290,7 @@
             (available ? '<button type="button" class="member-link" data-id="' + esc(available.id) +
               '" onclick="openOrderedProduct(this)">' + esc(item.name) + '</button>' : esc(item.name)) +
             (available && available.soldOut ? ' <small>품절</small>' : '') +
-            '<div class="os-sub">' + fmtQty(item.qty, item.unit) + ' × ' + num(item.price) + '원</div></div>' +
+            '<div class="os-sub">' + esc(orderItemQtyText(item)) + ' × ' + num(item.price) + '원</div></div>' +
             '<div class="os-price">' + num(item.line) + '원</div></div>';
         }).join('') +
         '<div class="os-line"><span>배송비</span><span>' + num(o.fee) + '원</span></div>' +
@@ -5522,7 +5561,7 @@
       if (!p || !catalogReady) return;
       resetProductEditor();
       editingProduct = p;
-      var fields = { npCode: p.code, npName: p.name, npPrice: p.price, npUnit: p.unit,
+      var fields = { npCode: p.code, npName: p.name, npPrice: p.price, npUnit: p.unit, npPriceUnit: customUnitLabel(p),
         npWidth: p.width_cm, npMinOrder: p.minOrder || '', npSetLength: p.setLength || '',
         npSummary: p.summary, npDetail: p.detail, npStock: p.stock_note, npPostedDate: p.posted_date,
         npColors: (p.colors || []).join('\n'), npPriceNote: p.price_note, npShippingNote: p.shipping_note,
@@ -5640,7 +5679,7 @@
       if (!p && !newProductId) newProductId = 'p_' + crypto.randomUUID().replace(/-/g, '');
       var data = { id: p?.id || newProductId,
         code: $('npCode').value.trim(), revision: p?.revision || 0,
-        name: $('npName').value, price: Number($('npPrice').value), unit: unit,
+        name: $('npName').value, price: Number($('npPrice').value), unit: unit, price_unit: $('npPriceUnit').value.trim(),
         width_cm: Number($('npWidth').value) || null, minOrder: Number($('npMinOrder').value || 1),
         setLength: Number($('npSetLength').value), summary: $('npSummary').value, detail: $('npDetail').value,
         stock_note: $('npStock').value, posted_date: $('npPostedDate').value,

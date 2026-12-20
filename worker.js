@@ -1070,6 +1070,7 @@ function updatedProduct(data, previous, code) {
       typeof data.stock_note !== 'string' || data.stock_note.length > 400 ||
       typeof data.shipping_note !== 'string' || data.shipping_note.length > 400 ||
       typeof data.price_note !== 'string' || data.price_note.length > 400 ||
+      (data.price_unit !== undefined && (typeof data.price_unit !== 'string' || data.price_unit.length > 40)) ||
       !Array.isArray(data.colors) || data.colors.length > 50 ||
       !data.colors.every((color) => typeof color === 'string' && color.trim() && color.length <= 80) ||
       !(validProductDate(data.posted_date) || (previous && !validProductDate(previous.posted_date) && data.posted_date === '')) ||
@@ -1085,11 +1086,19 @@ function updatedProduct(data, previous, code) {
 
   const minOrder = data.unit === '마' ? data.minOrder : 0;
   const setLength = data.unit === '세트' ? data.setLength : 0;
+  const defaultPriceUnit = setLength ? setLength + '마 1세트' : '1' + data.unit;
+  const previousDefaultUnit = previous ? (Number(previous.setLength) > 0 ? previous.setLength + '마 1세트' : '1' + previous.unit) : '';
+  const keepsPriceUnit = previous && typeof previous.price_unit === 'string' && previous.price_unit &&
+    previous.price_unit !== previousDefaultUnit && previous.unit === data.unit && (Number(previous.setLength) || 0) === setLength;
+  const requestedPriceUnit = typeof data.price_unit === 'string' ? data.price_unit.trim() : null;
+  const priceUnit = requestedPriceUnit === null
+    ? (keepsPriceUnit ? previous.price_unit : defaultPriceUnit)
+    : (requestedPriceUnit || defaultPriceUnit);
   return {
     ...previous, code, name: data.name.trim(),
     name_short: previous?.name === data.name.trim() ? previous.name_short || previous.name : data.name.trim(),
     summary: data.summary.trim(), detail: data.detail.trim(), stock_note: data.stock_note.trim(),
-    price: data.price, price_unit: setLength ? setLength + '마 1세트' : '1' + data.unit,
+    price: data.price, price_unit: priceUnit,
     unit: data.unit, minOrder, setLength, width_cm: data.width_cm,
     bulky: data.bulky, soldOut: data.soldOut, cats: [...new Set(data.cats)],
     step: 1, sort: previous?.sort ?? -Date.now(), posted_date: data.posted_date,
@@ -1349,7 +1358,10 @@ function productSeo(product, id, origin) {
       availability: 'https://schema.org/' + availability
     }
   };
-  const unit = product.unit === '세트' && product.setLength ? product.setLength + '마 한 세트' : '1' + product.unit;
+  const defaultUnit = product.unit === '세트' && product.setLength ? product.setLength + '마 1세트' : '1' + product.unit;
+  const unit = typeof product.price_unit === 'string' && product.price_unit && product.price_unit !== defaultUnit
+    ? product.price_unit
+    : (product.unit === '세트' && product.setLength ? product.setLength + '마 한 세트' : '1' + product.unit);
   const summary = '<h1>' + escapeMarkup(name) + '</h1><p>' + escapeMarkup(description) + '</p>' +
     (detail && detail !== description ? '<p>' + escapeMarkup(detail) + '</p>' : '') +
     '<p><strong>' + escapeMarkup(new Intl.NumberFormat('ko-KR').format(product.price)) +
