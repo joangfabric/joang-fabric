@@ -2113,7 +2113,14 @@
     #staffHeaderBadge, #staffDrawerBadge { color: #b52527; font-weight: 800; white-space: nowrap; }
     .staff-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .staff-counts .panel { margin: 0; overflow-wrap: anywhere; }
-    .staff-counts dd { margin: 4px 0 0; font-size: 20px; font-weight: 800; color: var(--shop-accent); }
+    .staff-count-card { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: #fff; }
+    .staff-count-card[aria-pressed="true"] { outline: 2px solid var(--shop-accent); outline-offset: -2px; }
+    .staff-count-card strong { display: block; margin: 4px 0 0; font-size: 20px; font-weight: 800; color: var(--shop-accent); }
+    #staffActivity { margin-top: 18px; }
+    #staffActivityRows { list-style: none; padding: 0; }
+    #staffActivityRows li { overflow-wrap: anywhere; margin-bottom: 8px; }
+    #staffActivityRows time { color: var(--shop-muted); font-size: 12px; }
+    .manual-cart-entry { width: 100%; margin-top: 8px; }
     .staff-notice-editor summary { cursor: pointer; color: var(--shop-accent); font-weight: 800; }
     .staff-notice-editor[open] form { margin-top: 14px; }
     .staff-role-list { margin: 0 0 12px; padding-left: 22px; }
@@ -3219,6 +3226,7 @@
       <h2>📝 주문서 작성</h2>
     </div>
     <div class="page-body">
+      <button type="button" class="mini-btn manual-cart-entry" id="orderManualEntry" onclick="openManualOrder()" hidden>방문·수기 간편 주문서</button>
       <form id="orderForm" onsubmit="submitOrder(event)" novalidate>
         <div class="auth-notice" id="orderAuthNotice" hidden>
           <span>주문을 접수하시려면 <b>로그인</b>(처음이시면 10초 회원가입)이 필요합니다. 둘러보기와 장바구니는 로그인 없이도 쓰실 수 있어요.</span>
@@ -3262,6 +3270,30 @@
           </p>
         </div>
         <button class="btn-wide" type="submit">주문 접수하기</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="page-view" id="staffOrderView" hidden>
+    <div class="page-head">
+      <button type="button" class="btn-back" onclick="goShop()">← 쇼핑으로</button>
+      <h2>방문·수기 간편 주문서</h2>
+    </div>
+    <div class="page-body">
+      <div class="panel"><div class="panel-title">주문 상품</div><div id="manualOrderSummary"></div></div>
+      <form id="manualOrderForm" class="panel">
+        <fieldset class="inquiry-fields" id="manualOrderFields">
+          <div class="field"><label for="manualName">손님 이름</label><input type="text" id="manualName" maxlength="100" placeholder="비우면 방문 손님"></div>
+          <div class="field"><label for="manualFulfillment">수령 방법</label>
+            <select id="manualFulfillment"><option value="pickup">방문 수령 · 배송비 0원</option><option value="shipping">일반 택배</option><option value="island">제주·도서산간 택배</option></select>
+          </div>
+          <div class="field"><label for="manualPhone">연락처 (선택)</label><input type="tel" id="manualPhone" maxlength="40"></div>
+          <div class="field"><label for="manualPostcode">우편번호 (선택)</label><input type="text" inputmode="numeric" id="manualPostcode" maxlength="5"></div>
+          <div class="field"><label for="manualAddress">주소 (선택)</label><input type="text" id="manualAddress" maxlength="300"></div>
+          <div class="field"><label for="manualRequest">요청사항 (선택)</label><textarea id="manualRequest" maxlength="1000" rows="3"></textarea></div>
+          <button type="submit" class="btn-wide">저장하고 주문서 열기</button>
+        </fieldset>
+        <p class="admin-note" id="manualOrderStatus" role="status"></p>
       </form>
     </div>
   </section>
@@ -3340,12 +3372,18 @@
       </section>
       <button type="button" class="mini-btn" id="staffRefresh">건수 새로고침</button>
       <p class="admin-note" id="staffStatus" role="status"></p>
-      <dl class="staff-counts" id="staffCounts" hidden>
-        <div class="panel"><dt>미확인 새 주문</dt><dd id="staff-newOrders"></dd></div>
-        <div class="panel"><dt>입금 대기</dt><dd id="staff-awaitingPayment"></dd></div>
-        <div class="panel"><dt>입금 확인 · 배송 준비</dt><dd id="staff-paid"></dd></div>
-        <div class="panel"><dt>미답변 문의</dt><dd id="staff-pendingInquiries"></dd></div>
-      </dl>
+      <div class="staff-counts" id="staffCounts" hidden>
+        <button type="button" class="panel staff-count-card" data-kind="newOrders" aria-controls="staffActivity" aria-pressed="false">미확인 새 주문<strong id="staff-newOrders"></strong></button>
+        <button type="button" class="panel staff-count-card" data-kind="awaitingPayment" aria-controls="staffActivity" aria-pressed="false">입금 대기<strong id="staff-awaitingPayment"></strong></button>
+        <button type="button" class="panel staff-count-card" data-kind="paid" aria-controls="staffActivity" aria-pressed="false">입금 확인 · 배송 준비<strong id="staff-paid"></strong></button>
+        <button type="button" class="panel staff-count-card" data-kind="pendingInquiries" aria-controls="staffActivity" aria-pressed="false">미답변 문의<strong id="staff-pendingInquiries"></strong></button>
+      </div>
+      <section id="staffActivity" aria-labelledby="staffActivityTitle" hidden>
+        <h3 id="staffActivityTitle"></h3>
+        <p class="admin-note" id="staffActivityStatus" role="status"></p>
+        <ul id="staffActivityRows"></ul>
+        <button type="button" class="mini-btn" id="staffActivityMore" hidden>이전 내역 더보기</button>
+      </section>
       <p class="inquiry-section"><a href="#admin" id="staffOperatorLink" hidden>A 열기</a></p>
     </div>
   </section>
@@ -3890,6 +3928,7 @@
       updateCartCount();
       renderAdminProducts();
       if (!$('orderView').hidden) renderOrderSummary();
+      if (!$('staffOrderView').hidden && !manualSaving) renderManualOrderSummary();
       if (openProductId && $('detailModal').classList.contains('active')) {
         var id = openProductId;
         if (products.some(function (p) { return p.id === id; })) openDetail(id);
@@ -4544,7 +4583,7 @@
       if (/^(2300[4-9]|2310\d|2311\d)$/.test(pc)) return true;
       return /(제주|서귀포|울릉|독도|추자|완도|진도|신안|흑산|백령|대청|연평|옹진|도서산간)/.test(a);
     }
-    function calcCart(island) {
+    function calcCart(island, manualFulfillment) {
       var subtotal = 0, hasBulky = false;
       cart.forEach(function (c) {
         var p = cartProduct(c);
@@ -4554,7 +4593,8 @@
       });
       var fee = 0, label = '';
       if (cart.length === 0) { fee = 0; label = '상품을 담으면 계산됩니다'; }
-      else if (config.freeShipping) { fee = 0; label = '행사 무료배송'; }
+      else if (manualFulfillment === 'pickup') { fee = 0; label = '방문 수령'; }
+      else if (!manualFulfillment && config.freeShipping) { fee = 0; label = '행사 무료배송'; }
       else if (island) { fee = ISLAND_FEE; label = '제주·도서산간'; }
       else if (hasBulky) { fee = BULKY_FEE; label = '부피 큰 원단 포함'; }
       else { fee = BASE_FEE; label = '기본 배송비'; }
@@ -4593,7 +4633,8 @@
         '<div class="tot-row"><span>상품 합계</span><span>' + num(t.subtotal) + '원</span></div>' +
         '<div class="tot-row"><span>배송비 <small style="color:#9aa5b1">(' + esc(t.label) + ')</small></span><span>' + num(t.fee) + '원</span></div>' +
         '<div class="tot-grand"><span>총 결제금액</span><span class="amount">' + num(t.total) + '원</span></div>' +
-        '<button class="btn-wide" onclick="openOrder()">📝 주문서 작성</button>';
+        '<button class="btn-wide" onclick="openOrder()">📝 주문서 작성</button>' +
+        (canUseStaffOrders() ? '<button type="button" class="mini-btn manual-cart-entry" onclick="openManualOrder()">방문·수기 간편 주문서</button>' : '');
     }
     function openCart() {
       var d = $('cartDrawer'), o = $('cartOverlay');
@@ -4653,9 +4694,8 @@
       renderOrderSummary();
       showView('orderView');
     }
-    function renderOrderSummary() {
-      var t = calcCart(islandFlag);
-      $('orderSummary').innerHTML = cart.map(function (c) {
+    function orderSummaryHtml(t) {
+      return cart.map(function (c) {
         var p = cartProduct(c);
         if (!p) return '';
         return '<div class="os-line"><div><div class="os-name">' + esc(itemTitle(p)) + '</div>' +
@@ -4664,6 +4704,10 @@
       }).join('') +
         '<div class="os-line"><div class="os-name">배송비 (' + esc(t.label) + ')</div><div class="os-price">' + num(t.fee) + '원</div></div>' +
         '<div class="os-total"><span>총 결제금액</span><span>' + num(t.total) + '원</span></div>';
+    }
+    function renderOrderSummary() {
+      var t = calcCart(islandFlag);
+      $('orderSummary').innerHTML = orderSummaryHtml(t);
       var cb = $('fIsland');
       if (cb) cb.checked = islandFlag;
       var dep = $('fDepositAmount');
@@ -4756,10 +4800,7 @@
       var t = calcCart(islandFlag);
       var depAmt = Number(String($('fDepositAmount').value).replace(/[^0-9]/g, '')) || t.total;
       var order = {
-        items: cart.map(function (c) {
-          var p = cartProduct(c);
-          return { productId: p.id, code: p.code, name: p.unit === '세트' ? itemTitle(p) : p.name, qty: c.qty, unit: p.unit, price: p.price, line: Math.round(p.price * c.qty) };
-        }),
+        items: orderCartItems(),
         subtotal: t.subtotal, fee: t.fee, feeLabel: t.label, total: t.total,
         depositAmount: depAmt, depositor: depositor, name: name, phone: phone,
         postcode: postcode, address: addr, addressDetail: addrDetail, request: request,
@@ -4767,13 +4808,7 @@
       };
       var snapshot = JSON.stringify(order);
       if (!pendingSubmission || pendingSubmission.snapshot !== snapshot) {
-        var now = new Date();
-        var date = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0') +
-          String(now.getDate()).padStart(2, '0');
-        pendingSubmission = {
-          snapshot: snapshot,
-          id: 'J' + date + '-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16)
-        };
+        pendingSubmission = { snapshot: snapshot, id: newOrderId() };
       }
       order.id = pendingSubmission.id;
 
@@ -4859,12 +4894,15 @@
       if (!o) return '';
       var when = new Date(o.createdAt).toLocaleString('ko-KR');
       var L = [];
-      L.push('[조앙원단 주문서]');
+      var manual = o.mode === 'staff_manual';
+      L.push(manual ? '[조앙원단 방문·수기 주문서]' : '[조앙원단 주문서]');
       L.push('주문번호: ' + o.id);
       L.push('주문일시: ' + when);
-      L.push('주문자: ' + o.name + ' (' + o.phone + ')');
-      L.push('입금자명: ' + o.depositor);
-      L.push('배송지: ' + [o.postcode, o.address, o.addressDetail].filter(Boolean).join(' '));
+      L.push('주문자: ' + o.name + (manual && !o.phone ? '' : ' (' + o.phone + ')'));
+      if (!manual) L.push('입금자명: ' + o.depositor);
+      var destination = [o.postcode, o.address, o.addressDetail].filter(Boolean).join(' ');
+      if (manual) L.push('수령 방법: ' + (o.fulfillment === 'pickup' ? '방문 수령' : '택배'));
+      if (destination || !manual) L.push('배송지: ' + destination);
       if (o.island) L.push('* 제주·도서산간 지역');
       L.push('');
       L.push('주문 상품');
@@ -4875,8 +4913,9 @@
       L.push('상품 합계: ' + num(o.subtotal) + '원');
       L.push('배송비: ' + num(o.fee) + '원 (' + o.feeLabel + ')');
       L.push('총 결제금액: ' + num(o.total) + '원');
-      L.push('입금 예정 금액: ' + num(o.depositAmount) + '원');
+      if (!manual) L.push('입금 예정 금액: ' + num(o.depositAmount) + '원');
       if (o.request) { L.push(''); L.push('요청사항: ' + o.request); }
+      if (manual) return L.join('\n');
       L.push('');
       L.push('입금 계좌');
       var pi = currentPayInfo();
@@ -5281,7 +5320,8 @@
         resetStaffNoticeEditor();
         resetStaffPush();
       }
-      ['shopView', 'orderView', 'doneView', 'staffView', 'adminView', 'myOrdersView'].forEach(function (id) {
+      if (name !== 'staffView' && !$('staffView').hidden) clearStaffActivity();
+      ['shopView', 'orderView', 'staffOrderView', 'doneView', 'staffView', 'adminView', 'myOrdersView'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== name);
       });
@@ -5751,13 +5791,17 @@
     function showOrder(id) {
       var o = orders.filter(function (x) { return x.id === id; })[0];
       if (!o) return;
-      shownOrder = o;
-      $('orderModalTitle').textContent = '주문서 ' + o.id;
-      $('orderModalBody').innerHTML = '<div class="detail-text" style="font-size:12.5px">' + esc(orderText(o)) + '</div>' + shipmentForm(o);
-      $('orderModal').classList.add('active');
+      openSavedOrderModal(o, o.fulfillment !== 'pickup');
       postJson('/api/admin-order-seen', { id: o.id }).then(function (result) {
         if (result.ok) refreshStaff();
       }).catch(function () {});
+    }
+    function openSavedOrderModal(order, showShipment) {
+      shownOrder = order;
+      $('orderModalTitle').textContent = (order.mode === 'staff_manual' ? '방문·수기 주문서 ' : '주문서 ') + order.id;
+      $('orderModalBody').innerHTML = '<div class="detail-text" style="font-size:12.5px">' +
+        esc(orderText(order)) + '</div>' + (showShipment ? shipmentForm(order) : '');
+      $('orderModal').classList.add('active');
     }
     function closeOrderModal() { $('orderModal').classList.remove('active'); }
     function backupOrders() {
@@ -6229,6 +6273,12 @@
 
     /* ---------- 관리자 화면 / 기간 알림 ---------- */
     var staffRequest = 0;
+    var staffOrdersOwner = null;
+    var staffActivityRequest = 0;
+    var staffActivityKind = '';
+    var staffActivityNext = null;
+    var manualSaving = false;
+    var manualSubmission = null;
     var homeNoticeRequest = 0;
     var activeHomeNoticeKey = '';
     var closedHomeNoticeKey = '';
@@ -6259,6 +6309,15 @@
     }
 
     function paintStaff(data) {
+      var nextOwner = data ? currentUser?.id : null;
+      if (staffOrdersOwner !== nextOwner) {
+        staffOrdersOwner = nextOwner;
+        clearStaffActivity();
+        resetManualOrder();
+        renderCart();
+      }
+      if (!data && !$('staffOrderView').hidden) goShop();
+      $('orderManualEntry').hidden = !data;
       var operator = data?.role === 'operator';
       $('staffHeaderLinks').hidden = !data;
       $('staffDrawerLinks').hidden = !data;
@@ -6724,7 +6783,17 @@
       $('staffPushDisable').addEventListener('click', function () { changeStaffPush('unsubscribe'); });
       $('staffPushTest').addEventListener('click', function () { changeStaffPush('test'); });
 
-      $('staffRefresh').addEventListener('click', refreshStaff);
+      $('staffRefresh').addEventListener('click', function () {
+        refreshStaff();
+        if (staffActivityKind) loadStaffActivity(staffActivityKind);
+      });
+      $('staffCounts').addEventListener('click', function (event) {
+        var card = event.target.closest('button[data-kind]');
+        if (card) loadStaffActivity(card.dataset.kind);
+      });
+      $('staffActivityMore').addEventListener('click', function () { loadStaffActivity(staffActivityKind, true); });
+      $('manualOrderForm').addEventListener('submit', submitManualOrder);
+      $('manualFulfillment').addEventListener('change', renderManualOrderSummary);
       $('staffRoleForm').addEventListener('submit', saveStaffRole);
       $('noticeEditForm').addEventListener('submit', function (event) {
         event.preventDefault();
@@ -6748,6 +6817,201 @@
       $('homeNoticeClose').addEventListener('click', function () { hideHomeNotice(false); });
       $('homeNoticeHideToday').addEventListener('click', function () { hideHomeNotice(true); });
       refreshHomeNotice();
+    }
+
+    /* ---------- 방문·수기 주문 ---------- */
+    function canUseStaffOrders() {
+      return Boolean(currentUser && staffOrdersOwner === currentUser.id);
+    }
+    function newOrderId() {
+      var now = new Date();
+      var date = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0') +
+        String(now.getDate()).padStart(2, '0');
+      return 'J' + date + '-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    }
+    function orderCartItems() {
+      return cart.map(function (c) {
+        var p = cartProduct(c);
+        return { productId: p.id, code: p.code, name: p.unit === '세트' ? itemTitle(p) : p.name,
+          qty: c.qty, unit: p.unit, price: p.price, line: Math.round(p.price * c.qty) };
+      });
+    }
+    function manualOrderTotal() {
+      var fulfillment = $('manualFulfillment').value;
+      return calcCart(fulfillment === 'island', fulfillment);
+    }
+    function renderManualOrderSummary() {
+      $('manualOrderSummary').innerHTML = orderSummaryHtml(manualOrderTotal());
+    }
+    async function openManualOrder() {
+      if (!canUseStaffOrders()) return;
+      if (!await loadServerProducts()) {
+        showToast('상품 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
+      if (!canUseStaffOrders()) return;
+      if (!cart.length) { showToast('장바구니에 상품을 먼저 담아 주세요.'); return; }
+      renderManualOrderSummary();
+      showView('staffOrderView');
+    }
+    function resetManualOrder() {
+      manualSubmission = null;
+      $('manualOrderForm').reset();
+      $('manualOrderStatus').textContent = '';
+      if (shownOrder?.mode === 'staff_manual' && $('adminView').hidden) {
+        closeOrderModal();
+        shownOrder = null;
+        $('orderModalBody').textContent = '';
+      }
+    }
+    async function submitManualOrder(event) {
+      event.preventDefault();
+      if (!canUseStaffOrders() || manualSaving) return;
+      var status = $('manualOrderStatus');
+      var form = $('manualOrderForm');
+      var fields = $('manualOrderFields');
+      if (!cart.length || cart.some(function (item) {
+        var p = cartProduct(item);
+        return !p || !validSaleQty(p, item.qty);
+      })) {
+        status.textContent = '장바구니의 상품과 판매 수량을 다시 확인해 주세요.';
+        return;
+      }
+      var phone = $('manualPhone').value.trim();
+      if (phone && phone.replace(/[^0-9]/g, '').length < 9) {
+        status.textContent = '연락처를 다시 확인하거나 입력칸을 비워 주세요.';
+        return;
+      }
+      var t = manualOrderTotal();
+      var actor = currentUser.id;
+      var draftCart = JSON.stringify(cart);
+      var order = {
+        name: $('manualName').value.trim() || '방문 손님', phone: phone, depositor: '',
+        postcode: $('manualPostcode').value.trim(), address: $('manualAddress').value.trim(), addressDetail: '',
+        request: $('manualRequest').value.trim(), items: orderCartItems(), subtotal: t.subtotal,
+        fee: t.fee, feeLabel: t.label, total: t.total, depositAmount: t.total
+      };
+      var fulfillment = $('manualFulfillment').value;
+      var snapshot = JSON.stringify({ order, fulfillment, actor });
+      if (!manualSubmission || manualSubmission.snapshot !== snapshot) {
+        manualSubmission = { snapshot: snapshot, id: newOrderId() };
+      }
+      order.id = manualSubmission.id;
+      manualSaving = true;
+      fields.disabled = true;
+      status.textContent = '주문서를 저장하는 중입니다.';
+      try {
+        var result = await postJson('/api/order', { mode: 'staff_manual', fulfillment, order });
+        if (staffOrdersOwner !== actor || currentUser?.id !== actor) return;
+        if (result.status === 401 || result.status === 403) {
+          refreshStaff();
+          status.textContent = '직원 권한을 확인해 주세요.';
+          return;
+        }
+        if (result.status === 409 && result.body.error === 'catalog_changed') {
+          await loadServerProducts();
+          if (staffOrdersOwner !== actor) return;
+          renderManualOrderSummary();
+          status.textContent = '판매 상태나 금액이 바뀌었습니다. 새 금액을 확인해 주세요.';
+          return;
+        }
+        if (!result.ok || !result.body.ok) throw new Error();
+        manualSubmission = null;
+        if (JSON.stringify(cart) === draftCart) {
+          cart = [];
+          persistCart();
+          renderCart();
+          updateCartCount();
+        }
+        form.reset();
+        refreshStaff();
+        if ($('staffOrderView').hidden) {
+          showToast('방문·수기 주문서를 저장했습니다.');
+          return;
+        }
+        $('manualOrderSummary').textContent = '방문·수기 주문을 저장했습니다.';
+        status.textContent = '주문서 저장 완료';
+        openSavedOrderModal(Object.assign(order, {
+          mode: 'staff_manual', fulfillment: fulfillment, status: '입금 대기',
+          createdAt: result.body.createdAt, feeLabel: result.body.feeLabel
+        }), false);
+      } catch {
+        if (staffOrdersOwner === actor) status.textContent = '저장을 확인하지 못했습니다. 입력을 그대로 두고 다시 시도해 주세요.';
+      } finally {
+        manualSaving = false;
+        fields.disabled = false;
+      }
+    }
+
+    /* ---------- 관리자 화면 간략 목록 ---------- */
+    var STAFF_ACTIVITY_LABELS = {
+      newOrders: '미확인 새 주문',
+      awaitingPayment: '입금 대기',
+      paid: '입금 확인 · 배송 준비',
+      pendingInquiries: '미답변 문의'
+    };
+    function clearStaffActivity() {
+      staffActivityRequest++;
+      staffActivityKind = '';
+      staffActivityNext = null;
+      $('staffActivity').hidden = true;
+      $('staffActivityRows').textContent = '';
+      $('staffActivityStatus').textContent = '';
+      $('staffActivityMore').hidden = true;
+      $('staffCounts').querySelectorAll('button[data-kind]').forEach(function (button) {
+        button.setAttribute('aria-pressed', 'false');
+      });
+    }
+    async function loadStaffActivity(kind, more) {
+      if (!canUseStaffOrders() || $('staffView').hidden || !Object.hasOwn(STAFF_ACTIVITY_LABELS, kind)) return;
+      if (more && (!staffActivityNext || kind !== staffActivityKind)) return;
+      var version = ++staffActivityRequest;
+      var region = $('staffActivity');
+      var status = $('staffActivityStatus');
+      var list = $('staffActivityRows');
+      var button = $('staffActivityMore');
+      var query = new URLSearchParams({ kind: kind });
+      if (more) query.set('before', staffActivityNext);
+      else {
+        staffActivityKind = kind;
+        staffActivityNext = null;
+        list.textContent = '';
+        button.hidden = true;
+      }
+      region.hidden = false;
+      $('staffActivityTitle').textContent = STAFF_ACTIVITY_LABELS[kind];
+      $('staffCounts').querySelectorAll('button[data-kind]').forEach(function (card) {
+        card.setAttribute('aria-pressed', String(card.dataset.kind === kind));
+      });
+      button.disabled = true;
+      status.textContent = '목록을 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/staff-activity?' + query, { cache: 'no-store' });
+        if (version !== staffActivityRequest) return;
+        if (response.status === 401 || response.status === 403) {
+          refreshStaff();
+          clearStaffActivity();
+          return;
+        }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (version !== staffActivityRequest || $('staffView').hidden) return;
+        var html = data.rows.map(function (row) {
+          var label = kind === 'pendingInquiries' ? row.summary :
+            row.product + (row.extraItems ? ' 외 ' + row.extraItems + '건' : '');
+          return '<li class="panel"><strong>' + esc(row.name) + '</strong> · ' + esc(row.status) +
+            '<div>' + esc(label) + (kind === 'pendingInquiries' ? '' : ' · ' + num(row.total) + '원') +
+            '</div><time datetime="' + esc(row.createdAt) + '">' + esc(inquiryDate(row.createdAt)) + '</time></li>';
+        }).join('');
+        list.insertAdjacentHTML('beforeend', html);
+        staffActivityNext = data.next;
+        button.hidden = !data.next;
+        status.textContent = list.children.length ? '' : '해당하는 접수 내역이 없습니다.';
+      } catch {
+        if (version === staffActivityRequest) status.textContent = '목록을 불러오지 못했습니다. 다시 눌러 주세요.';
+      } finally {
+        if (version === staffActivityRequest) button.disabled = false;
+      }
     }
 
     /* ---------- 시작 ---------- */
@@ -6930,7 +7194,7 @@
     Object.assign(window, {
       setCategory: setCategory, handleSearch: handleSearch,
       addToCart: addToCart, readQty: readQty, changeQty: changeQty, removeFromCart: removeFromCart,
-      setIsland: setIsland, openCart: openCart, closeCart: closeCart, searchAddress: searchAddress,
+      setIsland: setIsland, openCart: openCart, closeCart: closeCart, searchAddress: searchAddress, openManualOrder: openManualOrder,
       openDetail: openDetail, closeDetail: closeDetail, copyProductLink: copyProductLink, addFromDetail: addFromDetail,
       showDetailImage: showDetailImage, zoomDetailImage: zoomDetailImage,
       openOrder: openOrder, submitOrder: submitOrder, copyOrder: copyOrder, copyAccount: copyAccount,

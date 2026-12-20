@@ -221,16 +221,17 @@ async function isAdmin(request, env) {
   return secretMatches(token[2], await sessionSignature(token[1], env.ADMIN_SESSION_SECRET));
 }
 
-function validOrder(order) {
+function validOrder(order, manual) {
   const money = (value) => Number.isSafeInteger(value) && value >= 0;
   const fields = { name: 100, phone: 40, depositor: 100, postcode: 10, address: 300, addressDetail: 200, request: 1000, feeLabel: 100 };
   return !!order && ORDER_ID.test(order.id) &&
     Object.entries(fields).every(([key, max]) => typeof order[key] === 'string' && order[key].length <= max) &&
-    !!order.name.trim() && !!order.address.trim() && order.phone.replace(/[^0-9]/g, '').length >= 9 &&
+    !!order.name.trim() && (manual ? !order.phone || order.phone.replace(/[^0-9]/g, '').length >= 9 :
+      !!order.address.trim() && order.phone.replace(/[^0-9]/g, '').length >= 9) &&
     Array.isArray(order.items) && order.items.length > 0 && order.items.length <= 100 &&
     order.items.every((item) => item && ['code', 'name', 'unit'].every((key) =>
       typeof item[key] === 'string' && item[key].length <= 300) &&
-      (item.productId === undefined || (typeof item.productId === 'string' && PRODUCT_ID.test(item.productId))) &&
+      ((!manual && item.productId === undefined) || (typeof item.productId === 'string' && PRODUCT_ID.test(item.productId))) &&
       Number.isFinite(item.qty) && item.qty > 0 && money(item.price) && money(item.line) &&
       item.line === Math.round(item.qty * item.price)) &&
     ['subtotal', 'fee', 'total', 'depositAmount'].every((key) => money(order[key])) &&
@@ -240,24 +241,48 @@ function validOrder(order) {
 
 async function saveOrder(request, env, user) {
   const body = await request.json().catch(() => null);
-  const order = body?.order;
-  if (!validOrder(order)) return json({ ok: false, error: 'bad_request' }, 400);
-  const info = readAccounts(env);
-  if (!env.ORDERS_DB || !info) return json({ ok: false, error: 'orders_unavailable' }, 503);
+  const manual = body?.mode === 'staff_manual';
+  const source = body?.order;
+  const order = manual && source && typeof source === 'object' ? {
+    ...source, name: typeof (source.name ?? '') === 'string' ? source.name?.trim() || '방문 손님' : source.name,
+    phone: source.phone ?? '', postcode: source.postcode ?? '', address: source.address ?? '',
+    addressDetail: source.addressDetail ?? '', depositor: source.depositor ?? '', request: source.request ?? '',
+    feeLabel: '', depositAmount: source.total
+  } : source;
+  if (!env.ORDERS_DB) return json({ ok: false, error: 'orders_unavailable' }, 503);
+  if (manual) {
+    const role = await env.ORDERS_DB.prepare('SELECT role FROM staff_roles WHERE user_id = ?').bind(user.id).first().catch(() => null);
+    if (!role) return json({ ok: false, error: 'staff_required' }, 403);
+  }
+  if (!validOrder(order, manual) || (manual && !['pickup', 'shipping', 'island'].includes(body.fulfillment))) {
+    return json({ ok: false, error: 'bad_request' }, 400);
+  }
+  const info = manual ? null : readAccounts(env);
+  if (!manual && !info) return json({ ok: false, error: 'orders_unavailable' }, 503);
   const { id, items, name, phone, depositor, postcode, address, addressDetail, request: note,
     subtotal, fee, feeLabel, total, depositAmount, island } = order;
   const orderItems = items.map(({ code, name, unit, qty, price, line, productId }) =>
     ({ code, name, unit, qty, price, line, ...(productId ? { productId } : {}) }));
-  const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
-    subtotal, fee, feeLabel, total, depositAmount, island: island === true,
-    memberId: user.id, memberName: user.name };
-  const serialized = JSON.stringify(record);
   const createdAt = new Date().toISOString();
   try {
+    const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
+      subtotal, fee, feeLabel, total, depositAmount, island: island === true };
+    if (manual) {
+      const validFee = body.fulfillment === 'pickup' ? fee === 0 :
+        body.fulfillment === 'island' ? fee === 6500 : fee === 3500 || fee === 4000;
+      if (!validFee) return json({ ok: false, error: 'catalog_changed' }, 409);
+      const label = body.fulfillment === 'island' ? '제주·도서산간' :
+        body.fulfillment === 'pickup' ? '방문 수령' : fee === 4000 ? '부피 큰 원단 포함' : '기본 배송비';
+      Object.assign(record, { mode: 'staff_manual', enteredBy: user.id, fulfillment: body.fulfillment,
+        feeLabel: label, depositAmount: total, island: body.fulfillment === 'island', depositor: depositor.trim() || name });
+    } else {
+      Object.assign(record, { memberId: user.id, memberName: user.name });
+    }
+    const serialized = JSON.stringify(record);
     await env.ORDERS_DB.prepare(
       `INSERT INTO orders (id, created_at, body, user_id)
        SELECT ?, ?, ?, ?
-       WHERE NOT EXISTS (
+       WHERE (? IS NULL OR EXISTS (SELECT 1 FROM staff_roles WHERE user_id = ?)) AND NOT EXISTS (
          SELECT 1 FROM json_each(?) AS i
          LEFT JOIN products p ON p.product_key = COALESCE(
            json_extract(i.value, '$.productId'), 'p_legacy_' || lower(hex(lower(json_extract(i.value, '$.code'))))
@@ -270,12 +295,17 @@ async function saveOrder(request, env, user) {
            OR json_extract(i.value, '$.qty') < CASE WHEN json_extract(p.body, '$.unit') = '마'
               THEN MAX(1, COALESCE(json_extract(p.body, '$.minOrder'), 1)) ELSE 1 END
            OR json_extract(i.value, '$.qty') > CASE WHEN json_extract(p.body, '$.unit') = '세트' THEN 1 ELSE 100 END
-       ) ON CONFLICT(id) DO NOTHING`
-    ).bind(id, createdAt, serialized, user.id, JSON.stringify(orderItems)).run();
+       ) AND (? <> 'shipping' OR ? = CASE WHEN EXISTS (
+         SELECT 1 FROM json_each(?) i JOIN products p ON p.product_key = json_extract(i.value, '$.productId')
+         WHERE json_extract(p.body, '$.bulky') = 1
+       ) THEN 4000 ELSE 3500 END)
+       ON CONFLICT(id) DO NOTHING`
+    ).bind(id, createdAt, serialized, manual ? null : user.id, manual ? user.id : null, user.id,
+      JSON.stringify(orderItems), manual ? body.fulfillment : '', fee, JSON.stringify(orderItems)).run();
     const saved = await env.ORDERS_DB.prepare('SELECT body, created_at FROM orders WHERE id = ?').bind(id).first();
     if (!saved) return json({ ok: false, error: 'catalog_changed' }, 409);
     if (saved.body !== serialized) return json({ ok: false, error: 'order_conflict' }, 409);
-    return json({ ok: true, id, createdAt: saved.created_at, ...info });
+    return json({ ok: true, id, createdAt: saved.created_at, ...(manual ? { feeLabel: record.feeLabel } : info) });
   } catch {
     return json({ ok: false, error: 'orders_unavailable' }, 503);
   }
@@ -428,6 +458,84 @@ async function staffDashboard(request, env) {
       'FROM staff_roles WHERE user_id = ?'
     ).bind(user.id).first();
     return row ? json({ ok: true, ...row }) : json({ ok: false }, 403);
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+const STAFF_ACTIVITY_FILTERS = {
+  newOrders: "o.status = '입금 대기' AND NOT EXISTS (SELECT 1 FROM staff_seen_orders s WHERE s.order_id = o.id)",
+  awaitingPayment: "o.status = '입금 대기'",
+  paid: "o.status = '입금 확인'",
+  pendingInquiries: "i.status = 'pending'"
+};
+const STAFF_ACTIVITY_LIMIT = 20;
+
+function maskStaffName(value) {
+  const name = String(value || '').trim();
+  if (!name || !/^[\p{L}\p{M} .·-]+$/u.test(name)) return '고객';
+  if (name === '방문 손님') return name;
+  const chars = [...name.replace(/\s/g, '')];
+  if (chars.length === 1) return '*';
+  return chars[0] + '*' + (chars.length > 2 ? chars.at(-1) : '');
+}
+
+function summarizeStaffInquiry(message) {
+  // A copied excerpt could disclose a phone number or address from free text.
+  const start = String(message || '').slice(0, 250);
+  if (/취소|반품|교환|환불/.test(start)) return '취소·교환·반품 관련 문의';
+  if (/배송|택배|운송장|주소|수령|발송/.test(start)) return '배송·수령 관련 문의';
+  if (/결제|입금|계좌|주문/.test(start)) return '주문·결제 관련 문의';
+  if (/재고|원단|색상|소재|품절|가격|수량/.test(start)) return '상품·재고 관련 문의';
+  return '상세 내용 확인이 필요한 문의';
+}
+
+async function staffActivity(request, env, url) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false }, 401);
+  const kind = url.searchParams.get('kind') || '';
+  if (!Object.hasOwn(STAFF_ACTIVITY_FILTERS, kind)) return json({ ok: false }, 400);
+  const inquiries = kind === 'pendingInquiries';
+  const token = url.searchParams.get('before');
+  let cursor;
+  if (token !== null) {
+    try {
+      if (!/^[A-Za-z0-9+/=]{1,100}$/.test(token)) return json({ ok: false }, 400);
+      cursor = atob(token).split('|');
+      if (cursor.length !== 2 || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(cursor[0]) ||
+          !(inquiries ? /^[1-9]\d{0,14}$/.test(cursor[1]) : /^[a-z0-9_-]{1,48}$/i.test(cursor[1]))) {
+        return json({ ok: false }, 400);
+      }
+      if (inquiries) cursor[1] = Number(cursor[1]);
+    } catch { return json({ ok: false }, 400); }
+  }
+  const db = env.ORDERS_DB;
+  try {
+    const role = await db.prepare('SELECT role FROM staff_roles WHERE user_id = ?').bind(user.id).first();
+    if (!role) return json({ ok: false }, 403);
+    const alias = inquiries ? 'i' : 'o';
+    const select = inquiries ? 'SELECT i.id, i.name, i.status, i.created_at, substr(i.message, 1, 250) AS message FROM inquiries i' :
+      "SELECT o.id, o.status, o.created_at, json_extract(o.body, '$.name') AS name, " +
+      "json_extract(o.body, '$.total') AS total, json_array_length(o.body, '$.items') AS items, " +
+      "json_extract(p.body, '$.name') AS product FROM orders o LEFT JOIN products p ON p.product_key = COALESCE(" +
+      "json_extract(o.body, '$.items[0].productId'), 'p_legacy_' || lower(hex(lower(json_extract(o.body, '$.items[0].code')))))";
+    const paging = cursor ? ' AND (' + alias + '.created_at, ' + alias + '.id) < (?, ?)' : '';
+    const { results } = await db.prepare(select + ' WHERE ' + STAFF_ACTIVITY_FILTERS[kind] + paging +
+      ' ORDER BY ' + alias + '.created_at DESC, ' + alias + '.id DESC LIMIT ?')
+      .bind(...(cursor || []), STAFF_ACTIVITY_LIMIT + 1).all();
+    const page = results.slice(0, STAFF_ACTIVITY_LIMIT);
+    const rows = page.map((row) => ({
+      name: maskStaffName(row.name), status: inquiries ? '대기중' : row.status, createdAt: row.created_at,
+      ...(inquiries ? { summary: summarizeStaffInquiry(row.message) } : {
+        product: row.product || '상품',
+        extraItems: Math.max(0, Number(row.items) - 1),
+        total: row.total
+      })
+    }));
+    const last = page.at(-1);
+    return json({ ok: true, rows, next: results.length > page.length ? btoa(last.created_at + '|' + last.id) : null });
   } catch {
     return json({ ok: false }, 503);
   }
@@ -1476,6 +1584,7 @@ export default {
     }
     if (path === '/api/staff-push') return staffPushSettings(request, env);
     if (path === '/api/staff-dashboard') return staffDashboard(request, env);
+    if (path === '/api/staff-activity') return staffActivity(request, env, url);
     if (path === '/api/home-notice') return publicHomeNotice(request, env);
     if (path === '/api/home-notice-photo') return homeNoticePhoto(request, env.ORDERS_DB, false);
     if (path === '/api/staff-home-notice') return staffHomeNotice(request, env, false);
