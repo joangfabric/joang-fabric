@@ -2282,6 +2282,32 @@
       border-radius: 7px; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px;
       min-height: 34px; cursor: pointer; }
     .guest-account .guest-join { color: var(--shop-accent); border-color: var(--shop-accent); }
+    /* 2026-12-20: 📲 바탕화면에 추가 버튼 · 안내 창 */
+    .guest-account { flex-wrap: wrap; row-gap: 6px; }
+    .guest-account .install-home-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      border-color: var(--shop-accent); background: var(--shop-accent); color: #fff;
+      font-weight: 800; white-space: nowrap;
+    }
+    .guest-account .install-home-btn:hover { border-color: var(--shop-accent-dark); background: var(--shop-accent-dark); }
+    .guest-account .install-home-btn[hidden],
+    #menuInstallBtn[hidden], #menuInstallBlock[hidden] { display: none !important; }
+    .menu-install-btn > span:first-child { color: var(--shop-accent); font-weight: 800; }
+    @media (max-width: 430px) {
+      .guest-account .install-home-btn { flex: 1 1 100%; min-height: 38px; padding: 8px 12px; font-size: 13.5px; }
+    }
+    @media (display-mode: standalone) {
+      .guest-account .install-home-btn, #menuInstallBtn, #menuInstallBlock { display: none !important; }
+    }
+    .install-guide-card { max-width: 430px; max-height: 90dvh; }
+    .install-guide-card .modal-body { min-height: 0; overflow-y: auto; }
+    .install-guide-lead { font-size: 14px; line-height: 1.7; color: var(--shop-ink); background: #f4f7f5; border: 1px solid #e1ebe4; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; word-break: keep-all; }
+    .install-guide-lead b, .install-guide-note b, .install-guide-tip b { color: var(--shop-accent); font-weight: 800; }
+    .install-guide-note { font-size: 13px; line-height: 1.65; color: #7a5c3e; background: #fdf6ec; border-radius: 8px; padding: 10px 12px; margin: -4px 0 12px; word-break: keep-all; }
+    .install-guide-steps li { font-size: 14.5px; line-height: 1.6; }
+    .install-guide-steps small { font-size: 12.5px; color: var(--shop-muted); }
+    .install-guide-tip { margin-top: 14px; font-size: 13px; line-height: 1.65; color: var(--shop-muted); word-break: keep-all; }
+    .install-guide-card .modal-footer .btn-primary { flex: 1; min-height: 46px; font-size: 15px; font-weight: 800; }
     .shop-stats-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
     .shop-stats-table { width: 100%; margin: 10px 0; border-collapse: collapse; font-size: 13px; }
     .shop-stats-table th, .shop-stats-table td { padding: 8px 4px; border-bottom: 1px solid var(--shop-line); text-align: right; }
@@ -2851,6 +2877,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v9h16v-9h-2"/></svg>
         공유
       </button>
+      <button type="button" class="install-home-btn" id="installHomeBtn" onclick="addToHomeScreen()">📲 바탕화면에 추가</button>
     </div>
     <nav class="shop-jump-links" aria-label="자사몰 주요 안내 바로가기">
       <a href="#noticeSection">공지사항</a>
@@ -3042,6 +3069,12 @@
         <div class="nav-links">
           <button type="button" class="nav-link" id="menuAccountBtn" onclick="accountAction()"><span id="menuAccountLabel">🔑 로그인 / 10초 회원가입</span><span class="nav-link-sub" id="menuAccountHint">주문 접수에 필요합니다</span></button>
           <button type="button" class="nav-link" id="menuLogoutBtn" onclick="doLogout()" hidden><span>↩️ 로그아웃</span><span class="nav-link-sub">이 브라우저에서만 로그아웃합니다</span></button>
+        </div>
+      </div>
+      <div class="nav-block" id="menuInstallBlock">
+        <div class="nav-block-title">바탕화면</div>
+        <div class="nav-links">
+          <button type="button" class="nav-link menu-install-btn" id="menuInstallBtn" onclick="addToHomeScreen()"><span>📲 바탕화면에 추가</span><span class="nav-link-sub">아이콘으로 바로 열기</span></button>
         </div>
       </div>
       <div class="nav-block">
@@ -3555,6 +3588,20 @@
       <div class="modal-footer">
         <button class="btn-secondary" onclick="nativeShareStore()">📱 다른 앱으로 공유</button>
         <button class="btn-primary" style="flex:1;" onclick="copyShareText()">공유 문구 복사</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 📲 바탕화면에 추가 안내 MODAL ================= -->
+  <div class="modal-overlay" id="installGuideModal">
+    <div class="modal-card install-guide-card" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="installGuideTitle" tabindex="-1">📲 바탕화면에 추가하는 방법</h3>
+        <button type="button" class="modal-close" onclick="closeInstallGuide()" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body" id="installGuideBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" onclick="closeInstallGuide()">확인했어요</button>
       </div>
     </div>
   </div>
@@ -5190,6 +5237,7 @@
       closeAuth();
       closeCopyModal();
       closeShareModal();
+      closeInstallGuide();
     }
     function showView(name) {
       /* 화면을 옮길 때 열려 있던 창이 새 화면 위에 남지 않도록 먼저 닫습니다. */
@@ -5761,6 +5809,119 @@
         copyStoreUrl();
       }
     }
+
+    /* ---------- 📲 바탕화면에 추가 ---------- */
+    var deferredInstallPrompt = null;
+    var INSTALL_TIP = '추가하면 바탕화면에 <b>초록색 조앙원단 아이콘</b>이 생겨요. 그 아이콘을 누르면 주소를 찾지 않고 바로 열립니다.';
+    var INSTALL_GUIDES = {
+      inapp: {
+        lead: '지금은 <b>카카오톡·네이버 같은 앱 안</b>에서 보고 계셔서 바로 추가할 수 없어요. 아래 순서대로 해 보세요.',
+        steps: [
+          '화면 <b>오른쪽 아래(또는 위)</b>의 <b>⋮</b> 메뉴를 누릅니다.',
+          '<b>다른 브라우저로 열기</b>를 누릅니다. <small>(아이폰은 <b>Safari로 열기</b>)</small>',
+          '열린 브라우저에서 다시 <b>📲 바탕화면에 추가</b> 버튼을 눌러 주세요.'
+        ]
+      },
+      ios: {
+        lead: '아이폰 사파리(Safari)에서 아래 순서대로 눌러 주세요.',
+        steps: [
+          '화면 아래 가운데의 공유 버튼 <b>□↑</b>을 누릅니다.',
+          '아래로 내려 <b>홈 화면에 추가</b>를 누릅니다.',
+          '오른쪽 위 <b>추가</b>를 누르면 끝! 바탕화면에 아이콘이 생깁니다.'
+        ]
+      },
+      android: {
+        lead: '브라우저 메뉴에서 바탕화면에 추가할 수 있어요.',
+        steps: [
+          '오른쪽 위(또는 아래)의 브라우저 메뉴 <b>⋮</b>를 누릅니다.',
+          '<b>현재 페이지 추가</b>를 누릅니다. <small>(크롬은 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>로 보여요)</small>',
+          '<b>홈 화면</b>을 누르면 바탕화면에 아이콘이 생깁니다.'
+        ]
+      },
+      desktop: {
+        lead: 'PC 브라우저에서는 주소창 오른쪽의 설치 아이콘으로 추가할 수 있어요.',
+        steps: [
+          '주소창 오른쪽의 설치 아이콘(컴퓨터 모양 또는 ⊕)을 누릅니다. 보이지 않으면 오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.',
+          '<b>저장 및 공유 → 페이지를 앱으로 설치</b>를 누릅니다. <small>(엣지는 <b>앱 → 이 사이트를 앱으로 설치</b>)</small>',
+          '<b>설치</b>를 누르면 바탕화면에 아이콘이 생깁니다.'
+        ]
+      }
+    };
+    function isStandaloneMode() {
+      try {
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+      } catch (e) {}
+      return window.navigator.standalone === true;
+    }
+    function updateInstallButtons() {
+      var hide = isStandaloneMode();
+      var topBtn = $('installHomeBtn'), menuBtn = $('menuInstallBtn'), block = $('menuInstallBlock');
+      if (topBtn) topBtn.hidden = hide;
+      if (menuBtn) menuBtn.hidden = hide;
+      if (block) block.hidden = hide;
+    }
+    function installGuideKind() {
+      var ua = navigator.userAgent || '';
+      if (/KAKAOTALK|KakaoTalk|NAVER\(inapp|NAVER_INAPP|DaumApps|Instagram|FBAN|FBAV|Line\//i.test(ua)) return 'inapp';
+      if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+      if (/Android/i.test(ua)) return 'android';
+      return 'desktop';
+    }
+    function installGuideHtml(kind, note) {
+      var g = INSTALL_GUIDES[kind] || INSTALL_GUIDES.desktop;
+      var steps = g.steps.map(function (line) { return '<li>' + line + '</li>'; }).join('');
+      return '<p class="install-guide-lead">' + g.lead + '</p>' +
+        (note ? '<p class="install-guide-note">' + note + '</p>' : '') +
+        '<ol class="order-steps install-guide-steps">' + steps + '</ol>' +
+        '<p class="install-guide-tip">' + INSTALL_TIP + '</p>';
+    }
+    function openInstallGuide(kind) {
+      var body = $('installGuideBody'), modal = $('installGuideModal');
+      if (!body || !modal) return;
+      var k = kind || installGuideKind();
+      var ua = navigator.userAgent || '';
+      var note = '';
+      if (k === 'ios' && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua)) note = '지금 사파리가 아닌 다른 앱에서 보고 계셔서, 먼저 공유 버튼에서 <b>Safari로 열기</b>를 누른 뒤 아래 순서대로 해 주세요.';
+      body.innerHTML = installGuideHtml(k, note);
+      modal.classList.add('active');
+      var title = $('installGuideTitle');
+      if (title) title.focus();
+    }
+    function closeInstallGuide() {
+      var m = $('installGuideModal');
+      if (m) m.classList.remove('active');
+    }
+    function addToHomeScreen() {
+      closeMenu();
+      if (isStandaloneMode()) { updateInstallButtons(); return; }
+      if (deferredInstallPrompt) {
+        var promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        try { promptEvent.prompt(); } catch (e) { openInstallGuide(); return; }
+        if (promptEvent.userChoice && promptEvent.userChoice.then) {
+          promptEvent.userChoice.then(function (choice) {
+            if (choice && choice.outcome === 'dismissed') showToast('설치를 취소하셨습니다. 필요할 때 다시 눌러 주세요');
+          }).catch(function () {});
+        }
+        return;
+      }
+      openInstallGuide();
+    }
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      updateInstallButtons();
+    });
+    window.addEventListener('appinstalled', function () {
+      deferredInstallPrompt = null;
+      updateInstallButtons();
+      showToast('바탕화면에 추가했습니다. 조앙원단 아이콘을 눌러 여세요');
+    });
+    try {
+      var standaloneQuery = window.matchMedia('(display-mode: standalone)');
+      if (standaloneQuery.addEventListener) standaloneQuery.addEventListener('change', updateInstallButtons);
+      else if (standaloneQuery.addListener) standaloneQuery.addListener(updateInstallButtons);
+    } catch (e) {}
 
     /* ---------- 공통 ---------- */
     function showCopyBox(text) {
@@ -6646,6 +6807,7 @@
       setupHomePhotoEditor();
       setupInquiries();
       initStaffAndNotice();
+      updateInstallButtons();
       var header = document.querySelector('body > header');
       if (typeof ResizeObserver === 'function') {
         new ResizeObserver(function () {
@@ -6684,6 +6846,7 @@
         if (e.key !== 'Escape') return;
         closeMenu();
         closeSupport();
+        closeInstallGuide();
         closePostcode();
       });
       var dep = $('fDepositAmount');
@@ -6749,6 +6912,7 @@
       adminResetUserPassword: adminResetUserPassword, copyResetPassword: copyResetPassword,
       goShop: goShop, shareStore: shareStore, openShareModal: openShareModal, closeShareModal: closeShareModal, closePostcode: closePostcode,
       copyStoreUrl: copyStoreUrl, copyShareText: copyShareText, nativeShareStore: nativeShareStore,
+      addToHomeScreen: addToHomeScreen, openInstallGuide: openInstallGuide, closeInstallGuide: closeInstallGuide,
       adminLogin: adminLogin, adminTab: adminTab, editCatalogProduct: editCatalogProduct,
       saveCatalogProduct: saveCatalogProduct, toggleCatalogSoldOut: toggleCatalogSoldOut, removeProduct: removeProduct,
       loadServerProducts: loadServerProducts, resetProductEditor: resetProductEditor,
