@@ -279,6 +279,137 @@ async function saveOrder(request, env, user) {
   }
 }
 
+/* ---------- 1대1 문의 ---------- */
+const INQUIRY_PAGE_SIZE = 25;
+const INQUIRY_BODY_LIMIT = 24000;
+const INQUIRY_REQUEST_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+async function readInquiryInput(request) {
+  if (!request.body || Number(request.headers.get('Content-Length')) > INQUIRY_BODY_LIMIT ||
+      request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > INQUIRY_BODY_LIMIT) {
+        reader.cancel().catch(() => {});
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function inquiryText(value, limit) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  return text.length <= limit ? text : null;
+}
+
+async function submitInquiry(request, db, user) {
+  const data = await readInquiryInput(request);
+  const name = inquiryText(data?.name, 40);
+  const message = inquiryText(data?.message, 2000);
+  const phone = normalizePhone(inquiryText(data?.phone, 20));
+  if (!name || !message || !PHONE_PATTERN.test(phone) ||
+      typeof data.requestId !== 'string' || !INQUIRY_REQUEST_ID.test(data.requestId)) {
+    return json({ ok: false, error: 'invalid_inquiry' }, 400);
+  }
+  if (data.member === true && !user) return json({ ok: false, error: 'login_required' }, 401);
+
+  const now = Date.now();
+  const windowStart = new Date(now - 10 * 60 * 1000).toISOString();
+  const result = await db.prepare(
+    'INSERT INTO inquiries (request_id, user_id, name, phone, message, created_at) ' +
+    'SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inquiries WHERE phone = ? AND created_at >= ?) < 5 ' +
+    'ON CONFLICT(request_id) DO NOTHING'
+  ).bind(data.requestId, user?.id ?? null, name, phone, message, new Date(now).toISOString(), phone, windowStart).run();
+  if (result.meta.changes) return json({ ok: true, member: !!user }, 201);
+  const prior = await db.prepare(
+    'SELECT 1 AS received FROM inquiries WHERE request_id = ? AND user_id IS ? AND name = ? AND phone = ? AND message = ?'
+  ).bind(data.requestId, user?.id ?? null, name, phone, message).first();
+  return prior ? json({ ok: true, member: !!user }) : json({ ok: false, error: 'try_later' }, 429);
+}
+
+async function listInquiries(db, url, user, admin) {
+  const cursor = url.searchParams.get('before');
+  const before = Number(cursor);
+  if (cursor !== null && (!/^[1-9][0-9]*$/.test(cursor) || !Number.isSafeInteger(before))) {
+    return json({ ok: false, error: 'bad_cursor' }, 400);
+  }
+  let fields = "id, message, status, created_at, answered_at, CASE WHEN status = 'answered' THEN reply ELSE '' END AS reply";
+  const where = [];
+  const args = [];
+  if (admin) fields = 'id, name, phone, user_id, message, status, reply, created_at, answered_at, revision';
+  else {
+    where.push('user_id = ?');
+    args.push(user.id);
+  }
+  if (cursor !== null) {
+    where.push('id < ?');
+    args.push(before);
+  }
+  const filter = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const { results } = await db.prepare('SELECT ' + fields + ' FROM inquiries' + filter + ' ORDER BY id DESC LIMIT ?')
+    .bind(...args, INQUIRY_PAGE_SIZE + 1).all();
+  const inquiries = results.slice(0, INQUIRY_PAGE_SIZE);
+  return json({
+    ok: true, inquiries, owner: user?.id ?? null,
+    next: results.length > inquiries.length ? inquiries.at(-1).id : null
+  });
+}
+
+async function replyToInquiry(request, db) {
+  const data = await readInquiryInput(request);
+  const reply = inquiryText(data?.reply, 2000);
+  if (!Number.isSafeInteger(data?.id) || data.id < 1 ||
+      !Number.isSafeInteger(data.revision) || data.revision < 1 ||
+      !['pending', 'answered'].includes(data.status) || reply === null ||
+      (data.status === 'answered' && !reply)) return json({ ok: false, error: 'invalid_reply' }, 400);
+  const answeredAt = data.status === 'answered' ? new Date().toISOString() : null;
+  const result = await db.prepare(
+    'UPDATE inquiries SET reply = ?, status = ?, answered_at = ?, revision = revision + 1 WHERE id = ? AND revision = ?'
+  ).bind(reply, data.status, answeredAt, data.id, data.revision).run();
+  if (!result.meta.changes) return json({ ok: false, error: 'inquiry_changed' }, 409);
+  return json({ ok: true, revision: data.revision + 1, answeredAt });
+}
+
+async function inquiriesApi(request, env, url, path) {
+  const admin = path === '/api/admin-inquiries';
+  const submitting = path === '/api/inquiries';
+  const write = request.method === 'POST';
+  if (!(admin ? write || request.method === 'GET' : submitting ? write : request.method === 'GET')) {
+    return json({ ok: false, error: 'method_not_allowed' }, 405);
+  }
+  if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
+  if (admin && !await isAdmin(request, env)) return json({ ok: false, error: 'unauthorized' }, 401);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false, error: 'inquiries_unavailable' }, 503);
+  try {
+    const user = admin ? null : await currentUser(request, env);
+    if (submitting) return await submitInquiry(request, db, user);
+    if (!admin && !user) return json({ ok: false, error: 'login_required' }, 401);
+    if (write) return await replyToInquiry(request, db);
+    if (admin && url.searchParams.has('count')) {
+      const row = await db.prepare("SELECT COUNT(*) AS pending FROM inquiries WHERE status = 'pending'").first();
+      return json({ ok: true, pending: row.pending });
+    }
+    return await listInquiries(db, url, user, admin);
+  } catch {
+    return json({ ok: false, error: 'inquiries_unavailable' }, 503);
+  }
+}
+
 const TRACKING_NUMBER = /^[0-9]{11}$/;
 const MEMBER_ORDER_PAGE_SIZE = 25;
 
@@ -1094,6 +1225,9 @@ export default {
       const member = await currentUser(request, env);
       if (!member) return json({ ok: false, error: 'login_required' }, 401);
       return saveOrder(request, env, member);
+    }
+    if (['/api/inquiries', '/api/member-inquiries', '/api/admin-inquiries'].includes(path)) {
+      return inquiriesApi(request, env, url, path);
     }
     if (path === '/api/member-orders') return memberOrders(request, env, url);
     if (path === '/api/admin-shipment') return saveShipment(request, env);

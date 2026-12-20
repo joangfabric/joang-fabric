@@ -2028,7 +2028,17 @@
     .menu-drawer .nav-link { font-size: 14px; padding: 11px 10px; }
 
     /* 상담센터 */
-    .support-card { max-width: 430px; }
+    .support-card { max-width: 430px; max-height: 90dvh; display: flex; flex-direction: column; }
+    .support-card .modal-body { min-height: 0; overflow-y: auto; }
+    .support-card .modal-header, .support-card .modal-footer { flex-shrink: 0; }
+    .inquiry-fields { border: 0; min-width: 0; padding: 0; }
+    .inquiry-fields legend { font-weight: 800; padding: 0; margin: 14px 0 8px; }
+    .inquiry-section { margin: 22px 0; }
+    .inquiry-item-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+    .inquiry-item-head h4, .inquiry-item-head time { overflow-wrap: anywhere; }
+    .inquiry-item time { font-size: 12px; color: var(--shop-muted); }
+    .inquiry-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 12px; }
+    .inquiry-reply { background: #f4f7f5; padding: 10px; border-radius: 6px; }
     .support-row { border: 1px solid var(--shop-line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
     .support-label { font-size: 11.5px; font-weight: 700; color: var(--shop-muted); }
     .support-value { font-size: 16px; font-weight: 800; color: var(--shop-ink); margin-top: 2px; }
@@ -2961,9 +2971,9 @@
 
   <!-- ================= 상담센터 ================= -->
   <div class="modal-overlay" id="supportModal">
-    <div class="modal-card support-card">
+    <div class="modal-card support-card" role="dialog" aria-modal="true" aria-labelledby="supportTitle">
       <div class="modal-header">
-        <h3 class="modal-title">💬 상담센터</h3>
+        <h3 class="modal-title" id="supportTitle" tabindex="-1">💬 상담센터</h3>
         <button class="modal-close" onclick="closeSupport()" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
@@ -2976,11 +2986,17 @@
           <div class="support-label">메일</div>
           <div class="support-value">scy6210@hanmail.net</div>
         </div>
-        <div class="support-guide">전화 상담 시간 외에는 1대1 문의에 남겨주세요.</div>
-        <div class="support-note">
-          <b>1대1 문의</b>는 지금 준비 중입니다. 문의를 적어 보내고 답변을 확인하는 기능은 서버가 붙은 뒤에 열릴 예정이라, 이 화면에서는 아직 글을 남기실 수 없습니다.
-          급하신 내용은 위 전화나 메일로 보내 주시면 사장님이 직접 확인합니다.
-        </div>
+        <form id="inquiryForm">
+          <fieldset class="inquiry-fields" id="inquiryFields">
+            <legend>1대1 문의</legend>
+            <div class="field"><label for="inquiryName">이름 또는 닉네임</label><input type="text" id="inquiryName" maxlength="40" autocomplete="name" required></div>
+            <div class="field"><label for="inquiryPhone">연락처</label><input type="tel" id="inquiryPhone" maxlength="20" autocomplete="tel" required></div>
+            <div class="field"><label for="inquiryMessage">문의 내용</label><textarea id="inquiryMessage" rows="4" maxlength="2000" required></textarea></div>
+          </fieldset>
+          <p class="support-note">회원은 마이페이지에서, 비회원은 남겨주신 연락처로 답변을 받으실 수 있습니다. 이름과 연락처는 문의 처리와 답변에 사용합니다.</p>
+          <button type="submit" class="mini-btn" id="inquirySend">문의 보내기</button>
+          <p class="admin-note" role="status" id="inquirySendStatus"></p>
+        </form>
       </div>
       <div class="modal-footer">
         <button class="btn-secondary" onclick="closeSupport()">닫기</button>
@@ -3112,6 +3128,14 @@
     </div>
     <div class="page-body">
       <div id="memberOrdersBody"></div>
+      <section class="inquiry-section" aria-labelledby="memberInquiryHeading">
+        <div class="inquiry-item-head">
+          <h3 id="memberInquiryHeading">내 문의</h3>
+          <button type="button" class="mini-btn" id="memberInquiryRefresh">문의 새로고침</button>
+        </div>
+        <p class="admin-note" role="status" id="memberInquiryStatus"></p>
+        <div id="memberInquiryList"></div>
+      </section>
       <button type="button" class="logout-btn member-logout" id="memberSignOut" onclick="doLogout()" hidden>로그아웃</button>
     </div>
   </section>
@@ -3137,6 +3161,7 @@
           <button class="admin-tab active" data-panel="panelMemo" onclick="adminTab('panelMemo', this)">📝 메모장</button>
           <button class="admin-tab" data-panel="panelProducts" onclick="adminTab('panelProducts', this)">🧶 상품 관리</button>
           <button class="admin-tab" data-panel="panelOrders" onclick="adminTab('panelOrders', this)">🧾 주문내역</button>
+          <button class="admin-tab" data-panel="panelInquiries" onclick="adminTab('panelInquiries', this)">💬 1대1 문의 <span id="adminInquiryCount" aria-live="polite"></span></button>
           <button class="admin-tab" data-panel="panelCatalogMenu" onclick="adminTab('panelCatalogMenu', this)">카탈로그 메뉴</button>
           <button class="admin-tab" data-panel="panelSettings" onclick="adminTab('panelSettings', this)">⚙️ 설정</button>
         </div>
@@ -3237,6 +3262,18 @@
               <button class="mini-btn" id="catalogMenuSave" type="submit" disabled>사이트에 저장</button>
             </form>
           </div>
+        </div>
+
+        <div class="admin-panel" id="panelInquiries" hidden>
+          <div class="panel">
+            <div class="inquiry-item-head">
+              <h3 class="panel-title">1대1 문의함</h3>
+              <button type="button" class="mini-btn" id="adminInquiryRefresh">문의 새로고침</button>
+            </div>
+            <p class="admin-note">회원은 답변완료로 저장된 답변을 마이페이지에서 확인합니다. 비회원에게는 남긴 연락처로 회신해 주세요.</p>
+            <p class="admin-note" role="status" id="adminInquiryStatus"></p>
+          </div>
+          <div id="adminInquiryList"></div>
         </div>
 
         <div class="admin-panel" id="panelSettings" hidden>
@@ -4358,7 +4395,11 @@
     function openSupport() {
       closeMenu();
       var m = $('supportModal');
-      if (m) m.classList.add('active');
+      if (m) {
+        fillInquiryForm();
+        m.classList.add('active');
+        $('supportTitle').focus();
+      }
     }
     function closeSupport() {
       var m = $('supportModal');
@@ -4620,6 +4661,245 @@
       copyText(orders.map(orderText).join('\n\n──────────\n\n'), '주문서 ' + orders.length + '건을 복사했습니다.');
     }
 
+    /* ---------- 1대1 문의 ---------- */
+    var inquiryRequestId = null;
+    var inquiryAccountId = null;
+    var memberInquiryLoad = 0;
+    var memberInquiryOwner = null;
+    var adminInquiryLoad = 0;
+    var adminInquiryCountLoad = 0;
+
+    function fillInquiryForm() {
+      var name = $('inquiryName'), phone = $('inquiryPhone');
+      if (currentUser) {
+        if (!name.value.trim()) name.value = currentUser.name;
+        if (!phone.value.trim()) phone.value = fmtPhone(currentUser.phone);
+      }
+    }
+    function syncInquiryAccount() {
+      var next = currentUser?.id || null;
+      if (next === inquiryAccountId) return;
+      if (inquiryAccountId) {
+        $('inquiryForm').reset();
+        $('inquirySendStatus').textContent = '';
+        clearMemberInquiries();
+      }
+      inquiryRequestId = null;
+      inquiryAccountId = next;
+      if ($('supportModal').classList.contains('active')) fillInquiryForm();
+    }
+    async function sendInquiry(event) {
+      event.preventDefault();
+      var button = $('inquirySend'), status = $('inquirySendStatus');
+      if (button.disabled) return;
+      var name = $('inquiryName').value.trim();
+      var phone = $('inquiryPhone').value.replace(/[^0-9]/g, '');
+      var message = $('inquiryMessage').value.trim();
+      if (!name || !message || !/^0[0-9]{9,10}$/.test(phone)) {
+        status.textContent = '이름, 연락 가능한 전화번호, 문의 내용을 확인해 주세요.';
+        return;
+      }
+
+      var owner = inquiryAccountId;
+      var requestId = inquiryRequestId || crypto.randomUUID();
+      inquiryRequestId = requestId;
+      $('inquiryFields').disabled = true;
+      button.disabled = true;
+      status.textContent = '문의를 보내는 중입니다.';
+      try {
+        var response = await postJson('/api/inquiries', { requestId, name, phone, message, member: !!owner });
+        if (owner !== inquiryAccountId) return;
+        if (response.status === 401) throw new Error('로그인이 만료됐습니다. 다시 로그인한 뒤 문의해 주세요.');
+        if (response.status === 429) throw new Error('문의가 여러 건 접수됐습니다. 잠시 후 다시 보내 주세요.');
+        if (!response.ok) throw new Error('접수를 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.');
+        $('inquiryForm').reset();
+        inquiryRequestId = null;
+        fillInquiryForm();
+        status.textContent = response.body.member
+          ? '문의가 접수됐습니다. 답변은 마이페이지의 내 문의에서 확인할 수 있습니다.'
+          : '문의가 접수됐습니다. 답변이 준비되면 남겨주신 연락처로 연락드리겠습니다.';
+        if (!$('myOrdersView').hidden) loadMemberInquiries();
+      } catch (error) {
+        if (owner === inquiryAccountId) {
+          status.textContent = error instanceof TypeError ? '연결을 확인한 뒤 다시 보내 주세요.' : error.message;
+        }
+      } finally {
+        $('inquiryFields').disabled = false;
+        button.disabled = false;
+      }
+    }
+
+    function clearMemberInquiries() {
+      memberInquiryLoad++;
+      memberInquiryOwner = null;
+      $('memberInquiryList').textContent = '';
+      $('memberInquiryStatus').textContent = '';
+    }
+    function inquiryStatusLabel(status) { return status === 'answered' ? '답변완료' : '대기중'; }
+    function inquiryDate(time) {
+      return new Date(time).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+    }
+    function memberInquiryHtml(row) {
+      return '<article class="panel inquiry-item"><div class="inquiry-item-head"><time datetime="' +
+        esc(row.created_at) + '">' + esc(inquiryDate(row.created_at)) + '</time><strong>' +
+        inquiryStatusLabel(row.status) + '</strong></div><p class="inquiry-text">' + esc(row.message) + '</p>' +
+        (row.status === 'answered' ? '<div class="inquiry-reply"><strong>조앙원단 답변</strong>' +
+          '<p class="inquiry-text">' + esc(row.reply) + '</p><time datetime="' + esc(row.answered_at) +
+          '">' + esc(inquiryDate(row.answered_at)) + '</time></div>' : '') + '</article>';
+    }
+    async function loadMemberInquiries(button) {
+      var version = ++memberInquiryLoad;
+      var root = $('memberInquiryList'), status = $('memberInquiryStatus');
+      if (button) button.disabled = true;
+      else {
+        root.textContent = '';
+        status.textContent = '문의 내역을 불러오는 중입니다.';
+      }
+      try {
+        var response = await fetch('/api/member-inquiries' + (button ? '?before=' + encodeURIComponent(button.dataset.before) : ''), { cache: 'no-store' });
+        if (version !== memberInquiryLoad || $('myOrdersView').hidden) return;
+        if (response.status === 401) {
+          clearMemberInquiries();
+          status.textContent = '로그인하시면 내 문의와 답변을 확인할 수 있습니다.';
+          return;
+        }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (version !== memberInquiryLoad || $('myOrdersView').hidden) return;
+        if (button && memberInquiryOwner !== data.owner) { loadMemberInquiries(); return; }
+        memberInquiryOwner = data.owner;
+        var html = data.inquiries.map(memberInquiryHtml).join('') + inquiryMoreHtml(data.next);
+        if (button) button.outerHTML = html;
+        else root.innerHTML = html;
+        status.textContent = (html || button) ? '' : '등록한 문의가 없습니다.';
+      } catch {
+        if (version !== memberInquiryLoad || $('myOrdersView').hidden) return;
+        if (button) button.disabled = false;
+        status.textContent = '문의 내역을 불러오지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+    function inquiryMoreHtml(next) {
+      return next ? '<button type="button" class="mini-btn" data-before="' + esc(next) + '">이전 문의 더보기</button>' : '';
+    }
+
+    function clearAdminInquiries() {
+      adminInquiryLoad++;
+      adminInquiryCountLoad++;
+      $('adminInquiryCount').textContent = '';
+      $('adminInquiryList').textContent = '';
+      $('adminInquiryStatus').textContent = '';
+    }
+    function adminInquiriesActive() { return !$('adminView').hidden && !$('adminMain').hidden; }
+    async function refreshInquiryCount() {
+      if (!adminInquiriesActive()) return;
+      var version = ++adminInquiryCountLoad;
+      try {
+        var response = await fetch('/api/admin-inquiries?count=1', { cache: 'no-store' });
+        var data = response.ok ? await response.json() : null;
+        if (version !== adminInquiryCountLoad || !adminInquiriesActive()) return;
+        var badge = $('adminInquiryCount');
+        var label = data ? '(미답변 ' + data.pending + '건)' : '';
+        if (badge.textContent !== label) badge.textContent = label;
+      } catch {
+        if (version === adminInquiryCountLoad) $('adminInquiryCount').textContent = '';
+      }
+    }
+    function adminInquiryHtml(row) {
+      return '<article class="panel inquiry-item"><div class="inquiry-item-head"><h4>' +
+        esc(row.name) + ' <small>(' + (row.user_id ? '회원' : '비회원') + ')</small></h4><strong data-inquiry-state>' +
+        inquiryStatusLabel(row.status) + '</strong></div>' +
+        '<p class="admin-note"><a href="tel:' + esc(row.phone) + '">' + esc(fmtPhone(row.phone)) +
+        '</a> · <time datetime="' + esc(row.created_at) + '">' + esc(inquiryDate(row.created_at)) +
+        '</time></p><p class="inquiry-text">' + esc(row.message) + '</p>' +
+        '<form data-id="' + esc(row.id) + '" data-revision="' + esc(row.revision) + '">' +
+        '<div class="field"><label for="inquiryReply-' + esc(row.id) + '">답변</label>' +
+        '<textarea id="inquiryReply-' + esc(row.id) + '" name="reply" maxlength="2000" rows="3">' +
+        esc(row.reply) + '</textarea></div><div class="field"><label for="inquiryState-' +
+        esc(row.id) + '">상태</label><select name="status" id="inquiryState-' + esc(row.id) + '">' +
+        '<option value="pending"' + (row.status === 'pending' ? ' selected' : '') + '>대기중</option>' +
+        '<option value="answered"' + (row.status === 'answered' ? ' selected' : '') + '>답변완료</option></select></div>' +
+        '<button type="submit" class="mini-btn">답변 저장</button><p class="admin-note" role="status"></p></form></article>';
+    }
+    async function loadAdminInquiries(button) {
+      if (!adminInquiriesActive()) return;
+      var version = ++adminInquiryLoad;
+      var root = $('adminInquiryList'), status = $('adminInquiryStatus');
+      if (button) button.disabled = true;
+      else status.textContent = '문의 내역을 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/admin-inquiries' + (button ? '?before=' + encodeURIComponent(button.dataset.before) : ''), { cache: 'no-store' });
+        if (version !== adminInquiryLoad || !adminInquiriesActive()) return;
+        if (response.status === 401) {
+          clearAdminInquiries();
+          status.textContent = '운영방에 다시 로그인해 주세요.';
+          return;
+        }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (version !== adminInquiryLoad || !adminInquiriesActive()) return;
+        var html = data.inquiries.map(adminInquiryHtml).join('') + inquiryMoreHtml(data.next);
+        if (button) button.outerHTML = html;
+        else root.innerHTML = html;
+        status.textContent = (html || button) ? '' : '접수된 문의가 없습니다.';
+      } catch {
+        if (version !== adminInquiryLoad || !adminInquiriesActive()) return;
+        if (button) button.disabled = false;
+        status.textContent = '문의 내역을 불러오지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+    async function saveAdminInquiry(event) {
+      event.preventDefault();
+      var form = event.target;
+      if (!form.matches('form[data-id]') || !adminInquiriesActive()) return;
+      var button = form.querySelector('button[type="submit"]');
+      var status = form.querySelector('[role="status"]');
+      if (button.disabled) return;
+      var reply = form.elements.reply.value.trim();
+      var state = form.elements.status.value;
+      if (state === 'answered' && !reply) {
+        status.textContent = '답변을 작성한 뒤 답변완료로 저장해 주세요.';
+        return;
+      }
+      button.disabled = true;
+      form.elements.reply.disabled = true;
+      form.elements.status.disabled = true;
+      status.textContent = '저장하는 중입니다.';
+      try {
+        var response = await postJson('/api/admin-inquiries', {
+          id: Number(form.dataset.id), revision: Number(form.dataset.revision), status: state, reply
+        });
+        if (!form.isConnected || !adminInquiriesActive()) return;
+        if (response.status === 409) throw new Error('다른 곳에서 이 문의가 변경됐습니다. 작성한 답변을 복사한 뒤 새로고침해 주세요.');
+        if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (!response.ok) throw new Error('저장하지 못했습니다. 다시 시도해 주세요.');
+        form.dataset.revision = response.body.revision;
+        form.closest('article').querySelector('[data-inquiry-state]').textContent = inquiryStatusLabel(state);
+        status.textContent = state === 'answered' ? '답변완료로 저장했습니다.' : '대기중으로 저장했습니다.';
+        refreshInquiryCount();
+      } catch (error) {
+        if (form.isConnected) status.textContent = error.message;
+      } finally {
+        form.elements.reply.disabled = false;
+        form.elements.status.disabled = false;
+        button.disabled = false;
+      }
+    }
+    function setupInquiries() {
+      $('inquiryForm').addEventListener('submit', sendInquiry);
+      $('inquiryForm').addEventListener('input', function () { inquiryRequestId = null; });
+      $('memberInquiryRefresh').addEventListener('click', function () { loadMemberInquiries(); });
+      $('memberInquiryList').addEventListener('click', function (event) {
+        var button = event.target.closest('button[data-before]');
+        if (button) loadMemberInquiries(button);
+      });
+      $('adminInquiryRefresh').addEventListener('click', function () { refreshInquiryCount(); loadAdminInquiries(); });
+      $('adminInquiryList').addEventListener('click', function (event) {
+        var button = event.target.closest('button[data-before]');
+        if (button) loadAdminInquiries(button);
+      });
+      $('adminInquiryList').addEventListener('submit', saveAdminInquiry);
+    }
+
     /* ---------- 마이페이지 ---------- */
     var memberOrderLoad = 0;
     var memberOrdersOwner = null;
@@ -4643,6 +4923,7 @@
       if (location.hash !== '#my-orders') history.replaceState(null, '', '#my-orders');
       showView('myOrdersView');
       loadMemberOrders();
+      loadMemberInquiries();
     }
     function memberPaymentHtml(o, payment) {
       if (o.status !== '입금 대기') return '';
@@ -4747,7 +5028,11 @@
     function showView(name) {
       /* 화면을 옮길 때 열려 있던 창이 새 화면 위에 남지 않도록 먼저 닫습니다. */
       closeOverlays();
-      if (name !== 'myOrdersView' && !$('myOrdersView').hidden) clearMemberOrders();
+      if (name !== 'myOrdersView' && !$('myOrdersView').hidden) {
+        clearMemberOrders();
+        clearMemberInquiries();
+      }
+      if (name !== 'adminView' && !$('adminView').hidden) clearAdminInquiries();
       ['shopView', 'orderView', 'doneView', 'adminView', 'myOrdersView'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== name);
@@ -4776,6 +5061,7 @@
       }).catch(function () {});
     }
     function showAdminGate() {
+      clearAdminInquiries();
       orderLoadVersion++;
       serverOrders = [];
       orders = [];
@@ -4829,7 +5115,7 @@
       return false;
     }
     function adminTab(panelId, btn) {
-      ['panelMemo', 'panelProducts', 'panelOrders', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
+      ['panelMemo', 'panelProducts', 'panelOrders', 'panelInquiries', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== panelId);
       });
@@ -4837,6 +5123,7 @@
       for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
       if (btn) btn.classList.add('active');
       if (panelId === 'panelOrders') loadAdminOrders();
+      if (panelId === 'panelInquiries' && !$('adminInquiryList').children.length) loadAdminInquiries();
       if (panelId === 'panelProducts') loadServerProducts();
       if (panelId === 'panelSettings') loadShopStats();
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
@@ -4892,6 +5179,8 @@
       $('freeShipToggle').checked = !!config.freeShipping;
       renderAdminProducts();
       loadAdminOrders();
+      refreshInquiryCount();
+      if (!$('panelInquiries').hidden) loadAdminInquiries();
     }
     function renderAdminProducts() {
       var rows = products.slice().sort(compareProducts).map(function (p) {
@@ -5349,6 +5638,7 @@
       return String(value || '');
     }
     function renderAccount() {
+      syncInquiryAccount();
       var chip = $('accountChip'), out = $('logoutBtn');
       $('guestAccount').hidden = !!currentUser;
       var menuLabel = $('menuAccountLabel'), menuBtn = $('menuAccountBtn'), menuOut = $('menuLogoutBtn');
@@ -5432,7 +5722,10 @@
       $('authModal').classList.remove('active');
       renderAccount();
       fillOrderForm();
-      if (!$('myOrdersView').hidden) loadMemberOrders();
+      if (!$('myOrdersView').hidden) {
+        loadMemberOrders();
+        loadMemberInquiries();
+      }
       authReason = '';
       showToast(user.name + '님, 반갑습니다');
       if (authPendingSubmit) {
@@ -5508,6 +5801,8 @@
         renderAccount();
         if (!$('myOrdersView').hidden) {
           clearMemberOrders();
+          clearMemberInquiries();
+          $('memberInquiryStatus').textContent = '로그인하시면 내 문의와 답변을 확인할 수 있습니다.';
           $('memberOrdersBody').innerHTML = '<p>로그인하시면 내 주문 내역을 확인할 수 있습니다.</p>' +
             '<button type="button" class="mini-btn" onclick="openAuth()">로그인</button>';
         }
@@ -5648,6 +5943,7 @@
 
     function init() {
       setupHomePhotoEditor();
+      setupInquiries();
       var header = document.querySelector('body > header');
       if (typeof ResizeObserver === 'function') {
         new ResizeObserver(function () {
@@ -5703,17 +5999,27 @@
       if (!document.hidden) loadServerProducts();
     });
     window.setInterval(function () {
-      if (!document.hidden) loadServerProducts();
+      if (!document.hidden) {
+        loadServerProducts();
+        refreshInquiryCount();
+      }
     }, 30000);
     window.addEventListener('pagehide', function () {
-      if (!$('myOrdersView').hidden) clearMemberOrders();
+      if (!$('myOrdersView').hidden) {
+        clearMemberOrders();
+        clearMemberInquiries();
+      }
+      if (!$('adminView').hidden) clearAdminInquiries();
     });
     window.addEventListener('pageshow', function (event) {
-      if (event.persisted) recordShopVisit();
-      if (event.persisted && !$('myOrdersView').hidden) {
+      if (!event.persisted) return;
+      recordShopVisit();
+      if (!$('myOrdersView').hidden) {
         loadSession();
         loadMemberOrders();
+        loadMemberInquiries();
       }
+      if (!$('adminView').hidden) openAdmin();
     });
 
     Object.assign(window, {
