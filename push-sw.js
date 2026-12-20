@@ -5,15 +5,14 @@ const MESSAGES = {
 };
 
 /* 알림 종류별로 열 화면: 문의는 B방 미답변 문의, 주문은 B방 미확인 새 주문, 테스트는 B방. */
-const FOCUS = {
-  inquiry: 'pendingInquiries',
-  order: 'newOrders',
-  test: ''
+const DESTINATIONS = {
+  inquiry: '/#staff?focus=pendingInquiries',
+  order: '/#staff?focus=newOrders',
+  test: '/#staff'
 };
 
 function destinationFor(kind) {
-  const focus = Object.hasOwn(FOCUS, kind) ? FOCUS[kind] : '';
-  return new URL('/#staff' + (focus ? '?focus=' + focus : ''), self.location.origin).href;
+  return new URL(Object.hasOwn(DESTINATIONS, kind) ? DESTINATIONS[kind] : '/#staff', self.location.origin).href;
 }
 
 self.addEventListener('push', (event) => {
