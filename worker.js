@@ -410,6 +410,163 @@ async function inquiriesApi(request, env, url, path) {
   }
 }
 
+/* ---------- 관리자 요약과 첫 화면 알림 ---------- */
+async function staffDashboard(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false }, 401);
+  try {
+    const row = await env.ORDERS_DB.prepare(
+      "SELECT role, (SELECT COUNT(*) FROM orders o WHERE o.status = '입금 대기' " +
+      'AND NOT EXISTS (SELECT 1 FROM staff_seen_orders s WHERE s.order_id = o.id)) AS newOrders, ' +
+      "(SELECT COUNT(*) FROM orders WHERE status = '입금 대기') AS awaitingPayment, " +
+      "(SELECT COUNT(*) FROM orders WHERE status = '입금 확인') AS paid, " +
+      "(SELECT COUNT(*) FROM inquiries WHERE status = 'pending') AS pendingInquiries " +
+      'FROM staff_roles WHERE user_id = ?'
+    ).bind(user.id).first();
+    return row ? json({ ok: true, ...row }) : json({ ok: false }, 403);
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+async function operationsSettings(request, env, path) {
+  const method = request.method;
+  if (method !== 'GET' && method !== 'POST') return json({ ok: false }, 405);
+  const isSeen = path === '/api/admin-order-seen';
+  if (isSeen && method !== 'POST') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  if (!await isAdmin(request, env)) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false }, 503);
+  try {
+    if (method === 'GET') {
+      const { results } = await db.prepare(
+        'SELECT u.name, u.phone, s.role FROM staff_roles s JOIN users u ON u.id = s.user_id ORDER BY u.name, u.phone'
+      ).all();
+      return json({ ok: true, staff: results });
+    }
+    const data = await readInquiryInput(request);
+    if (isSeen) {
+      if (typeof data?.id !== 'string' || !ORDER_ID.test(data.id)) return json({ ok: false }, 400);
+      await db.prepare(
+        'INSERT INTO staff_seen_orders (order_id, seen_at) SELECT id, ? FROM orders WHERE id = ? ' +
+        'ON CONFLICT(order_id) DO NOTHING'
+      ).bind(new Date().toISOString(), data.id).run();
+      return json({ ok: true });
+    }
+    const phone = normalizePhone(data?.phone);
+    const role = data?.role;
+    if (!PHONE_PATTERN.test(phone) || !['member', 'manager', 'operator'].includes(role)) return json({ ok: false }, 400);
+    const user = await db.prepare('SELECT id FROM users WHERE phone = ?').bind(phone).first();
+    if (!user) return json({ ok: false, error: 'member_not_found' }, 404);
+    if (role === 'member') await db.prepare('DELETE FROM staff_roles WHERE user_id = ?').bind(user.id).run();
+    else await db.prepare(
+      'INSERT INTO staff_roles (user_id, role) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET role = excluded.role'
+    ).bind(user.id, role).run();
+    return json({ ok: true });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+async function staffHomeNotice(request, env, photoOnly) {
+  const method = request.method;
+  if (!(photoOnly ? method === 'GET' : ['GET', 'POST', 'DELETE'].includes(method))) return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  try {
+    const access = await db.prepare('SELECT role FROM staff_roles WHERE user_id = ?').bind(user.id).first();
+    if (!access) return json({ ok: false }, 403);
+    if (photoOnly) return await homeNoticePhoto(request, db, true);
+    if (request.method === 'POST') return await saveHomeNotice(request, db);
+    if (method === 'DELETE') {
+      const data = await readInquiryInput(request);
+      if (!Number.isSafeInteger(data?.revision) || data.revision < 1) return json({ ok: false }, 400);
+      const result = await db.prepare(
+        "UPDATE home_notice SET title = '', message = '', starts_on = '', ends_on = '', enabled = 0, " +
+        'photo = NULL, revision = revision + 1 WHERE id = 1 AND revision = ?'
+      ).bind(data.revision).run();
+      return result.meta.changes ? json({ ok: true, revision: data.revision + 1 }) : json({ ok: false }, 409);
+    }
+    const notice = await db.prepare(
+      'SELECT title, message, starts_on, ends_on, enabled, revision, photo IS NOT NULL AS hasPhoto FROM home_notice WHERE id = 1'
+    ).first();
+    return json({ ok: true, notice: notice ?? null });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+async function saveHomeNotice(request, db) {
+  if (Number(request.headers.get('Content-Length')) > MAX_UPLOAD_BYTES + 12000 ||
+      !request.headers.get('Content-Type')?.startsWith('multipart/form-data;')) return json({ ok: false }, 400);
+  let data, photo = null;
+  try {
+    const form = await request.formData();
+    const fields = form.get('notice');
+    if (typeof fields !== 'string' || fields.length > 5000) return json({ ok: false }, 400);
+    data = JSON.parse(fields);
+    const file = form.get('photo');
+    if (file !== null) {
+      if (file.type !== 'image/jpeg' || file.size < 4 || file.size > MAX_UPLOAD_BYTES) return json({ ok: false }, 400);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) return json({ ok: false }, 400);
+      photo = bytes.buffer;
+    }
+  } catch {
+    return json({ ok: false }, 400);
+  }
+  const title = inquiryText(data?.title, 80);
+  const message = inquiryText(data?.message, 500);
+  if (!title || !message || !validProductDate(data.start) || !validProductDate(data.end) ||
+      data.end < data.start || typeof data.enabled !== 'boolean' || typeof data.removePhoto !== 'boolean' ||
+      !Number.isSafeInteger(data.revision) || data.revision < 0) return json({ ok: false }, 400);
+  const values = [title, message, data.start, data.end, Number(data.enabled)];
+  const replacePhoto = Number(photo !== null || data.removePhoto);
+  const result = data.revision === 0
+    ? await db.prepare('INSERT INTO home_notice VALUES (1, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT(id) DO NOTHING')
+      .bind(...values, photo).run()
+    : await db.prepare(
+      'UPDATE home_notice SET title = ?, message = ?, starts_on = ?, ends_on = ?, enabled = ?, revision = revision + 1, ' +
+      'photo = CASE WHEN ? THEN ? ELSE photo END WHERE id = 1 AND revision = ?'
+    ).bind(...values, replacePhoto, photo, data.revision).run();
+  return result.meta.changes ? json({ ok: true, revision: data.revision + 1 }) : json({ ok: false }, 409);
+}
+
+async function homeNoticePhoto(request, db, admin) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  const revision = Number(new URL(request.url).searchParams.get('v'));
+  if (!Number.isSafeInteger(revision) || revision < 1) return json({ ok: false }, 404);
+  const day = shopDate(Date.now());
+  try {
+    const query = 'SELECT photo FROM home_notice WHERE id = 1 AND revision = ? AND photo IS NOT NULL';
+    const row = admin ? await db.prepare(query).bind(revision).first() :
+      await db.prepare(query + ' AND enabled = 1 AND starts_on <= ? AND ends_on >= ?').bind(revision, day, day).first();
+    return row ? new Response(new Uint8Array(row.photo), {
+      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+    }) : json({ ok: false }, 404);
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+async function publicHomeNotice(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  const day = shopDate(Date.now());
+  try {
+    const row = await env.ORDERS_DB.prepare(
+      'SELECT title, message, revision, photo IS NOT NULL AS hasPhoto FROM home_notice WHERE id = 1 AND enabled = 1 AND starts_on <= ? AND ends_on >= ?'
+    ).bind(day, day).first();
+    return json({ ok: true, day, notice: row ?? null });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 const TRACKING_NUMBER = /^[0-9]{11}$/;
 const MEMBER_ORDER_PAGE_SIZE = 25;
 
@@ -1228,6 +1385,14 @@ export default {
     }
     if (['/api/inquiries', '/api/member-inquiries', '/api/admin-inquiries'].includes(path)) {
       return inquiriesApi(request, env, url, path);
+    }
+    if (path === '/api/staff-dashboard') return staffDashboard(request, env);
+    if (path === '/api/home-notice') return publicHomeNotice(request, env);
+    if (path === '/api/home-notice-photo') return homeNoticePhoto(request, env.ORDERS_DB, false);
+    if (path === '/api/staff-home-notice') return staffHomeNotice(request, env, false);
+    if (path === '/api/staff-home-notice-photo') return staffHomeNotice(request, env, true);
+    if (path === '/api/admin-staff' || path === '/api/admin-order-seen') {
+      return operationsSettings(request, env, path);
     }
     if (path === '/api/member-orders') return memberOrders(request, env, url);
     if (path === '/api/admin-shipment') return saveShipment(request, env);

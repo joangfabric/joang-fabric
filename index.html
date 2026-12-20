@@ -2106,6 +2106,23 @@
     .card-title a { color: inherit; text-decoration: none; }
     .list-more { display: block; margin: 14px auto 0; padding: 8px 14px; min-height: 40px; }
     .shop-back-to-top { display: none; }
+    .staff-header-links { display: flex; justify-content: center; gap: 12px; padding: 0 12px 8px; }
+    .staff-header-links a { color: var(--shop-accent); font-size: 13px; font-weight: 700; }
+    #staffHeaderBadge, #staffDrawerBadge { color: #b52527; font-weight: 800; white-space: nowrap; }
+    .staff-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .staff-counts .panel { margin: 0; overflow-wrap: anywhere; }
+    .staff-counts dd { margin: 4px 0 0; font-size: 20px; font-weight: 800; color: var(--shop-accent); }
+    .staff-notice-editor summary { cursor: pointer; color: var(--shop-accent); font-weight: 800; }
+    .staff-notice-editor[open] form { margin-top: 14px; }
+    .staff-role-list { margin: 0 0 12px; padding-left: 22px; }
+    .home-notice { max-width: 540px; margin: 14px auto 0; border: 1px solid var(--shop-line);
+      border-radius: 10px; padding: 12px 14px; background: #f5f8f5; text-align: left; }
+    .home-notice:not([hidden]) + .hero-title { margin-top: 12px; }
+    .home-notice summary { cursor: pointer; color: var(--shop-accent); font-weight: 800; overflow-wrap: anywhere; }
+    .home-notice-message { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .home-notice-photo { display: block; width: 100%; max-width: 380px; max-height: 220px; object-fit: contain;
+      object-position: left center; margin-top: 8px; border-radius: 6px; }
+    .home-notice-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; }
     .list-more[hidden], #noticeList > [hidden], #galleryList > [hidden], #productPageIntro[hidden] { display: none; }
     #productPageIntro { padding: 20px 16px; }
     #productPageIntro h1 { color: var(--shop-accent); margin-bottom: 8px; }
@@ -2129,6 +2146,7 @@
 
     @media (max-width: 899px) {
       .nav-toggle { display: grid; }
+      .staff-header-links { display: none; }
       .catalog-nav { display: none !important; }
       .catalog-layout { gap: 0; }
       .info-card { padding: 15px 14px; }
@@ -2795,6 +2813,10 @@
       <a href="#visitSection">매장 안내</a>
       <a href="#policySection">주문 안내</a>
     </nav>
+    <nav class="staff-header-links" id="staffHeaderLinks" aria-label="관리 메뉴" hidden>
+      <a href="#admin" id="staffHeaderOperator" hidden>A</a>
+      <a href="#staff">B<span id="staffHeaderBadge"></span></a>
+    </nav>
   </header>
 
   <!-- ================= SHOP VIEW ================= -->
@@ -2803,6 +2825,17 @@
     <section class="hero">
       <div class="hero-content">
         <div id="homeWelcome">
+          <section class="home-notice" id="homeNotice" aria-label="첫 화면 알림" hidden>
+            <details id="homeNoticeDetails" open>
+              <summary id="homeNoticeTitle"></summary>
+              <p class="home-notice-message" id="homeNoticeMessage"></p>
+              <img class="home-notice-photo" id="homeNoticePhoto" alt="알림 사진" hidden>
+            </details>
+            <div class="home-notice-actions">
+              <button type="button" class="mini-btn" id="homeNoticeHideToday">오늘 하루 보지 않기</button>
+              <button type="button" class="mini-btn" id="homeNoticeClose">닫기</button>
+            </div>
+          </section>
           <h1 class="hero-title">한 땀의 정성이 빛나는 원단.</h1>
           <div class="home-photo-frame">
             <img id="homePhoto" class="home-photo" src="/api/home-photo" alt="조앙원단 대표 사진"
@@ -2966,6 +2999,12 @@
           <a class="nav-link" href="tel:01082561810"><span>📞 010-8256-1810</span><span class="nav-link-sub">전화 상담</span></a>
         </div>
       </div>
+      <nav class="nav-block" id="staffDrawerLinks" aria-label="관리 메뉴" hidden>
+        <div class="nav-links">
+          <a class="nav-link" href="#admin" id="staffDrawerOperator" hidden>A</a>
+          <a class="nav-link" href="#staff">B<span id="staffDrawerBadge"></span></a>
+        </div>
+      </nav>
     </div>
   </aside>
 
@@ -3140,6 +3179,45 @@
     </div>
   </section>
 
+  <section class="page-view" id="staffView" hidden>
+    <div class="page-head">
+      <button type="button" class="btn-back" onclick="goShop()">← 쇼핑으로</button>
+      <h2>관리자</h2>
+    </div>
+    <div class="page-body">
+      <details id="staffNoticeEditor" class="panel staff-notice-editor" hidden>
+        <summary>✏️ 팝업 알림 글쓰기</summary>
+            <form id="noticeEditForm">
+              <fieldset id="noticeEditor" class="inquiry-fields" disabled>
+                <div class="field"><label for="noticeEditTitle">제목</label><input id="noticeEditTitle" type="text" maxlength="80" required></div>
+                <div class="field"><label for="noticeEditMessage">알림 내용</label><textarea id="noticeEditMessage" maxlength="500" required></textarea></div>
+                <div class="field"><label for="noticeEditStart">표시 시작일</label><input id="noticeEditStart" type="date" required></div>
+                <div class="field"><label for="noticeEditEnd">표시 종료일</label><input id="noticeEditEnd" type="date" required></div>
+                <img id="noticeEditPreview" class="home-notice-photo" alt="저장된 알림 사진" hidden>
+                <div class="field"><label for="noticeEditFile">사진 한 장 (선택)</label><input id="noticeEditFile" type="file" accept="image/*"></div>
+                <label id="noticeRemovePhotoWrap" hidden><input id="noticeRemovePhoto" type="checkbox"> 저장된 사진 빼기</label>
+                <p class="admin-note">한국 시간 기준으로 종료일 밤까지 표시합니다. 새 사진을 고르면 기존 사진을 교체합니다.</p>
+                <label class="check-line"><input id="noticeEditEnabled" type="checkbox"><span>정한 기간에 손님 화면에 표시</span></label>
+                <button class="mini-btn" type="submit">알림 저장</button>
+                <button class="mini-btn" id="noticeUnpublish" type="button" hidden>지금 내리기</button>
+                <button class="mini-btn danger" id="noticeDelete" type="button" hidden>알림 삭제</button>
+              </fieldset>
+              <p class="admin-note" id="noticeEditStatus" role="status"></p>
+            </form>
+        <button type="button" class="mini-btn" id="noticeEditorReload" hidden>알림 다시 불러오기</button>
+      </details>
+      <button type="button" class="mini-btn" id="staffRefresh">건수 새로고침</button>
+      <p class="admin-note" id="staffStatus" role="status"></p>
+      <dl class="staff-counts" id="staffCounts" hidden>
+        <div class="panel"><dt>미확인 새 주문</dt><dd id="staff-newOrders"></dd></div>
+        <div class="panel"><dt>입금 대기</dt><dd id="staff-awaitingPayment"></dd></div>
+        <div class="panel"><dt>입금 확인 · 배송 준비</dt><dd id="staff-paid"></dd></div>
+        <div class="panel"><dt>미답변 문의</dt><dd id="staff-pendingInquiries"></dd></div>
+      </dl>
+      <p class="inquiry-section"><a href="#admin" id="staffOperatorLink" hidden>A 열기</a></p>
+    </div>
+  </section>
+
   <!-- ================= ADMIN (비노출 운영방) ================= -->
   <section class="page-view" id="adminView" hidden>
     <div class="page-head">
@@ -3277,6 +3355,20 @@
         </div>
 
         <div class="admin-panel" id="panelSettings" hidden>
+          <section class="panel" aria-labelledby="staffRoleHeading">
+            <h3 class="panel-title" id="staffRoleHeading">관리자 권한</h3>
+            <ul class="staff-role-list" id="staffRoleList"></ul>
+            <form id="staffRoleForm">
+              <div class="field"><label for="staffRolePhone">가입한 회원의 연락처</label><input id="staffRolePhone" type="tel" required maxlength="20"></div>
+              <div class="field"><label for="staffRoleValue">권한</label>
+                <select id="staffRoleValue">
+                  <option value="manager">실무 관리자</option><option value="operator">운영진</option><option value="member">일반 회원으로 변경</option>
+                </select>
+              </div>
+              <button class="mini-btn" id="staffRoleSave" type="submit">권한 저장</button>
+              <p class="admin-note" id="staffRoleStatus" role="status"></p>
+            </form>
+          </section>
           <div class="panel">
             <h3 class="panel-title">첫 화면 대표 사진</h3>
             <form id="homePhotoForm">
@@ -3437,7 +3529,7 @@
         <p><strong>방문 안내</strong>: 방문 전 미리 연락 부탁드립니다. (<a href="tel:01082561810">010-8256-1810</a>) · <a href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%84%B1%EB%8F%99%EA%B5%AC%20%EA%B8%88%ED%98%B8%EB%8F%991%EA%B0%80%20633%20%EB%B2%BD%EC%82%B0%EC%95%84%ED%8C%8C%ED%8A%B8%20%EC%A0%9C%EC%83%81%EA%B0%80%EB%8F%99" target="_blank" rel="noopener">네이버 지도에서 보기</a></p>
         <p style="font-size: 10px; color: #6d5952;">* 사업자등록 소재지: 서울특별시 성동구 동호로 100 두산아파트 114동 402호</p>
       </div>
-      <div class="footer-copy">&copy; 2026 JOANG FABRIC. All Rights Reserved. · <a class="admin-link" href="#admin">운영자</a></div>
+      <div class="footer-copy">&copy; 2026 JOANG FABRIC. All Rights Reserved.</div>
     </div>
   </footer>
 
@@ -5033,7 +5125,8 @@
         clearMemberInquiries();
       }
       if (name !== 'adminView' && !$('adminView').hidden) clearAdminInquiries();
-      ['shopView', 'orderView', 'doneView', 'adminView', 'myOrdersView'].forEach(function (id) {
+      if (name !== 'staffView' && !$('staffView').hidden) resetStaffNoticeEditor();
+      ['shopView', 'orderView', 'doneView', 'staffView', 'adminView', 'myOrdersView'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== name);
       });
@@ -5125,7 +5218,7 @@
       if (panelId === 'panelOrders') loadAdminOrders();
       if (panelId === 'panelInquiries' && !$('adminInquiryList').children.length) loadAdminInquiries();
       if (panelId === 'panelProducts') loadServerProducts();
-      if (panelId === 'panelSettings') loadShopStats();
+      if (panelId === 'panelSettings') { loadShopStats(); loadStaffRoles(); }
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
     }
     async function loadShopStats() {
@@ -5180,6 +5273,7 @@
       renderAdminProducts();
       loadAdminOrders();
       refreshInquiryCount();
+      if (!$('panelSettings').hidden) loadStaffRoles();
       if (!$('panelInquiries').hidden) loadAdminInquiries();
     }
     function renderAdminProducts() {
@@ -5506,6 +5600,9 @@
       $('orderModalTitle').textContent = '주문서 ' + o.id;
       $('orderModalBody').innerHTML = '<div class="detail-text" style="font-size:12.5px">' + esc(orderText(o)) + '</div>' + shipmentForm(o);
       $('orderModal').classList.add('active');
+      postJson('/api/admin-order-seen', { id: o.id }).then(function (result) {
+        if (result.ok) refreshStaff();
+      }).catch(function () {});
     }
     function closeOrderModal() { $('orderModal').classList.remove('active'); }
     function backupOrders() {
@@ -5639,6 +5736,7 @@
     }
     function renderAccount() {
       syncInquiryAccount();
+      refreshStaff();
       var chip = $('accountChip'), out = $('logoutBtn');
       $('guestAccount').hidden = !!currentUser;
       var menuLabel = $('menuAccountLabel'), menuBtn = $('menuAccountBtn'), menuOut = $('menuLogoutBtn');
@@ -5861,11 +5959,289 @@
       copyText(btn && btn.getAttribute('data-pw') ? btn.getAttribute('data-pw') : '', '새 비밀번호를 복사했습니다');
     }
 
+    /* ---------- 관리자 화면 / 기간 알림 ---------- */
+    var staffRequest = 0;
+    var homeNoticeRequest = 0;
+    var activeHomeNoticeKey = '';
+    var closedHomeNoticeKey = '';
+    var savedHomeNotice = null;
+    var noticeEditorAccount = null;
+    var noticeEditorVersion = 0;
+
+    function resetStaffNoticeEditor() {
+      noticeEditorVersion++;
+      noticeEditorAccount = null;
+      savedHomeNotice = null;
+      $('staffNoticeEditor').open = false;
+      $('noticeEditForm').reset();
+      $('noticeEditPreview').removeAttribute('src');
+      $('noticeEditPreview').hidden = true;
+      $('noticeEditStatus').textContent = '';
+      $('noticeEditorReload').hidden = true;
+      $('noticeEditor').disabled = true;
+    }
+
+    function paintStaff(data) {
+      var operator = data?.role === 'operator';
+      $('staffHeaderLinks').hidden = !data;
+      $('staffDrawerLinks').hidden = !data;
+      $('staffOperatorLink').hidden = !operator;
+      $('staffDrawerOperator').hidden = !operator;
+      $('staffHeaderOperator').hidden = !operator;
+      var badge = data?.newOrders ? ' 🔔 ' + data.newOrders : '';
+      $('staffHeaderBadge').textContent = badge;
+      $('staffDrawerBadge').textContent = badge;
+      ['newOrders', 'awaitingPayment', 'paid', 'pendingInquiries'].forEach(function (key) {
+        $('staff-' + key).textContent = data ? data[key] + '건' : '';
+      });
+      $('staffCounts').hidden = !data;
+      $('staffNoticeEditor').hidden = !data;
+      if (!data || (noticeEditorAccount && noticeEditorAccount !== currentUser?.id)) resetStaffNoticeEditor();
+    }
+    async function refreshStaff() {
+      var version = ++staffRequest;
+      var status = $('staffStatus');
+      if (!currentUser) {
+        paintStaff(null);
+        status.textContent = '관리자 권한이 있는 회원으로 로그인해 주세요.';
+        return;
+      }
+      try {
+        var response = await fetch('/api/staff-dashboard', { cache: 'no-store' });
+        var data = response.ok ? await response.json() : null;
+        if (version !== staffRequest) return;
+        paintStaff(data);
+        status.textContent = data ? '' : response.status === 401 || response.status === 403
+          ? '관리자 권한이 있는 회원으로 로그인해 주세요.' : '건수를 불러오지 못했습니다. 다시 시도해 주세요.';
+      } catch {
+        if (version !== staffRequest) return;
+        paintStaff(null);
+        status.textContent = '건수를 불러오지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+
+    function hideHomeNotice(today) {
+      if (today && activeHomeNoticeKey) {
+        try { localStorage.setItem('joang-home-notice-hidden', activeHomeNoticeKey); } catch {}
+      }
+      closedHomeNoticeKey = activeHomeNoticeKey;
+      $('homeNotice').hidden = true;
+    }
+    async function refreshHomeNotice() {
+      var version = ++homeNoticeRequest;
+      try {
+        var response = await fetch('/api/home-notice', { cache: 'no-store' });
+        if (!response.ok) return;
+        var data = await response.json();
+        if (version !== homeNoticeRequest) return;
+        var notice = data.notice;
+        var key = notice ? data.day + ':' + notice.revision : '';
+        var hiddenKey = '';
+        try { hiddenKey = localStorage.getItem('joang-home-notice-hidden'); } catch {}
+        if (!key || key === hiddenKey || key === closedHomeNoticeKey) {
+          $('homeNotice').hidden = true;
+          return;
+        }
+        if (activeHomeNoticeKey !== key) {
+          activeHomeNoticeKey = key;
+          $('homeNoticeTitle').textContent = notice.title;
+          $('homeNoticeMessage').textContent = notice.message;
+          var image = $('homeNoticePhoto');
+          image.hidden = !notice.hasPhoto;
+          if (notice.hasPhoto) image.src = '/api/home-notice-photo?v=' + notice.revision;
+          else image.removeAttribute('src');
+          $('homeNoticeDetails').open = true;
+        }
+        $('homeNotice').hidden = false;
+      } catch {}
+    }
+
+    async function loadStaffRoles() {
+      var list = $('staffRoleList');
+      try {
+        var response = await fetch('/api/admin-staff', { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if ($('adminView').hidden || $('adminMain').hidden) return;
+        list.replaceChildren();
+        for (var person of data.staff) {
+          var li = document.createElement('li');
+          li.textContent = person.name + ' · ' + fmtPhone(person.phone) + ' · ' +
+            (person.role === 'operator' ? '운영진' : '실무 관리자');
+          list.append(li);
+        }
+        if (!data.staff.length) list.textContent = '지정된 계정이 없습니다.';
+      } catch { list.textContent = '관리자 계정을 불러오지 못했습니다.'; }
+    }
+    async function saveStaffRole(event) {
+      event.preventDefault();
+      var form = event.currentTarget;
+      var status = $('staffRoleStatus');
+      var button = $('staffRoleSave');
+      button.disabled = true;
+      status.textContent = '저장하는 중입니다.';
+      try {
+        var result = await postJson('/api/admin-staff', { phone: $('staffRolePhone').value, role: $('staffRoleValue').value });
+        status.textContent = result.ok ? '권한을 저장했습니다.' : result.status === 404
+          ? '이 연락처로 가입한 회원을 찾을 수 없습니다.' : '권한을 저장하지 못했습니다.';
+        if (result.ok) {
+          form.reset();
+          loadStaffRoles();
+          refreshStaff();
+        }
+      } catch { status.textContent = '연결을 확인한 뒤 다시 시도해 주세요.'; }
+      finally { button.disabled = false; }
+    }
+
+    function fillHomeNoticeEditor(notice) {
+      savedHomeNotice = notice;
+      var today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      $('noticeEditTitle').value = notice?.title || '';
+      $('noticeEditMessage').value = notice?.message || '';
+      $('noticeEditStart').value = notice?.starts_on || today;
+      $('noticeEditEnd').value = notice?.ends_on || today;
+      $('noticeEditEnabled').checked = !!notice?.enabled;
+      $('noticeEditFile').value = '';
+      $('noticeRemovePhoto').checked = false;
+      $('noticeRemovePhotoWrap').hidden = !notice?.hasPhoto;
+      $('noticeUnpublish').hidden = !notice?.enabled;
+      $('noticeDelete').hidden = !notice?.title;
+      var preview = $('noticeEditPreview');
+      preview.hidden = !notice?.hasPhoto;
+      if (notice?.hasPhoto) preview.src = '/api/staff-home-notice-photo?v=' + notice.revision;
+      else preview.removeAttribute('src');
+    }
+    async function loadHomeNoticeEditor() {
+      var status = $('noticeEditStatus');
+      var version = ++noticeEditorVersion;
+      noticeEditorAccount = currentUser?.id;
+      $('noticeEditorReload').hidden = true;
+      $('noticeEditor').disabled = true;
+      status.textContent = '저장된 알림을 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/staff-home-notice', { cache: 'no-store' });
+        if (version !== noticeEditorVersion) return;
+        if (response.status === 401 || response.status === 403) { refreshStaff(); return; }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (version !== noticeEditorVersion) return;
+        fillHomeNoticeEditor(data.notice);
+        status.textContent = '';
+        $('noticeEditor').disabled = false;
+      } catch {
+        if (version !== noticeEditorVersion) return;
+        status.textContent = '저장된 알림을 불러오지 못했습니다.';
+        $('noticeEditorReload').hidden = false;
+      }
+    }
+    async function saveHomeNoticeEditor(unpublish) {
+      var editor = $('noticeEditor');
+      if (editor.disabled || (unpublish && !savedHomeNotice)) return;
+      var status = $('noticeEditStatus');
+      var previous = savedHomeNotice;
+      var version = noticeEditorVersion;
+      var data = {
+        title: unpublish ? previous.title : $('noticeEditTitle').value.trim(),
+        message: unpublish ? previous.message : $('noticeEditMessage').value.trim(),
+        start: unpublish ? previous.starts_on : $('noticeEditStart').value,
+        end: unpublish ? previous.ends_on : $('noticeEditEnd').value,
+        enabled: !unpublish && $('noticeEditEnabled').checked,
+        removePhoto: !unpublish && $('noticeRemovePhoto').checked,
+        revision: previous?.revision || 0
+      };
+      if (!data.title || !data.message || !data.start || data.end < data.start) {
+        status.textContent = '제목, 알림 내용과 시작·종료 날짜를 확인해 주세요.';
+        return;
+      }
+      var file = !unpublish && !data.removePhoto ? $('noticeEditFile').files[0] : null;
+      editor.disabled = true;
+      status.textContent = '저장하는 중입니다.';
+      try {
+        var form = new FormData();
+        form.set('notice', JSON.stringify(data));
+        if (file) form.set('photo', await prepareProductPhoto(file), 'notice.jpg');
+        if (version !== noticeEditorVersion) return;
+        var response = await fetch('/api/staff-home-notice', { method: 'POST', body: form });
+        if (version !== noticeEditorVersion) return;
+        if (response.status === 401 || response.status === 403) { refreshStaff(); return; }
+        if (response.status === 409) {
+          $('noticeEditorReload').hidden = false;
+          throw new Error('다른 곳에서 알림을 바꿨습니다. 작성한 글을 복사한 뒤 다시 불러와 주세요.');
+        }
+        if (!response.ok) throw new Error('알림을 저장하지 못했습니다.');
+        var result = await response.json();
+        if (version !== noticeEditorVersion) return;
+        $('noticeEditorReload').hidden = true;
+        fillHomeNoticeEditor({
+          title: data.title, message: data.message, starts_on: data.start, ends_on: data.end,
+          enabled: data.enabled, revision: result.revision,
+          hasPhoto: !!file || (!data.removePhoto && !!previous?.hasPhoto)
+        });
+        status.textContent = data.enabled ? '알림을 저장했습니다.' : '알림을 내렸습니다.';
+        refreshHomeNotice();
+      } catch (error) {
+        if (version === noticeEditorVersion) {
+          status.textContent = error instanceof TypeError ? '연결을 확인한 뒤 다시 시도해 주세요.' : error.message;
+        }
+      } finally { if (version === noticeEditorVersion) editor.disabled = false; }
+    }
+    async function deleteHomeNotice() {
+      var editor = $('noticeEditor');
+      if (editor.disabled || !savedHomeNotice?.title ||
+          !window.confirm('알림의 글과 사진을 지울까요? 손님 화면에서도 내려갑니다.')) return;
+      var version = noticeEditorVersion;
+      var status = $('noticeEditStatus');
+      editor.disabled = true;
+      status.textContent = '알림을 지우는 중입니다.';
+      try {
+        var response = await fetch('/api/staff-home-notice', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ revision: savedHomeNotice.revision })
+        });
+        if (version !== noticeEditorVersion) return;
+        if (response.status === 401 || response.status === 403) { refreshStaff(); return; }
+        if (response.status === 409) {
+          $('noticeEditorReload').hidden = false;
+          status.textContent = '다른 곳에서 알림을 바꿨습니다. 다시 불러온 뒤 지워 주세요.';
+          return;
+        }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (version !== noticeEditorVersion) return;
+        $('noticeEditorReload').hidden = true;
+        fillHomeNoticeEditor({ revision: data.revision });
+        status.textContent = '알림을 삭제했습니다.';
+        refreshHomeNotice();
+      } catch {
+        if (version === noticeEditorVersion) status.textContent = '알림을 지우지 못했습니다. 다시 시도해 주세요.';
+      } finally { if (version === noticeEditorVersion) editor.disabled = false; }
+    }
+    function initStaffAndNotice() {
+      $('staffRefresh').addEventListener('click', refreshStaff);
+      $('staffRoleForm').addEventListener('submit', saveStaffRole);
+      $('noticeEditForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        saveHomeNoticeEditor(false);
+      });
+      $('noticeUnpublish').addEventListener('click', function () { saveHomeNoticeEditor(true); });
+      $('noticeEditorReload').addEventListener('click', loadHomeNoticeEditor);
+      $('noticeDelete').addEventListener('click', deleteHomeNotice);
+      $('staffNoticeEditor').addEventListener('toggle', function (event) {
+        if (event.currentTarget.open && !noticeEditorAccount) loadHomeNoticeEditor();
+      });
+      $('homeNoticeClose').addEventListener('click', function () { hideHomeNotice(false); });
+      $('homeNoticeHideToday').addEventListener('click', function () { hideHomeNotice(true); });
+      refreshHomeNotice();
+    }
+
     /* ---------- 시작 ---------- */
     function handleHash() {
       if (location.hash === '#admin') openAdmin();
       else if (location.hash === '#my-orders') openMyPage();
-      else if (!$('myOrdersView').hidden) goShop();
+      else if (location.hash === '#staff') {
+        showView('staffView');
+        refreshStaff();
+      } else if (!$('myOrdersView').hidden || !$('staffView').hidden) goShop();
     }
     function setupSectionPreview(listId, buttonId, more, less) {
       var entries = Array.from($(listId).children);
@@ -5944,6 +6320,7 @@
     function init() {
       setupHomePhotoEditor();
       setupInquiries();
+      initStaffAndNotice();
       var header = document.querySelector('body > header');
       if (typeof ResizeObserver === 'function') {
         new ResizeObserver(function () {
@@ -5996,12 +6373,18 @@
     }
     window.addEventListener('hashchange', handleHash);
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) loadServerProducts();
+      if (!document.hidden) {
+        loadServerProducts();
+        refreshStaff();
+        if (!$('shopView').hidden) refreshHomeNotice();
+      }
     });
     window.setInterval(function () {
       if (!document.hidden) {
         loadServerProducts();
         refreshInquiryCount();
+        if (!$('staffHeaderLinks').hidden || !$('staffView').hidden) refreshStaff();
+        if (!$('shopView').hidden) refreshHomeNotice();
       }
     }, 30000);
     window.addEventListener('pagehide', function () {
@@ -6010,6 +6393,8 @@
         clearMemberInquiries();
       }
       if (!$('adminView').hidden) clearAdminInquiries();
+      staffRequest++;
+      paintStaff(null);
     });
     window.addEventListener('pageshow', function (event) {
       if (!event.persisted) return;
@@ -6020,6 +6405,8 @@
         loadMemberInquiries();
       }
       if (!$('adminView').hidden) openAdmin();
+      refreshStaff();
+      refreshHomeNotice();
     });
 
     Object.assign(window, {

@@ -17,3 +17,4 @@ product-ids-migration.sql
 product-search-migration.sql
 home-photo-schema.sql
 inquiries-schema.sql
+staff-and-notice-schema.sql
