@@ -2472,6 +2472,14 @@
     .detail-related img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin-bottom: 5px; }
     .detail-related strong { display: block; margin-top: 4px; }
     #authModal { z-index: 1001; }
+    #logoutDialog {
+      inset: 0; margin: auto; width: min(380px, calc(100% - 32px)); border: 0; color: var(--shop-ink);
+    }
+    #logoutDialog:not([open]) { display: none; }
+    #logoutDialog::backdrop { background: rgba(0, 0, 0, .5); }
+    #logoutDialog .modal-footer { flex-wrap: wrap; }
+    #logoutDialog .modal-footer button { flex: 1 1 auto; min-height: 44px; }
+    #logoutDialog .btn-primary { background: var(--shop-accent); }
     .product-feedback { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--shop-line); }
     .product-feedback-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
     .product-feedback-actions .mini-btn {
@@ -3742,6 +3750,17 @@
       </div>
     </div>
   </div>
+
+  <dialog id="logoutDialog" class="modal-card" aria-labelledby="logoutTitle">
+    <div class="modal-header">
+      <h3 class="modal-title" id="logoutTitle">로그아웃할까요?</h3>
+    </div>
+    <p class="modal-body product-feedback-meta" id="logoutStatus" role="status" hidden></p>
+    <form class="modal-footer" method="dialog">
+      <button type="submit" class="btn-secondary" id="keepShopping" autofocus>계속 이용하기</button>
+      <button type="button" class="btn-primary" id="confirmLogout">로그아웃</button>
+    </form>
+  </dialog>
 
   <!-- Footer -->
   <footer>
@@ -5766,6 +5785,7 @@
       closeCopyModal();
       closeShareModal();
       closeInstallGuide();
+      if (!$('confirmLogout').disabled) $('logoutDialog').close();
     }
     function showView(name) {
       /* 화면을 옮길 때 열려 있던 창이 새 화면 위에 남지 않도록 먼저 닫습니다. */
@@ -6386,6 +6406,20 @@
     var deferredInstallPrompt = null;
     var INSTALL_TIP = '추가하면 바탕화면에 <b>초록색 조앙원단 아이콘</b>이 생겨요. 그 아이콘을 누르면 주소를 찾지 않고 바로 열립니다.';
     var INSTALL_GUIDES = {
+      kakaoAndroid: {
+        lead: '<b>카톡에서 여셨나요?</b> 설치 없이도 둘러보고 주문하실 수 있어요.',
+        steps: [
+          '휴대폰 화면 <b>맨 아래 오른쪽에 있는 카카오톡 메뉴(⋮)</b>를 눌러 <b>다른 브라우저로 열기</b>를 선택해 주세요.',
+          '새로 열린 화면에서 조앙원단의 <b>바탕화면에 추가</b>를 눌러 주세요.'
+        ]
+      },
+      kakaoIos: {
+        lead: '<b>카톡에서 여셨나요?</b> 설치 없이도 둘러보고 주문하실 수 있어요.',
+        steps: [
+          '카카오톡 화면 <b>맨 위 가운데의 인터넷 주소</b>를 눌러 <b>Safari로 열기</b>를 선택해 주세요.',
+          'Safari에서 조앙원단의 <b>바탕화면에 추가</b>를 눌러 주세요.'
+        ]
+      },
       inapp: {
         lead: '지금은 <b>카카오톡·네이버 같은 앱 안</b>에서 보고 계셔서 바로 추가할 수 없어요. 아래 순서대로 해 보세요.',
         steps: [
@@ -6434,8 +6468,10 @@
     }
     function installGuideKind() {
       var ua = navigator.userAgent || '';
-      if (/KAKAOTALK|KakaoTalk|NAVER\(inapp|NAVER_INAPP|DaumApps|Instagram|FBAN|FBAV|Line\//i.test(ua)) return 'inapp';
-      if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+      var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (/KAKAOTALK/i.test(ua)) return ios ? 'kakaoIos' : 'kakaoAndroid';
+      if (/NAVER\(inapp|NAVER_INAPP|DaumApps|Instagram|FBAN|FBAV|Line\//i.test(ua)) return 'inapp';
+      if (ios) return 'ios';
       if (/Android/i.test(ua)) return 'android';
       return 'desktop';
     }
@@ -6709,12 +6745,27 @@
       return false;
     }
     function doLogout() {
-      closeMenu();
-      fetch('/api/auth/logout', { method: 'POST' }).catch(function () {}).then(function () {
+      var dialog = $('logoutDialog');
+      if (!currentUser || dialog.open) return;
+      $('logoutStatus').hidden = true;
+      dialog.showModal();
+    }
+    async function confirmLogout() {
+      var dialog = $('logoutDialog'), confirm = $('confirmLogout'), keep = $('keepShopping');
+      if (!dialog.open || confirm.disabled) return;
+      var status = $('logoutStatus');
+      confirm.disabled = keep.disabled = true;
+      status.hidden = false;
+      status.textContent = '로그아웃하는 중입니다.';
+      try {
+        var response = await fetch('/api/auth/logout', { method: 'POST' });
+        if (!response.ok) throw new Error();
         currentUser = null;
         authPendingSubmit = false;
         authReason = '';
         renderAccount();
+        dialog.close();
+        closeMenu();
         if (!$('myOrdersView').hidden) {
           clearMemberOrders();
           clearMemberInquiries();
@@ -6722,8 +6773,15 @@
           $('memberOrdersBody').innerHTML = '<p>로그인하시면 내 주문 내역을 확인할 수 있습니다.</p>' +
             '<button type="button" class="mini-btn" onclick="openAuth()">로그인</button>';
         }
+        var login = $('myOrdersView').hidden ? $('guestAccount') : $('memberOrdersBody');
+        login.querySelector('button')?.focus({ preventScroll: true });
         showToast('로그아웃했습니다');
-      });
+      } catch {
+        status.textContent = '로그아웃하지 못했습니다. 잠시 후 다시 눌러 주세요.';
+      } finally {
+        confirm.disabled = keep.disabled = false;
+        if (dialog.open) keep.focus();
+      }
     }
     function loadSession() {
       fetch('/api/auth/me', { cache: 'no-store' }).then(function (res) {
@@ -7748,6 +7806,10 @@
       setupDetailControls();
       initStaffAndNotice();
       listenForPushClicks();
+      $('confirmLogout').addEventListener('click', confirmLogout);
+      $('logoutDialog').addEventListener('cancel', function (event) {
+        if ($('confirmLogout').disabled) event.preventDefault();
+      });
       updateInstallButtons();
       var header = document.querySelector('body > header');
       if (typeof ResizeObserver === 'function') {
@@ -7784,7 +7846,7 @@
       if (si) si.addEventListener('input', handleSearch);
       $('storeSearch').addEventListener('submit', submitSearch);
       document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Escape') return;
+        if (e.key !== 'Escape' || $('logoutDialog').open) return;
         closeMenu();
         closeSupport();
         closeInstallGuide();
