@@ -8,7 +8,7 @@
   "background_color": "#ffffff",
   "theme_color": "#146650",
   "icons": [
-    { "src": "/push-icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/push-icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/home-icon-sew-dream-border-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/home-icon-sew-dream-border-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
