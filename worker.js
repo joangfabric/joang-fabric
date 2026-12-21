@@ -78,7 +78,7 @@ function readAccounts(env) {
 }
 
 const ORDER_STATUSES = ['입금 대기', '입금 확인', '발송완료', '취소'];
-const SESSION_SECONDS = 8 * 60 * 60;
+const SESSION_SECONDS = 7 * 24 * 60 * 60; /* 7일 */
 const SESSION_COOKIE = '__Host-joang-admin';
 const ORDER_ID = /^J[0-9]{8}-[a-f0-9]{16}$/;
 
