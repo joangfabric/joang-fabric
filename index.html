@@ -2436,6 +2436,50 @@
 
       .shipment-note { margin: 10px 0 0; color: #4a5568; font-size: .9rem; line-height: 1.6; word-break: keep-all; }
     #memberShipmentPushToggle { min-height: 44px; padding-inline: 14px; font-size: .9rem; }
+    #shopView .card-img-wrap { display: block; }
+    #shopView .card-price-row { flex-wrap: wrap; column-gap: 5px; row-gap: 0; margin-bottom: 0; }
+    #shopView .card-price, #shopView .card-unit { white-space: nowrap; }
+    #detailModal .modal-header { gap: 6px; }
+    body:has(#detailModal.active) #shopBackToTop { display: none; }
+    .detail-share { display: grid; place-items: center; flex: 0 0 40px; height: 40px;
+      border: 0; border-radius: 8px; background: #f0f7f2; color: var(--shop-accent); cursor: pointer; }
+    .detail-share svg { width: 19px; height: 19px; }
+    .detail-gallery { margin-bottom: 12px; }
+    .detail-gallery .detail-img { display: block; aspect-ratio: 4 / 3; margin: 0; object-fit: contain;
+      background: #f7f7f5; touch-action: pan-y pinch-zoom; user-select: none; }
+    .detail-gallery-nav { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+    .detail-gallery-nav button { display: grid; place-items: center; color: var(--shop-accent);
+      border: 0; background: transparent; cursor: pointer; min-width: 30px; min-height: 36px; font-size: 18px; }
+    .detail-gallery-nav button[disabled] { opacity: .4; cursor: default; }
+    .detail-gallery-dots { display: flex; flex-wrap: wrap; justify-content: center; }
+    .detail-gallery-dots button { min-width: 22px; }
+    .detail-gallery-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #cbded2; }
+    .detail-gallery-dots button[aria-current="true"]::before { background: var(--shop-accent); }
+    .detail-gallery-count { text-align: center; font-size: 12px; color: var(--shop-muted); }
+    #detailFoot { display: block; }
+    #detailFoot[hidden] { display: none; }
+    .detail-purchase-controls, .detail-footer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .detail-purchase-controls { margin-bottom: 8px; }
+    .detail-purchase-controls[hidden] { display: none; }
+    .detail-footer-actions .detail-add { flex: 0 0 auto; min-width: 96px; padding: 0 15px; }
+    .detail-footer-actions .member-link { font-size: 14px; min-height: 44px; }
+    .detail-footer-actions .member-link[hidden] { display: none; }
+    .detail-purchase-status:empty { display: none; }
+    .detail-related { border-top: 1px solid var(--shop-line); margin-top: 18px; padding-top: 14px; }
+    .detail-related > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+    .detail-related button { min-width: 0; padding: 7px; text-align: left; background: #fff; color: var(--shop-ink);
+      border: 1px solid var(--shop-line); border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+    .detail-related img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin-bottom: 5px; }
+    .detail-related strong { display: block; margin-top: 4px; }
+    #authModal { z-index: 1001; }
+    .product-feedback { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--shop-line); }
+    .product-feedback-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .product-feedback-actions .mini-btn {
+      min-height: 40px; font-size: 14px; padding-inline: 12px;
+      color: var(--shop-accent); background: #f0f7f2; border-color: #cbded2;
+    }
+    .product-feedback-entry { margin: 8px 0; padding: 10px 0; border-top: 1px solid var(--shop-line); }
+    .product-feedback-meta { color: var(--shop-muted); font-size: 13px; overflow-wrap: anywhere; }
 </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
   <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
@@ -3210,9 +3254,12 @@
 
   <!-- ================= PRODUCT DETAIL ================= -->
   <div class="modal-overlay" id="detailModal">
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <div class="modal-header">
         <h3 class="modal-title" id="detailTitle">상품</h3>
+        <button type="button" class="detail-share" onclick="copyProductLink()" aria-label="상품 링크 복사" title="상품 링크 복사">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v9h16v-9h-2"/></svg>
+        </button>
         <button class="modal-close" onclick="closeDetail()" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body" id="detailBody"></div>
@@ -3376,6 +3423,12 @@
         <button type="button" class="mini-btn" id="staffPushTest" disabled>테스트 알림 보내기</button>
         <p class="admin-note" id="staffPushStatus" role="status"></p>
       </section>
+      <details id="staffProductReviews" class="panel staff-notice-editor" hidden>
+        <summary>상품 후기 관리</summary>
+        <p class="product-feedback-meta" role="status" id="staffProductReviewStatus"></p>
+        <div id="staffProductReviewList"></div>
+        <button type="button" class="mini-btn" id="staffProductReviewMore" hidden>이전 후기 더보기</button>
+      </details>
       <button type="button" class="mini-btn" id="staffRefresh">건수 새로고침</button>
       <p class="admin-note" id="staffStatus" role="status"></p>
       <div class="staff-counts" id="staffCounts" hidden>
@@ -3473,6 +3526,9 @@
                 <div class="field"><label for="npSetLength">세트 원단 길이(마)</label><input type="number" id="npSetLength" min="0.1" max="1000" step="0.1" placeholder="예) 3.5"></div>
                 <div class="field"><label for="npSummary">한 줄 설명</label><input type="text" id="npSummary" maxlength="500"></div>
                 <div class="field"><label for="npDetail">상세 설명</label><textarea id="npDetail" rows="7" maxlength="16000"></textarea></div>
+                <div class="field"><label for="npRelated">함께 쓰기 좋은 상품</label><textarea id="npRelated" rows="3" maxlength="2000" placeholder="상품 링크 또는 상품번호를 한 줄에 하나씩"></textarea>
+                  <p class="admin-note">최대 6개를 넣을 수 있어요. 상품번호가 같은 상품은 공유 아이콘으로 복사한 링크를 붙여 주세요.</p>
+                </div>
                 <div class="field"><label for="npStock">재고 안내</label><input type="text" id="npStock" maxlength="400"></div>
                 <div class="field"><label for="npColors">색상 (한 줄에 하나)</label><textarea id="npColors" rows="3" placeholder="검정&#10;아이보리"></textarea></div>
                 <div class="field"><label for="npPriceNote">가격 안내</label><input type="text" id="npPriceNote" maxlength="400"></div>
@@ -4011,8 +4067,10 @@
       if (!$('staffOrderView').hidden && !manualSaving) renderManualOrderSummary();
       if (openProductId && $('detailModal').classList.contains('active')) {
         var id = openProductId;
-        if (products.some(function (p) { return p.id === id; })) openDetail(id);
-        else closeDetail();
+        var next = products.find(function (p) { return p.id === id; });
+        var prior = previous.find(function (p) { return p.id === id; });
+        if (!next) closeDetail();
+        else if (next.revision !== prior?.revision) openDetail(id);
       }
       if (changed) {
         showToast('상품 가격이나 판매 상태가 바뀌었습니다. 장바구니를 확인해 주세요.');
@@ -4285,28 +4343,16 @@
         }).join('') + '</select>';
     }
     function cardHtml(p) {
-      var productId = esc(p.id);
-      var unitNote = priceUnitLabel(p);
-      var unitClass = p.unit === '마' ? ' card-unit-fabric' : '';
+      var id = esc(p.id);
+      var link = ' href="?product=' + encodeURIComponent(p.id) +
+        '" onclick="if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return; openDetail(\'' + id + '\'); return false;"';
       return '<div class="product-card">' +
-        '<div class="card-img-wrap" onclick="openDetail(\'' + productId + '\')">' +
-          '<img src="' + esc(normalizeImage(p.images?.[0] || p.image)) + '" class="card-img" alt="' + esc(p.name) + ' — 조앙원단" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
-          (p.soldOut ? '<div class="soldout-overlay">품 절</div>' : '') +
-        '</div>' +
-        '<div class="card-body">' +
-          '<h3 class="card-title"><a href="?product=' + encodeURIComponent(p.id) +
-            '" onclick="if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return; openDetail(\'' + productId + '\'); return false;">' +
-            esc(itemTitle(p, true)) + '</a></h3>' +
-          '<div class="card-price-row"><span class="card-price">' + num(p.price) + '원</span>' +
-            '<span class="card-unit' + unitClass + '">/ ' + esc(unitNote) + '</span></div>' +
-          (p.soldOut
-            ? '<button class="btn-soldout" disabled>품절</button>'
-            : (hasOptions(p) ? '<div class="card-option">' + optionSelectHtml(p, 'opt-' + key(p.id)) + '</div>' : '') +
-              '<div class="card-buy">' + qtyBuyHtml(p, 'qty-' + key(p.id), p.name + ' 수량') +
-                '<button class="btn-add" onclick="addFromCard(\'' + productId + '\')">' + cartIconSvg() + '<span>담기</span></button>' +
-              '</div>') +
-        '</div>' +
-      '</div>';
+        '<a class="card-img-wrap"' + link + ' aria-label="' + esc(itemTitle(p, true)) + ' 상세 보기">' +
+          '<img src="' + esc(normalizeImage(p.images?.[0] || p.image)) + '" class="card-img" alt="" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
+          (p.soldOut ? '<span class="soldout-overlay">품절</span>' : '') + '</a>' +
+        '<div class="card-body"><h3 class="card-title"><a' + link + '>' + esc(itemTitle(p, true)) + '</a></h3>' +
+          '<div class="card-price-row"><span class="card-unit">' + esc(priceUnitLabel(p)) + '</span>' +
+          '<span class="card-price">' + num(p.price) + '원</span></div></div></div>';
     }
     function cartIconSvg() {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -4427,46 +4473,289 @@
       if (compact === baseCompact + '(색상' + (p.colors || []).length + '종동일)') return '';
       return note;
     }
-    function detailShowsWidth(p) {
-      if (!p.width_cm) return false;
-      return String(p.detail || '').replace(/\s/g, '').indexOf(p.width_cm + 'cm') < 0;
+    function relatedProductsHtml(product) {
+      var related = (product.related_ids || []).map(function (id) {
+        return products.find(function (entry) { return entry.id === id && !entry.soldOut; });
+      }).filter(Boolean);
+      if (!related.length) return '';
+      return '<section class="detail-related"><h3>함께 쓰기 좋은 상품</h3><div>' + related.map(function (entry) {
+        return '<button type="button" data-related-product="' + esc(entry.id) + '">' +
+          '<img src="' + esc(productImages(entry)[0]) + '" loading="lazy" alt="">' + esc(itemTitle(entry, true)) +
+          '<strong>' + esc(priceUnitLabel(entry)) + ' ' + num(entry.price) + '원</strong></button>';
+      }).join('') + '</div></section>';
+    }
+    function detailGalleryHtml(product) {
+      var html = '<div class="detail-gallery"><img id="detailMainImg" class="detail-img" draggable="false" src="' +
+        esc(detailImages[0]) + '" alt="' + esc(product.name) + '" onerror="this.src=\'preview-products.jpg\'">';
+      if (detailImages.length > 1) {
+        html += '<div class="detail-gallery-nav"><button type="button" data-photo-step="-1" aria-label="이전 사진" disabled>‹</button>' +
+          '<div class="detail-gallery-dots">' + detailImages.map(function (src, index) {
+            return '<button type="button" data-photo-index="' + index + '" aria-current="' + (index === 0) +
+              '" aria-label="사진 ' + (index + 1) + ' 보기"></button>';
+          }).join('') + '</div><button type="button" data-photo-step="1" aria-label="다음 사진">›</button></div>' +
+          '<p class="detail-gallery-count" id="detailGalleryCount" aria-live="polite">1 / ' + detailImages.length + '</p>';
+      }
+      return html + '</div>';
     }
     function openDetail(productId) {
       var p = products.find(function (x) { return x.id === productId; });
       if (!p) return;
+      closeFeedbackForm();
       openProductId = p.id;
       shownOrder = null;
-      var meta = [];
-      if (detailShowsWidth(p)) meta.push('폭 ' + p.width_cm + 'cm');
-      if (p.colors && p.colors.length) meta.push('색상 ' + p.colors.length + '종');
-      meta.push(p.bulky ? '부피 큰 원단 · 배송비 4,000원' : '기본 배송비 3,500원');
       var note = priceNoteShown(p);
+      var text = p.detail || p.summary || '';
+      var compactText = String(text).replace(/\s/g, '').toLowerCase();
+      var width = p.width_cm && !['cm', '센티', '㎝'].some(function (unit) {
+        return compactText.includes(String(p.width_cm) + unit);
+      });
       $('detailTitle').textContent = itemTitle(p, true);
       detailImages = productImages(p);
       detailImageIndex = 0;
-      $('detailBody').innerHTML =
-        '<img id="detailMainImg" class="detail-img' + (detailImages.length > 1 ? ' gallery-main' : '') + '" src="' + esc(detailImages[0]) + '" alt="' + esc(p.name) + '" onclick="zoomDetailImage()" onerror="this.src=\'preview-products.jpg\'">' +
-        (detailImages.length > 1 ? '<div class="detail-photo-count">사진 ' + detailImages.length + '장 · 썸네일을 누르면 바뀌고, 큰 사진을 누르면 다음 사진이 보여요</div>' : '') +
-        (detailImages.length > 1 ? '<div class="detail-thumbs">' + detailImages.map(function (src, idx) {
-          return '<button type="button" class="detail-thumb' + (idx === 0 ? ' active' : '') + '" onclick="showDetailImage(' + idx + ')" aria-label="사진 ' + (idx + 1) + ' 보기">' +
-            '<img src="' + esc(src) + '" alt="' + esc(p.name) + ' 사진 ' + (idx + 1) + '" loading="lazy" onerror="this.src=\'preview-products.jpg\'"></button>';
-        }).join('') + '</div>' : '') +
-        '<div class="detail-price">' + esc(unitPriceLabel(p)) + ' ' + num(p.price) + '원</div>' +
-        (p.soldOut ? '' : '<div class="detail-buy">' +
-          (hasOptions(p) ? '<div class="detail-option">' + optionSelectHtml(p, 'dopt-' + key(p.id)) + '</div>' : '') +
-          qtyBuyHtml(p, 'dqty-' + key(p.id), p.name + ' 수량') +
-          '<button class="detail-add" onclick="addFromDetail(\'' + esc(p.id) + '\')">' + cartIconSvg() + '<span>장바구니 담기</span></button></div>') +
-        '<div class="detail-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
-        '<div class="detail-text">' + esc(p.detail || p.summary || '') + '</div>' +
-        '<div class="detail-sub">색상: ' + esc((p.colors || []).join(' · ') || '-') + '</div>' +
+      $('detailBody').innerHTML = detailGalleryHtml(p) +
+        '<div class="detail-price">' + esc(priceUnitLabel(p)) + ' ' + num(p.price) + '원' +
+        (p.soldOut ? ' <small>품절</small>' : '') + '</div>' +
+        (width ? '<div class="detail-sub">원단 폭 ' + esc(p.width_cm) + 'cm</div>' : '') +
+        '<div class="detail-text">' + esc(text) + '</div>' +
         '<div class="detail-sub">재고: ' + esc(p.stock_note || '수량 표기 없음') + '</div>' +
         '<div class="detail-sub">배송: ' + esc(p.shipping_note || '기본 택배 3,500원 / 도서산간 6,500원') + '</div>' +
-        (note ? '<div class="detail-sub">가격 안내: ' + esc(note) + '</div>' : '');
-      $('detailFoot').innerHTML =
-        '<button type="button" class="btn-secondary" onclick="closeDetail()">닫기</button>' +
-        '<button type="button" class="btn-primary" onclick="copyProductLink()">상품 링크 복사</button>' +
-        (p.soldOut ? '<button type="button" class="btn-secondary" disabled style="opacity:.55">품절</button>' : '');
+        (note ? '<div class="detail-sub">가격 안내: ' + esc(note) + '</div>' : '') +
+        relatedProductsHtml(p) + '<section class="product-feedback" id="productFeedback" aria-labelledby="productFeedbackHeading">' +
+          '<h3 id="productFeedbackHeading">상품 후기</h3><div class="product-feedback-actions">' +
+          '<button type="button" class="mini-btn" data-feedback="review" aria-controls="productFeedbackForm" aria-expanded="false">후기 쓰기</button>' +
+          '<button type="button" class="mini-btn" data-feedback="inquiry" aria-controls="productFeedbackForm" aria-expanded="false">🔒 상품 문의</button></div>' +
+          '<form id="productFeedbackForm" hidden><div class="field"><label for="productFeedbackMessage"></label>' +
+          '<textarea id="productFeedbackMessage" rows="4" required></textarea></div>' +
+          '<p class="product-feedback-meta" id="productFeedbackHelp"></p>' +
+          '<button type="submit" class="mini-btn">등록하기</button></form>' +
+          '<p class="product-feedback-meta" role="status" id="productFeedbackStatus"></p>' +
+          '<button type="button" class="mini-btn" data-feedback="my-inquiries" hidden>내 문의 보기</button>' +
+          '<div id="productReviewList"></div><button type="button" class="mini-btn" data-feedback="more" hidden>후기 더보기</button></section>';
+      $('detailFoot').hidden = p.soldOut;
+      $('detailFoot').innerHTML = p.soldOut ? '' :
+        '<div class="detail-purchase-controls" id="detailPurchaseControls" hidden>' +
+        (hasOptions(p) ? '<div class="detail-option">' + optionSelectHtml(p, 'dopt-' + key(p.id)) + '</div>' : '') +
+        qtyBuyHtml(p, 'dqty-' + key(p.id), p.name + ' 수량') + '</div>' +
+        '<div class="detail-footer-actions"><button type="button" class="detail-add" id="detailBuyButton" aria-controls="detailPurchaseControls" aria-expanded="false" data-detail-buy>' +
+        cartIconSvg() + '<span>담기</span></button><button type="button" class="member-link" data-detail-cart hidden>장바구니 보기</button></div>' +
+        '<p class="product-feedback-meta detail-purchase-status" id="detailPurchaseStatus" role="status"></p>';
       $('detailModal').classList.add('active');
+      $('detailBody').scrollTop = 0;
+      loadProductReviews();
+    }
+    var feedbackMode = '';
+    var feedbackAccount = null;
+    var feedbackVersion = 0;
+    var feedbackAfterLogin = '';
+    var productInquiryRequest = null;
+    var staffReviewRequest = 0;
+    function reviewEntry(row, staff) {
+      return '<article class="product-feedback-entry">' +
+        '<div class="product-feedback-meta">' +
+        (staff ? esc(row.product_name || row.product_id) + ' · <span data-review-state>' + (row.hidden ? '숨김' : '공개') + '</span>' : '구매 회원') +
+        ' · <time datetime="' + esc(row.created_at) + '">' + esc(inquiryDate(row.created_at)) + '</time></div>' +
+        '<p class="inquiry-text">' + esc(row.message) + '</p>' +
+        (staff ? '<button type="button" class="mini-btn" data-review-id="' + esc(row.id) + '" data-hide="' +
+          (row.hidden ? 'false' : 'true') + '">' + (row.hidden ? '다시 공개' : '숨기기') + '</button>' : '') + '</article>';
+    }
+    async function loadProductReviews(before) {
+      var section = $('productFeedback'), id = openProductId;
+      if (!section || !id) return;
+      var status = $('productFeedbackStatus'), list = $('productReviewList');
+      var more = section.querySelector('[data-feedback="more"]');
+      var query = new URLSearchParams({ product: id });
+      if (before) query.set('before', before);
+      more.disabled = true;
+      try {
+        var response = await fetch('/api/product-reviews?' + query, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (openProductId !== id || $('productFeedback') !== section) return;
+        var html = data.reviews.map(function (row) { return reviewEntry(row, false); }).join('');
+        if (before) list.insertAdjacentHTML('beforeend', html);
+        else list.innerHTML = html || '<p class="product-feedback-meta">아직 등록된 후기가 없습니다.</p>';
+        more.dataset.before = data.next || '';
+        more.hidden = !data.next;
+      } catch {
+        if (openProductId === id && $('productFeedback') === section && !status.textContent) {
+          status.textContent = '후기를 불러오지 못했습니다. 상품을 다시 열어 주세요.';
+        }
+      } finally {
+        more.disabled = false;
+      }
+    }
+    function closeFeedbackForm() {
+      var form = $('productFeedbackForm');
+      if (!form) return;
+      feedbackVersion++;
+      feedbackMode = '';
+      feedbackAccount = null;
+      productInquiryRequest = null;
+      form.reset();
+      form.hidden = true;
+      form.querySelector('button').disabled = false;
+      $('productFeedback').querySelectorAll('[aria-expanded]').forEach(function (button) {
+        button.setAttribute('aria-expanded', 'false');
+      });
+    }
+    async function openFeedbackForm(mode) {
+      var section = $('productFeedback'), id = openProductId;
+      if (!section || !id) return;
+      if (!currentUser) { feedbackAfterLogin = mode; openAuth('login'); return; }
+      var owner = currentUser.id, status = $('productFeedbackStatus');
+      var form = $('productFeedbackForm'), message = $('productFeedbackMessage');
+      if (feedbackMode === mode && !form.hidden) {
+        closeFeedbackForm();
+        return;
+      }
+      closeFeedbackForm();
+      feedbackMode = mode;
+      feedbackAccount = owner;
+      var version = feedbackVersion;
+      status.textContent = '';
+      section.querySelector('[data-feedback="my-inquiries"]').hidden = true;
+      var review = mode === 'review';
+      if (review) {
+        status.textContent = '구매 내역을 확인하는 중입니다.';
+        try {
+          var response = await fetch('/api/product-reviews?' + new URLSearchParams({ product: id }), { cache: 'no-store' });
+          if (!response.ok) throw new Error();
+          var data = await response.json();
+          if (section !== $('productFeedback') || id !== openProductId || owner !== currentUser?.id || version !== feedbackVersion) return;
+          if (data.owner !== owner) { feedbackAfterLogin = mode; status.textContent = '로그인한 뒤 후기를 작성해 주세요.'; openAuth('login'); return; }
+          if (!data.canReview) { status.textContent = '이 상품의 발송이 완료된 구매 회원이 후기를 쓸 수 있어요.'; return; }
+          message.value = data.own?.message || '';
+          status.textContent = data.own?.hidden ? '관리자가 이 후기를 숨긴 상태입니다.' : '';
+        } catch {
+          if (section === $('productFeedback') && id === openProductId && owner === currentUser?.id && version === feedbackVersion) {
+            status.textContent = '구매 내역을 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.';
+          }
+          return;
+        }
+      }
+      form.querySelector('label').textContent = review ? '후기 내용' : '🔒 비밀 문의 내용';
+      message.maxLength = review ? 1000 : 2000;
+      $('productFeedbackHelp').textContent = review
+        ? '원단의 색감이나 촉감, 무엇을 만들었는지 남겨주세요. 후기는 상품 상세에 공개됩니다.'
+        : '작성한 회원과 담당 관리자만 볼 수 있어요. 답변은 마이페이지의 내 문의에서 확인해 주세요.';
+      form.querySelector('button').textContent = review ? '후기 저장' : '비밀 문의 보내기';
+      form.hidden = false;
+      section.querySelector('[data-feedback="' + mode + '"]').setAttribute('aria-expanded', 'true');
+      message.focus();
+    }
+    async function saveProductFeedback(event) {
+      if (event.target.id !== 'productFeedbackForm') return;
+      event.preventDefault();
+      var form = event.target, button = form.querySelector('button');
+      var id = openProductId, owner = currentUser?.id, mode = feedbackMode;
+      if (!id || !owner || owner !== feedbackAccount || !mode || button.disabled) return;
+      var status = $('productFeedbackStatus'), input = $('productFeedbackMessage');
+      var message = input.value.trim();
+      if (!message) { status.textContent = '내용을 적어 주세요.'; return; }
+      var review = mode === 'review';
+      var payload = { productId: id, message: message };
+      if (!review) {
+        productInquiryRequest = productInquiryRequest || crypto.randomUUID();
+        payload.requestId = productInquiryRequest;
+      }
+      button.disabled = true;
+      input.readOnly = true;
+      $('productFeedback').querySelectorAll('[aria-expanded]').forEach(function (element) { element.disabled = true; });
+      status.textContent = '저장하는 중입니다.';
+      try {
+        var result = await postJson(review ? '/api/product-reviews' : '/api/inquiries', payload);
+        if (form !== $('productFeedbackForm') || id !== openProductId || owner !== currentUser?.id) return;
+        if (result.status === 401) { status.textContent = '다시 로그인한 뒤 보내 주세요.'; openAuth('login'); return; }
+        if (result.status === 429) { status.textContent = '문의가 여러 건 접수됐습니다. 잠시 뒤 다시 보내 주세요.'; return; }
+        if (result.status === 403 && review) { status.textContent = '해당 상품의 구매 내역을 다시 확인해 주세요.'; return; }
+        if (!result.ok) throw new Error();
+        closeFeedbackForm();
+        status.textContent = review ? '후기를 저장했습니다.' : '🔒 비밀 문의를 보냈습니다. 답변은 마이페이지에서 확인할 수 있어요.';
+        if (review) loadProductReviews();
+        else $('productFeedback').querySelector('[data-feedback="my-inquiries"]').hidden = false;
+      } catch {
+        if (form === $('productFeedbackForm') && id === openProductId && owner === currentUser?.id) {
+          status.textContent = '저장을 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.';
+        }
+      } finally {
+        button.disabled = false;
+        input.readOnly = false;
+        form.closest('section')?.querySelectorAll('[aria-expanded]').forEach(function (element) { element.disabled = false; });
+      }
+    }
+    async function loadStaffReviews(before) {
+      var panel = $('staffProductReviews');
+      if (panel.hidden || !panel.open || $('staffView').hidden) return;
+      var generation = ++staffReviewRequest;
+      var more = $('staffProductReviewMore'), list = $('staffProductReviewList'), status = $('staffProductReviewStatus');
+      if (!before) list.textContent = '';
+      more.disabled = true;
+      status.textContent = '후기를 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/staff-product-reviews' + (before ? '?before=' + encodeURIComponent(before) : ''), { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (generation !== staffReviewRequest) return;
+        var html = data.reviews.map(function (row) { return reviewEntry(row, true); }).join('');
+        list.insertAdjacentHTML('beforeend', html);
+        more.dataset.before = data.next || '';
+        more.hidden = !data.next;
+        status.textContent = list.children.length ? '' : '등록된 후기가 없습니다.';
+      } catch {
+        if (generation === staffReviewRequest) status.textContent = '후기를 불러오지 못했습니다. 다시 열어 주세요.';
+      } finally {
+        if (generation === staffReviewRequest) more.disabled = false;
+      }
+    }
+    function resetStaffReviews() {
+      staffReviewRequest++;
+      $('staffProductReviews').open = false;
+      $('staffProductReviewList').textContent = '';
+      $('staffProductReviewStatus').textContent = '';
+      $('staffProductReviewMore').hidden = true;
+    }
+    function setupProductFeedback() {
+      $('detailBody').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-feedback]');
+        if (!button) return;
+        switch (button.dataset.feedback) {
+          case 'review': case 'inquiry': openFeedbackForm(button.dataset.feedback); break;
+          case 'more': loadProductReviews(button.dataset.before); break;
+          case 'my-inquiries':
+            openMyPage();
+            $('memberInquiryHeading').scrollIntoView({ block: 'center' });
+            break;
+        }
+      });
+      $('detailBody').addEventListener('submit', saveProductFeedback);
+      $('detailBody').addEventListener('input', function (event) {
+        if (event.target.id === 'productFeedbackMessage') productInquiryRequest = null;
+      });
+      $('staffProductReviews').addEventListener('toggle', function () {
+        if (this.open) loadStaffReviews();
+      });
+      $('staffProductReviewMore').addEventListener('click', function () { loadStaffReviews(this.dataset.before); });
+      $('staffProductReviewList').addEventListener('click', async function (event) {
+        var button = event.target.closest('[data-review-id]');
+        if (!button) return;
+        var generation = staffReviewRequest;
+        button.disabled = true;
+        try {
+          var result = await postJson('/api/staff-product-reviews', { id: Number(button.dataset.reviewId), hidden: button.dataset.hide === 'true' });
+          if (generation !== staffReviewRequest || !button.isConnected) return;
+          if (!result.ok) throw new Error();
+          var hidden = button.dataset.hide === 'true';
+          button.dataset.hide = String(!hidden);
+          button.textContent = hidden ? '다시 공개' : '숨기기';
+          var label = button.closest('article').querySelector('[data-review-state]');
+          label.textContent = hidden ? '숨김' : '공개';
+          $('staffProductReviewStatus').textContent = hidden ? '후기를 숨겼습니다.' : '후기를 다시 공개했습니다.';
+        } catch {
+          if (generation === staffReviewRequest) $('staffProductReviewStatus').textContent = '변경하지 못했습니다. 다시 눌러 주세요.';
+        } finally {
+          button.disabled = false;
+        }
+      });
     }
     function copyProductLink() {
       if (!openProductId) return;
@@ -4475,6 +4764,7 @@
       copyText(url.href, '상품 링크를 복사했습니다.');
     }
     function closeDetail() {
+      feedbackAfterLogin = '';
       if (openProductId) {
         var url = new URL(location.href);
         if (url.searchParams.has('product')) {
@@ -4482,6 +4772,7 @@
           try { history.replaceState(history.state, '', url); } catch (e) {}
         }
       }
+      closeFeedbackForm();
       openProductId = null;
       $('detailModal').classList.remove('active');
     }
@@ -4501,45 +4792,76 @@
       openDetail(productId);
       $('productPageIntro').hidden = true;
     }
-    function showDetailImage(idx) {
-      if (!detailImages.length) return;
-      detailImageIndex = Math.max(0, Math.min(detailImages.length - 1, Number(idx) || 0));
-      var main = $('detailMainImg');
-      if (main) main.src = detailImages[detailImageIndex];
-      var thumbs = document.querySelectorAll('#detailBody .detail-thumb');
-      for (var i = 0; i < thumbs.length; i++) thumbs[i].classList.toggle('active', i === detailImageIndex);
-    }
-    function zoomDetailImage() {
+    function showDetailImage(index) {
       if (detailImages.length <= 1) return;
-      showDetailImage((detailImageIndex + 1) % detailImages.length);
+      detailImageIndex = Math.max(0, Math.min(detailImages.length - 1, index));
+      $('detailMainImg').src = detailImages[detailImageIndex];
+      $('detailGalleryCount').textContent = (detailImageIndex + 1) + ' / ' + detailImages.length;
+      document.querySelectorAll('#detailBody [data-photo-index]').forEach(function (dot) {
+        dot.setAttribute('aria-current', String(Number(dot.dataset.photoIndex) === detailImageIndex));
+      });
+      $('detailBody').querySelector('[data-photo-step="-1"]').disabled = detailImageIndex === 0;
+      $('detailBody').querySelector('[data-photo-step="1"]').disabled = detailImageIndex === detailImages.length - 1;
     }
-    function addFromDetail(productId) {
-      var p = products.find(function (x) { return x.id === productId; });
-      if (!p) return;
-      var option = '';
-      if (hasOptions(p)) {
-        var optEl = $('dopt-' + key(productId));
-        option = optEl ? optEl.value : '';
-        if (!option) { showToast('옵션을 선택해 주세요'); return; }
+    async function addFromDetail(button) {
+      var p = products.find(function (x) { return x.id === openProductId; });
+      if (!p || p.soldOut || button.disabled) return;
+      var controls = $('detailPurchaseControls'), status = $('detailPurchaseStatus');
+      var option = $('dopt-' + key(p.id)), qty = $('dqty-' + key(p.id));
+      if (controls.hidden) {
+        controls.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        button.querySelector('span').textContent = '장바구니에 담기';
+        status.textContent = '';
+        (option || qty)?.focus({ preventScroll: true });
+        return;
       }
-      var el = $('dqty-' + key(productId));
-      if (el) normalizeQtyInput(el, productId);
-      addToCart(productId, el ? Number(el.value) : 1, option);
-      closeDetail();
+      if (option && !option.value) {
+        status.textContent = '옵션을 선택해 주세요.';
+        option.focus({ preventScroll: true });
+        return;
+      }
+      if (qty) normalizeQtyInput(qty, p.id);
+      button.disabled = true;
+      try {
+        if (await addToCart(p.id, qty ? Number(qty.value) : 1, option?.value, true) &&
+            button.isConnected && openProductId === p.id) {
+          controls.hidden = true;
+          button.setAttribute('aria-expanded', 'false');
+          button.querySelector('span').textContent = '담기';
+          $('detailFoot').querySelector('[data-detail-cart]').hidden = false;
+          status.textContent = '장바구니에 담았습니다.';
+        }
+      } finally { button.disabled = false; }
     }
-    function addFromCard(productId) {
-      var p = products.find(function (x) { return x.id === productId; });
-      if (!p) return;
-      var option = '';
-      if (hasOptions(p)) {
-        var optEl = $('opt-' + key(productId));
-        option = optEl ? optEl.value : '';
-        if (!option) { showToast('옵션을 선택해 주세요'); return; }
-      }
-      if (p.unit === '세트') { addToCart(productId, 1, option); return; }
-      var el = $('qty-' + key(productId));
-      if (el) normalizeQtyInput(el, productId);
-      addToCart(productId, el ? Number(el.value) : minSaleQty(p), option);
+    function setupDetailControls() {
+      var start = null;
+      var body = $('detailBody');
+      body.addEventListener('touchstart', function (event) {
+        if (event.target.id !== 'detailMainImg' || event.touches.length !== 1) { start = null; return; }
+        var touch = event.touches[0];
+        start = { x: touch.clientX, y: touch.clientY };
+      }, { passive: true });
+      body.addEventListener('touchcancel', function () { start = null; }, { passive: true });
+      body.addEventListener('touchend', function (event) {
+        if (!start || event.target.id !== 'detailMainImg') return;
+        var touch = event.changedTouches[0];
+        var dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+        start = null;
+        if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.2) showDetailImage(detailImageIndex + (dx < 0 ? 1 : -1));
+      }, { passive: true });
+      body.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-photo-index], [data-photo-step], [data-related-product]');
+        if (!button) return;
+        if (button.dataset.relatedProduct) openDetail(button.dataset.relatedProduct);
+        else showDetailImage(button.dataset.photoIndex === undefined
+          ? detailImageIndex + Number(button.dataset.photoStep) : Number(button.dataset.photoIndex));
+      });
+      $('detailFoot').addEventListener('click', function (event) {
+        var button = event.target.closest('button');
+        if (button?.hasAttribute('data-detail-buy')) addFromDetail(button);
+        if (button?.hasAttribute('data-detail-cart')) { closeDetail(); openCart(); }
+      });
     }
     function stepQty(productId, delta, id) {
       var p = products.find(function (x) { return x.id === productId; });
@@ -4576,11 +4898,7 @@
       el.classList.toggle('zero', count === 0);
       el.closest('button').setAttribute('aria-label', '장바구니 열기, 상품 ' + count + '종');
     }
-    function readQty(productId) {
-      var el = $('qty-' + key(productId));
-      return el ? Number(el.value) : 1;
-    }
-    async function addToCart(productId, qty, option) {
+    async function addToCart(productId, qty, option, keepDetail) {
       if (!await ensureCatalog()) { showToast('상품 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
       var p = products.find(function (x) { return x.id === productId; });
       if (!p) { showToast('상품을 찾을 수 없습니다'); return; }
@@ -4605,7 +4923,8 @@
       renderCart();
       updateCartCount();
       showToast((p.name_short || p.name) + optionTag(option) + ' ' + productQtyText(qty, p) + ' 담았습니다');
-      openCart();
+      if (!keepDetail) openCart();
+      return true;
     }
     function changeQty(lineId, delta) {
       var c = cart.find(function (x) { return lineKeyOf(x) === lineId; });
@@ -5139,11 +5458,14 @@
     function inquiryDate(time) {
       return new Date(time).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
     }
+    function inquiryProductHtml(row) {
+      return row.product_name ? '<p class="product-feedback-meta">🔒 상품 문의 · ' + esc(row.product_name) + '</p>' : '';
+    }
     function memberInquiryHtml(row) {
       return '<article class="panel inquiry-item"><div class="inquiry-item-head"><time datetime="' +
         esc(row.created_at) + '">' + esc(inquiryDate(row.created_at)) + '</time><strong>' +
-        inquiryStatusLabel(row.status) + '</strong></div><p class="inquiry-text">' + esc(row.message) + '</p>' +
-        (row.status === 'answered' ? '<div class="inquiry-reply"><strong>조앙원단 답변</strong>' +
+        inquiryStatusLabel(row.status) + '</strong></div>' + inquiryProductHtml(row) + '<p class="inquiry-text">' + esc(row.message) + '</p>' +
+        (row.status === 'answered' ? '<div class="inquiry-reply"><strong>' + (row.product_name ? '🔒 비밀 답변' : '조앙원단 답변') + '</strong>' +
           '<p class="inquiry-text">' + esc(row.reply) + '</p><time datetime="' + esc(row.answered_at) +
           '">' + esc(inquiryDate(row.answered_at)) + '</time></div>' : '') + '</article>';
     }
@@ -5210,7 +5532,7 @@
         inquiryStatusLabel(row.status) + '</strong></div>' +
         '<p class="admin-note"><a href="tel:' + esc(row.phone) + '">' + esc(fmtPhone(row.phone)) +
         '</a> · <time datetime="' + esc(row.created_at) + '">' + esc(inquiryDate(row.created_at)) +
-        '</time></p><p class="inquiry-text">' + esc(row.message) + '</p>' +
+        '</time></p>' + inquiryProductHtml(row) + '<p class="inquiry-text">' + esc(row.message) + '</p>' +
         '<form data-id="' + esc(row.id) + '" data-revision="' + esc(row.revision) + '">' +
         '<div class="field"><label for="inquiryReply-' + esc(row.id) + '">답변</label>' +
         '<textarea id="inquiryReply-' + esc(row.id) + '" name="reply" maxlength="2000" rows="3">' +
@@ -5369,7 +5691,9 @@
             (available ? '<button type="button" class="member-link" data-id="' + esc(available.id) +
               '" onclick="openOrderedProduct(this)">' + esc(item.name) + '</button>' : esc(item.name)) +
             (available && available.soldOut ? ' <small>품절</small>' : '') +
-            '<div class="os-sub">' + esc(orderItemQtyText(item)) + ' × ' + num(item.price) + '원</div></div>' +
+            '<div class="os-sub">' + esc(orderItemQtyText(item)) + ' × ' + num(item.price) + '원</div>' +
+            (available && o.status === '발송완료' ? '<button type="button" class="member-link" data-id="' +
+              esc(id) + '" data-review="1" onclick="openOrderedProduct(this)">후기 쓰기</button>' : '') + '</div>' +
             '<div class="os-price">' + num(item.line) + '원</div></div>';
         }).join('') +
         '<div class="os-line"><span>배송비</span><span>' + num(o.fee) + '원</span></div>' +
@@ -5380,6 +5704,10 @@
     function openOrderedProduct(btn) {
       goShop();
       openDetail(btn.dataset.id);
+      if (btn.dataset.review === '1' && openProductId) {
+        $('productFeedback').scrollIntoView({ block: 'start' });
+        openFeedbackForm('review');
+      }
     }
     async function loadMemberOrders(btn) {
       var version = ++memberOrderLoad;
@@ -5451,6 +5779,7 @@
       if (name !== 'staffView' && !$('staffView').hidden) {
         resetStaffNoticeEditor();
         resetStaffPush();
+        resetStaffReviews();
       }
       if (name !== 'staffView' && !$('staffView').hidden) clearStaffActivity();
       if (name !== 'staffView') pendingStaffFocus = '';
@@ -5646,7 +5975,8 @@
         npWidth: p.width_cm, npMinOrder: p.minOrder || '', npSetLength: p.setLength || '',
         npSummary: p.summary, npDetail: p.detail, npStock: p.stock_note, npPostedDate: p.posted_date,
         npColors: (p.colors || []).join('\n'), npPriceNote: p.price_note, npShippingNote: p.shipping_note,
-        npImages: productImages(p).join('\n') };
+        npImages: productImages(p).join('\n'),
+        npRelated: (p.related_ids || []).map(function (id) { return '?product=' + id; }).join('\n') };
       Object.keys(fields).forEach(function (id) { $(id).value = fields[id] ?? ''; });
       $('npCode').readOnly = true;
       $('npPostedDate').required = Boolean($('npPostedDate').value);
@@ -5746,6 +6076,28 @@
       }
       throw new Error('사진 용량을 줄이지 못했습니다. 더 작은 사진을 선택해 주세요.');
     }
+    function relatedProductIds(value, ownId) {
+      var entries = value.split(/\r?\n/).map(function (entry) { return entry.trim(); }).filter(Boolean);
+      var ids = new Set();
+      for (var entry of entries) {
+        var matches = products.filter(function (p) { return p.code.toLowerCase() === entry.toLowerCase(); });
+        var id = matches.length === 1 ? matches[0].id : '';
+        if (!id) {
+          try {
+            var url = new URL(entry, location.origin);
+            if (url.origin !== location.origin) return null;
+            id = url.searchParams.get('product');
+          } catch { return null; }
+          if (!products.some(function (p) { return p.id === id; })) {
+            // Keep old references when editing an item after a related product was removed.
+            if (!(editingProduct?.related_ids || []).includes(id)) return null;
+          }
+        }
+        if (!id || id === ownId) return null;
+        ids.add(id);
+      }
+      return ids.size <= 6 ? Array.from(ids) : null;
+    }
     function saveCatalogProduct(event) {
       event.preventDefault();
       if (!event.target.reportValidity()) return;
@@ -5758,7 +6110,13 @@
       var photos = $('npImages').value.split(/\r?\n/).map(function (url) { return url.trim(); }).filter(Boolean);
       var unit = $('npUnit').value;
       if (!p && !newProductId) newProductId = 'p_' + crypto.randomUUID().replace(/-/g, '');
-      var data = { id: p?.id || newProductId,
+      var relatedIds = relatedProductIds($('npRelated').value, p?.id || newProductId);
+      if (!relatedIds) {
+        $('productStatus').textContent = '함께 쓰기 좋은 상품을 확인해 주세요. 상품번호가 같으면 상품 링크를 쓰고, 최대 6개까지 넣을 수 있어요.';
+        $('npRelated').focus();
+        return;
+      }
+      var data = { id: p?.id || newProductId, related_ids: relatedIds,
         code: $('npCode').value.trim(), revision: p?.revision || 0,
         name: $('npName').value, price: Number($('npPrice').value), unit: unit, price_unit: $('npPriceUnit').value.trim(),
         options: $('npOptions').value.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
@@ -6249,6 +6607,7 @@
       setTimeout(function () { try { if (focus) focus.focus(); } catch (e) {} }, 80);
     }
     function closeAuth() {
+      feedbackAfterLogin = '';
       $('authModal').classList.remove('active');
       $('authError').classList.remove('show');
       if (!currentUser) { authPendingSubmit = false; authReason = ''; }
@@ -6274,6 +6633,11 @@
       $('authModal').classList.remove('active');
       renderAccount();
       fillOrderForm();
+      if (feedbackAfterLogin && openProductId) {
+        var mode = feedbackAfterLogin;
+        feedbackAfterLogin = '';
+        openFeedbackForm(mode);
+      }
       if (!$('myOrdersView').hidden) {
         loadMemberOrders();
         loadMemberInquiries();
@@ -6454,6 +6818,7 @@
     function paintStaff(data) {
       var nextOwner = data ? currentUser?.id : null;
       if (staffOrdersOwner !== nextOwner) {
+        resetStaffReviews();
         staffOrdersOwner = nextOwner;
         clearStaffActivity();
         resetManualOrder();
@@ -6475,6 +6840,7 @@
       });
       $('staffCounts').hidden = !data;
       $('staffNoticeEditor').hidden = !data;
+      $('staffProductReviews').hidden = !data;
       if (!data || (noticeEditorAccount && noticeEditorAccount !== currentUser?.id)) resetStaffNoticeEditor();
       if (!data) resetStaffPush();
       else if (!$('staffView').hidden && pushOwner !== currentUser?.id) prepareStaffPush();
@@ -7207,7 +7573,7 @@
         '<strong data-inquiry-state>' + esc(inquiryStatusLabel(row.status)) + '</strong></div>' +
         '<p class="admin-note"><a href="tel:' + esc(row.phone) + '">' + esc(fmtPhone(row.phone)) + '</a> · ' +
         '<time datetime="' + esc(row.createdAt) + '">' + esc(inquiryDate(row.createdAt)) + '</time></p>' +
-        '<p class="inquiry-text">' + esc(row.message) + '</p>' +
+        inquiryProductHtml(row) + '<p class="inquiry-text">' + esc(row.message) + '</p>' +
         '<form data-id="' + esc(row.id) + '" data-revision="' + esc(row.revision) + '">' +
         '<div class="field"><label for="staffInquiryReply-' + esc(row.id) + '">답변</label>' +
         '<textarea id="staffInquiryReply-' + esc(row.id) + '" name="reply" maxlength="2000" rows="3">' +
@@ -7378,6 +7744,8 @@
     function init() {
       setupHomePhotoEditor();
       setupInquiries();
+      setupProductFeedback();
+      setupDetailControls();
       initStaffAndNotice();
       listenForPushClicks();
       updateInstallButtons();
@@ -7472,10 +7840,9 @@
 
     Object.assign(window, {
       setCategory: setCategory, handleSearch: handleSearch,
-      addToCart: addToCart, readQty: readQty, changeQty: changeQty, removeFromCart: removeFromCart,
+      addToCart: addToCart, changeQty: changeQty, removeFromCart: removeFromCart,
       setIsland: setIsland, openCart: openCart, closeCart: closeCart, searchAddress: searchAddress, openManualOrder: openManualOrder,
-      openDetail: openDetail, closeDetail: closeDetail, copyProductLink: copyProductLink, addFromDetail: addFromDetail,
-      showDetailImage: showDetailImage, zoomDetailImage: zoomDetailImage,
+      openDetail: openDetail, closeDetail: closeDetail, copyProductLink: copyProductLink,
       openOrder: openOrder, submitOrder: submitOrder, copyOrder: copyOrder, copyAccount: copyAccount,
       openAuth: openAuth, closeAuth: closeAuth, authMode: authMode, doLogin: doLogin, doRegister: doRegister, doLogout: doLogout,
       accountAction: accountAction, openMyPage: openMyPage, loadMemberOrders: loadMemberOrders, toggleShipmentPush: toggleShipmentPush,
@@ -7496,7 +7863,7 @@
       openMenu: openMenu, closeMenu: closeMenu, goSection: goSection,
       openSupport: openSupport, closeSupport: closeSupport,
       addCatalogMenu: addCatalogMenu, moveCatalogMenu: moveCatalogMenu, saveCatalogMenu: saveCatalogMenu,
-      addFromCard: addFromCard, stepQty: stepQty, normalizeQtyInput: normalizeQtyInput
+      stepQty: stepQty, normalizeQtyInput: normalizeQtyInput
     });
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

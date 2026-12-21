@@ -365,11 +365,96 @@ function inquiryText(value, limit) {
   return text.length <= limit ? text : null;
 }
 
+async function feedbackProduct(db, id) {
+  if (typeof id !== 'string' || !PRODUCT_ID.test(id)) return null;
+  return db.prepare("SELECT json_extract(body, '$.name') AS name FROM products WHERE product_key = ? AND body IS NOT NULL")
+    .bind(id).first();
+}
+
+async function shippedProduct(db, userId, productId) {
+  return db.prepare(
+    "SELECT 1 AS purchased FROM orders o, json_each(o.body, '$.items') i " +
+    "WHERE o.user_id = ? AND o.status = '발송완료' AND COALESCE(json_extract(i.value, '$.productId'), " +
+    "'p_legacy_' || lower(hex(lower(json_extract(i.value, '$.code'))))) = ? LIMIT 1"
+  ).bind(userId, productId).first();
+}
+
+async function productReviews(request, env, url, staff) {
+  const write = request.method === 'POST';
+  if (!write && request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false }, 503);
+  const limit = 10;
+  try {
+    const user = await currentUser(request, env);
+    if (staff && !await isAdmin(request, env)) {
+      if (!user) return json({ ok: false }, 401);
+      if (!await db.prepare('SELECT 1 AS allowed FROM staff_roles WHERE user_id = ?').bind(user.id).first()) {
+        return json({ ok: false }, 403);
+      }
+    }
+    if (write) {
+      if (!staff && !user) return json({ ok: false }, 401);
+      const data = await readInquiryInput(request);
+      if (staff) {
+        if (!Number.isSafeInteger(data?.id) || data.id <= 0 || typeof data.hidden !== 'boolean') {
+          return json({ ok: false }, 400);
+        }
+        const update = await db.prepare('UPDATE product_reviews SET hidden = ? WHERE id = ?')
+          .bind(Number(data.hidden), data.id).run();
+        return update.meta.changes ? json({ ok: true }) : json({ ok: false }, 404);
+      }
+      const message = inquiryText(data?.message, 1000);
+      if (!message) return json({ ok: false }, 400);
+      if (!await feedbackProduct(db, data.productId)) return json({ ok: false }, 404);
+      if (!await shippedProduct(db, user.id, data.productId)) return json({ ok: false, error: 'purchase_required' }, 403);
+      await db.prepare(
+        'INSERT INTO product_reviews (product_id, user_id, message, created_at) VALUES (?, ?, ?, ?) ' +
+        'ON CONFLICT(product_id, user_id) DO UPDATE SET message = excluded.message'
+      ).bind(data.productId, user.id, message, new Date().toISOString()).run();
+      return json({ ok: true });
+    }
+
+    const cursor = url.searchParams.get('before');
+    if (cursor !== null && (!/^[1-9][0-9]*$/.test(cursor) || !Number.isSafeInteger(Number(cursor)))) {
+      return json({ ok: false }, 400);
+    }
+    const pageFilter = cursor === null ? '' : ' AND r.id < ?';
+    const pageArgs = cursor === null ? [] : [Number(cursor)];
+    const pagination = ' ORDER BY r.id DESC LIMIT ?';
+    const productId = url.searchParams.get('product');
+    if (!staff && !await feedbackProduct(db, productId)) return json({ ok: false }, 404);
+    const list = staff ? db.prepare(
+      "SELECT r.id, r.product_id, r.message, r.created_at, r.hidden, json_extract(p.body, '$.name') AS product_name " +
+      'FROM product_reviews r JOIN products p ON p.product_key = r.product_id WHERE 1=1' + pageFilter + pagination
+    ).bind(...pageArgs, limit + 1) : db.prepare(
+      'SELECT r.id, r.message, r.created_at FROM product_reviews r WHERE r.product_id = ? AND r.hidden = 0' + pageFilter + pagination
+    ).bind(productId, ...pageArgs, limit + 1);
+    const { results } = await list.all();
+    const reviews = results.slice(0, limit);
+    const next = results.length > limit ? reviews.at(-1).id : null;
+    if (staff || !user || cursor !== null) return json({ ok: true, reviews, next });
+    const canReview = !!await shippedProduct(db, user.id, productId);
+    const own = canReview ? await db.prepare('SELECT message, hidden FROM product_reviews WHERE product_id = ? AND user_id = ?')
+      .bind(productId, user.id).first() : null;
+    return json({ ok: true, reviews, next, canReview, own, owner: user.id });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 async function submitInquiry(request, db, user) {
   const data = await readInquiryInput(request);
-  const name = inquiryText(data?.name, 40);
+  const productInquiry = data?.productId !== undefined;
+  if (productInquiry && !user) return json({ ok: false, error: 'login_required' }, 401);
+  const product = productInquiry ? await feedbackProduct(db, data.productId) : null;
+  if (productInquiry && !product) return json({ ok: false, error: 'product_not_found' }, 404);
+  const productId = productInquiry ? data.productId : null;
+  const productName = product?.name ?? null;
+  const name = inquiryText(productInquiry ? user.name : data?.name, 40);
   const message = inquiryText(data?.message, 2000);
-  const phone = normalizePhone(inquiryText(data?.phone, 20));
+  const phone = normalizePhone(inquiryText(productInquiry ? user.phone : data?.phone, 20));
   if (!name || !message || !PHONE_PATTERN.test(phone) ||
       typeof data.requestId !== 'string' || !INQUIRY_REQUEST_ID.test(data.requestId)) {
     return json({ ok: false, error: 'invalid_inquiry' }, 400);
@@ -379,14 +464,14 @@ async function submitInquiry(request, db, user) {
   const now = Date.now();
   const windowStart = new Date(now - 10 * 60 * 1000).toISOString();
   const result = await db.prepare(
-    'INSERT INTO inquiries (request_id, user_id, name, phone, message, created_at) ' +
-    'SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inquiries WHERE phone = ? AND created_at >= ?) < 5 ' +
+    'INSERT INTO inquiries (request_id, user_id, name, phone, message, created_at, product_id, product_name) ' +
+    'SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inquiries WHERE phone = ? AND created_at >= ?) < 5 ' +
     'ON CONFLICT(request_id) DO NOTHING'
-  ).bind(data.requestId, user?.id ?? null, name, phone, message, new Date(now).toISOString(), phone, windowStart).run();
+  ).bind(data.requestId, user?.id ?? null, name, phone, message, new Date(now).toISOString(), productId, productName, phone, windowStart).run();
   if (result.meta.changes) return json({ ok: true, member: !!user }, 201);
   const prior = await db.prepare(
-    'SELECT 1 AS received FROM inquiries WHERE request_id = ? AND user_id IS ? AND name = ? AND phone = ? AND message = ?'
-  ).bind(data.requestId, user?.id ?? null, name, phone, message).first();
+    'SELECT 1 AS received FROM inquiries WHERE request_id = ? AND user_id IS ? AND name = ? AND phone = ? AND message = ? AND product_id IS ?'
+  ).bind(data.requestId, user?.id ?? null, name, phone, message, productId).first();
   return prior ? json({ ok: true, member: !!user }) : json({ ok: false, error: 'try_later' }, 429);
 }
 
@@ -396,10 +481,10 @@ async function listInquiries(db, url, user, admin) {
   if (cursor !== null && (!/^[1-9][0-9]*$/.test(cursor) || !Number.isSafeInteger(before))) {
     return json({ ok: false, error: 'bad_cursor' }, 400);
   }
-  let fields = "id, message, status, created_at, answered_at, CASE WHEN status = 'answered' THEN reply ELSE '' END AS reply";
+  let fields = "id, product_name, message, status, created_at, answered_at, CASE WHEN status = 'answered' THEN reply ELSE '' END AS reply";
   const where = [];
   const args = [];
-  if (admin) fields = 'id, name, phone, user_id, message, status, reply, created_at, answered_at, revision';
+  if (admin) fields = 'id, name, phone, user_id, product_name, message, status, reply, created_at, answered_at, revision';
   else {
     where.push('user_id = ?');
     args.push(user.id);
@@ -529,7 +614,7 @@ async function staffActivity(request, env, url) {
     if (!role) return json({ ok: false }, 403);
     const alias = inquiries ? 'i' : 'o';
     /* B방 직원에게는 미답변 문의 원문·연락처·답변 입력에 필요한 값을 그대로 내려줍니다(A방 전용 정보는 주문 목록만 마스킹 유지). */
-    const select = inquiries ? 'SELECT i.id, i.user_id, i.name, i.phone, i.status, i.reply, i.message, i.created_at, i.answered_at, i.revision FROM inquiries i' :
+    const select = inquiries ? 'SELECT i.id, i.user_id, i.name, i.phone, i.status, i.reply, i.product_name, i.message, i.created_at, i.answered_at, i.revision FROM inquiries i' :
       "SELECT o.id, o.status, o.created_at, json_extract(o.body, '$.name') AS name, " +
       "json_extract(o.body, '$.total') AS total, json_array_length(o.body, '$.items') AS items, " +
       "json_extract(p.body, '$.name') AS product FROM orders o LEFT JOIN products p ON p.product_key = COALESCE(" +
@@ -540,7 +625,7 @@ async function staffActivity(request, env, url) {
       .bind(...(cursor || []), STAFF_ACTIVITY_LIMIT + 1).all();
     const page = results.slice(0, STAFF_ACTIVITY_LIMIT);
     const rows = page.map((row) => (inquiries ? {
-      id: row.id, name: row.name, member: !!row.user_id, phone: row.phone, message: row.message,
+      id: row.id, name: row.name, member: !!row.user_id, phone: row.phone, product_name: row.product_name, message: row.message,
       status: row.status, reply: row.reply || '', createdAt: row.created_at, answeredAt: row.answered_at,
       revision: row.revision
     } : {
@@ -1127,6 +1212,8 @@ function updatedProduct(data, previous, code) {
 
   const normalizedOptions = data.options === undefined ? undefined : normalizeProductOptions(data.options);
   if (normalizedOptions === null) return null;
+  if (data.related_ids !== undefined && (!Array.isArray(data.related_ids) || data.related_ids.length > 6 ||
+      data.related_ids.some((id) => typeof id !== 'string' || !PRODUCT_ID.test(id) || id === data.id))) return null;
   const minOrder = data.unit === '마' ? data.minOrder : 0;
   const setLength = data.unit === '세트' ? data.setLength : 0;
   const defaultPriceUnit = setLength ? setLength + '마 1세트' : '1' + data.unit;
@@ -1152,6 +1239,7 @@ function updatedProduct(data, previous, code) {
     if (normalizedOptions.length) product.options = normalizedOptions;
     else delete product.options;
   }
+  if (data.related_ids !== undefined) product.related_ids = [...new Set(data.related_ids)];
   return product;
 }
 
@@ -1655,6 +1743,9 @@ export default {
     if (path === '/api/staff-home-notice-photo') return staffHomeNotice(request, env, true);
     if (path === '/api/admin-staff' || path === '/api/admin-order-seen') {
       return operationsSettings(request, env, path);
+    }
+    if (path === '/api/product-reviews' || path === '/api/staff-product-reviews') {
+      return productReviews(request, env, url, path === '/api/staff-product-reviews');
     }
     if (path === '/api/member-orders') return memberOrders(request, env, url);
     if (path === '/api/admin-shipment') return scheduleWebPush(ctx, env, await saveShipment(request, env), true);

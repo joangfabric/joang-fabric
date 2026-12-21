@@ -22,3 +22,4 @@ web-push.js
 web-push-schema.sql
 home-notice-pages-schema.sql
 shipment-push-schema.sql
+product-feedback-schema.sql
