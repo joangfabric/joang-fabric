@@ -23,3 +23,4 @@ web-push-schema.sql
 home-notice-pages-schema.sql
 shipment-push-schema.sql
 product-feedback-schema.sql
+admin-member-controls-schema.sql

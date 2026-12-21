@@ -156,7 +156,8 @@ function userCookie(request) {
 /* updated_at을 서명에 넣어, 비밀번호를 바꾸면 그 전에 발급한 로그인이 모두 풀립니다. */
 function sessionStamp(user) {
   const ms = Date.parse(String(user.updated_at || ''));
-  return (Number.isFinite(ms) ? ms : 0).toString(36);
+  const stamp = (Number.isFinite(ms) ? ms : 0).toString(36);
+  return user.session_revision ? stamp + '-' + user.session_revision.toString(36) : stamp;
 }
 
 async function userSessionToken(user, secret) {
@@ -176,13 +177,13 @@ function withUserSession(jsonData, token, maxAge) {
 /* 쿠키 → 회원 행. 서명·만료·updated_at이 모두 맞아야 인정합니다. */
 async function currentUser(request, env) {
   if (!env.ADMIN_SESSION_SECRET || !env.ORDERS_DB) return null;
-  const token = /^(\d{10})\.([a-f0-9-]{36})\.([a-z0-9]{1,16})\.([a-f0-9]{64})$/.exec(userCookie(request));
+  const token = /^(\d{10})\.([a-f0-9-]{36})\.([a-z0-9]{1,16}(?:-[a-z0-9]{1,16})?)\.([a-f0-9]{64})$/.exec(userCookie(request));
   if (!token || Number(token[1]) <= Date.now() / 1000) return null;
   const expected = await sessionSignature('user:' + token[1] + '.' + token[2] + '.' + token[3], env.ADMIN_SESSION_SECRET);
   if (!await secretMatches(token[4], expected)) return null;
   try {
     const row = await env.ORDERS_DB.prepare(
-      'SELECT id, name, phone, updated_at FROM users WHERE id = ?'
+      'SELECT id, name, phone, updated_at, session_revision FROM users WHERE id = ? AND blocked_at IS NULL'
     ).bind(token[2]).first();
     if (!row || sessionStamp(row) !== token[3]) return null;
     return row;
@@ -190,6 +191,18 @@ async function currentUser(request, env) {
     return null;
   }
 }
+
+function blockCheckPhone(value) {
+  const digits = normalizePhone(value);
+  return /^82[1-9][0-9]{8,9}$/.test(digits) ? '0' + digits.slice(2) : digits;
+}
+
+async function phoneIsBlocked(db, phone) {
+  return !!await db.prepare('SELECT 1 AS blocked FROM users WHERE phone = ? AND blocked_at IS NOT NULL')
+    .bind(phone).first();
+}
+
+const ACTIVE_USER_CHECK = 'EXISTS (SELECT 1 FROM users WHERE id = ? AND session_revision = ? AND updated_at = ? AND blocked_at IS NULL)';
 
 function publicUser(user) {
   return user ? { id: user.id, name: user.name, phone: user.phone } : null;
@@ -243,6 +256,7 @@ function validOrder(order, manual) {
 async function saveOrder(request, env, user) {
   const body = await request.json().catch(() => null);
   const manual = body?.mode === 'staff_manual';
+  if (!manual && body?.cuttingTermsAgreed !== true) return json({ ok: false, error: 'cutting_terms_required' }, 400);
   const source = body?.order;
   const order = manual && source && typeof source === 'object' ? {
     ...source, name: typeof (source.name ?? '') === 'string' ? source.name?.trim() || '방문 손님' : source.name,
@@ -266,6 +280,8 @@ async function saveOrder(request, env, user) {
     ({ code, name, unit, qty, price, line, ...(productId ? { productId } : {}), ...(option ? { option } : {}) }));
   const createdAt = new Date().toISOString();
   try {
+    const contact = blockCheckPhone(phone);
+    if (await phoneIsBlocked(env.ORDERS_DB, contact)) return json({ ok: false, error: 'blocked_phone' }, 403);
     const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
       subtotal, fee, feeLabel, total, depositAmount, island: island === true };
     if (manual) {
@@ -281,9 +297,11 @@ async function saveOrder(request, env, user) {
     }
     const serialized = JSON.stringify(record);
     await env.ORDERS_DB.prepare(
-      `INSERT INTO orders (id, created_at, body, user_id)
-       SELECT ?, ?, ?, ?
-       WHERE (? IS NULL OR EXISTS (SELECT 1 FROM staff_roles WHERE user_id = ?)) AND NOT EXISTS (
+      `INSERT INTO orders (id, created_at, body, user_id, cutting_terms_agreed_at)
+       SELECT ?, ?, ?, ?, ?
+       WHERE ${ACTIVE_USER_CHECK}
+       AND NOT EXISTS (SELECT 1 FROM users WHERE phone = ? AND blocked_at IS NOT NULL)
+       AND (? IS NULL OR EXISTS (SELECT 1 FROM staff_roles WHERE user_id = ?)) AND NOT EXISTS (
          SELECT 1 FROM json_each(?) AS i
          LEFT JOIN products p ON p.product_key = COALESCE(
            json_extract(i.value, '$.productId'), 'p_legacy_' || lower(hex(lower(json_extract(i.value, '$.code'))))
@@ -317,8 +335,13 @@ async function saveOrder(request, env, user) {
          WHERE json_extract(p.body, '$.bulky') = 1
        ) THEN 4000 ELSE 3500 END)
        ON CONFLICT(id) DO NOTHING`
-    ).bind(id, createdAt, serialized, manual ? null : user.id, manual ? user.id : null, user.id,
+    ).bind(id, createdAt, serialized, manual ? null : user.id, manual ? null : createdAt,
+      user.id, user.session_revision, user.updated_at, contact, manual ? user.id : null, user.id,
       JSON.stringify(orderItems), manual ? body.fulfillment : '', fee, JSON.stringify(orderItems)).run();
+    const active = await env.ORDERS_DB.prepare('SELECT ' + ACTIVE_USER_CHECK + ' AS active')
+      .bind(user.id, user.session_revision, user.updated_at).first();
+    if (!active.active) return json({ ok: false, error: 'login_required' }, 401);
+    if (await phoneIsBlocked(env.ORDERS_DB, contact)) return json({ ok: false, error: 'blocked_phone' }, 403);
     const saved = await env.ORDERS_DB.prepare('SELECT body, created_at FROM orders WHERE id = ?').bind(id).first();
     if (!saved) return json({ ok: false, error: 'catalog_changed' }, 409);
     if (saved.body !== serialized) return json({ ok: false, error: 'order_conflict' }, 409);
@@ -409,11 +432,11 @@ async function productReviews(request, env, url, staff) {
       if (!message) return json({ ok: false }, 400);
       if (!await feedbackProduct(db, data.productId)) return json({ ok: false }, 404);
       if (!await shippedProduct(db, user.id, data.productId)) return json({ ok: false, error: 'purchase_required' }, 403);
-      await db.prepare(
-        'INSERT INTO product_reviews (product_id, user_id, message, created_at) VALUES (?, ?, ?, ?) ' +
-        'ON CONFLICT(product_id, user_id) DO UPDATE SET message = excluded.message'
-      ).bind(data.productId, user.id, message, new Date().toISOString()).run();
-      return json({ ok: true });
+      const saved = await db.prepare(
+        'INSERT INTO product_reviews (product_id, user_id, message, created_at) SELECT ?, ?, ?, ? WHERE ' +
+        ACTIVE_USER_CHECK + ' ON CONFLICT(product_id, user_id) DO UPDATE SET message = excluded.message'
+      ).bind(data.productId, user.id, message, new Date().toISOString(), user.id, user.session_revision, user.updated_at).run();
+      return saved.meta.changes ? json({ ok: true }) : json({ ok: false, error: 'login_required' }, 401);
     }
 
     const cursor = url.searchParams.get('before');
@@ -460,15 +483,23 @@ async function submitInquiry(request, db, user) {
     return json({ ok: false, error: 'invalid_inquiry' }, 400);
   }
   if (data.member === true && !user) return json({ ok: false, error: 'login_required' }, 401);
+  if (await phoneIsBlocked(db, phone)) return json({ ok: false, error: 'blocked_phone' }, 403);
 
   const now = Date.now();
   const windowStart = new Date(now - 10 * 60 * 1000).toISOString();
   const result = await db.prepare(
     'INSERT INTO inquiries (request_id, user_id, name, phone, message, created_at, product_id, product_name) ' +
     'SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inquiries WHERE phone = ? AND created_at >= ?) < 5 ' +
-    'ON CONFLICT(request_id) DO NOTHING'
-  ).bind(data.requestId, user?.id ?? null, name, phone, message, new Date(now).toISOString(), productId, productName, phone, windowStart).run();
+    'AND NOT EXISTS (SELECT 1 FROM users WHERE phone = ? AND blocked_at IS NOT NULL) ' +
+    'AND (? IS NULL OR ' + ACTIVE_USER_CHECK + ') ON CONFLICT(request_id) DO NOTHING'
+  ).bind(data.requestId, user?.id ?? null, name, phone, message, new Date(now).toISOString(), productId, productName,
+    phone, windowStart, phone, user?.id ?? null, user?.id ?? null, user?.session_revision ?? null, user?.updated_at ?? null).run();
   if (result.meta.changes) return json({ ok: true, member: !!user }, 201);
+  if (await phoneIsBlocked(db, phone)) return json({ ok: false, error: 'blocked_phone' }, 403);
+  if (user && !(await db.prepare('SELECT ' + ACTIVE_USER_CHECK + ' AS active')
+    .bind(user.id, user.session_revision, user.updated_at).first()).active) {
+    return json({ ok: false, error: 'login_required' }, 401);
+  }
   const prior = await db.prepare(
     'SELECT 1 AS received FROM inquiries WHERE request_id = ? AND user_id IS ? AND name = ? AND phone = ? AND message = ? AND product_id IS ?'
   ).bind(data.requestId, user?.id ?? null, name, phone, message, productId).first();
@@ -522,13 +553,21 @@ async function inquiriesApi(request, env, url, path) {
   const admin = path === '/api/admin-inquiries';
   const submitting = path === '/api/inquiries';
   const write = request.method === 'POST';
-  if (!(admin ? write || request.method === 'GET' : submitting ? write : request.method === 'GET')) {
+  const remove = admin && request.method === 'DELETE';
+  if (!(admin ? write || remove || request.method === 'GET' : submitting ? write : request.method === 'GET')) {
     return json({ ok: false, error: 'method_not_allowed' }, 405);
   }
   if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
   const db = env.ORDERS_DB;
   if (!db) return json({ ok: false, error: 'inquiries_unavailable' }, 503);
   try {
+    if (remove) {
+      if (!await isAdmin(request, env)) return json({ ok: false, error: 'unauthorized' }, 401);
+      const data = await readInquiryInput(request);
+      if (!Number.isSafeInteger(data?.id) || data.id < 1) return json({ ok: false, error: 'bad_request' }, 400);
+      await db.prepare('DELETE FROM inquiries WHERE id = ?').bind(data.id).run();
+      return json({ ok: true });
+    }
     const user = await currentUser(request, env);
     /* A방(운영자 비밀번호 세션)과 B방(직원 권한 회원 로그인) 모두 문의 원문 조회·답변 저장을 할 수 있습니다. */
     if (admin && !await isAdmin(request, env)) {
@@ -878,6 +917,12 @@ async function manageOrders(request, env) {
         trackingNumber: row.tracking_number
       })) });
     }
+    if (request.method === 'DELETE') {
+      const data = await readInquiryInput(request);
+      if (typeof data?.id !== 'string' || !ORDER_ID.test(data.id)) return json({ ok: false, error: 'bad_request' }, 400);
+      await env.ORDERS_DB.prepare('DELETE FROM orders WHERE id = ?').bind(data.id).run();
+      return json({ ok: true });
+    }
     if (request.method === 'PATCH') {
       const data = await request.json().catch(() => null);
       if (!data || !ORDER_ID.test(data.id) || !ORDER_STATUSES.includes(data.status) ||
@@ -961,7 +1006,8 @@ async function registerUser(request, env) {
   if (password.length < 6 || password.length > 100) return json({ ok: false, error: 'weak_password' }, 400);
   if (!env.ORDERS_DB || !env.ADMIN_SESSION_SECRET) return json({ ok: false, error: 'auth_unavailable' }, 503);
   try {
-    const existing = await env.ORDERS_DB.prepare('SELECT id FROM users WHERE phone = ?').bind(phone).first();
+    const existing = await env.ORDERS_DB.prepare('SELECT blocked_at FROM users WHERE phone = ?').bind(phone).first();
+    if (existing?.blocked_at) return json({ ok: false, error: 'account_blocked' }, 403);
     if (existing) return json({ ok: false, error: 'phone_exists' }, 409);
     const now = new Date().toISOString();
     const user = { id: crypto.randomUUID(), name, phone, updated_at: now };
@@ -991,11 +1037,12 @@ async function loginUser(request, env) {
   if (!env.ORDERS_DB || !env.ADMIN_SESSION_SECRET) return json({ ok: false, error: 'auth_unavailable' }, 503);
   try {
     const row = await env.ORDERS_DB.prepare(
-      'SELECT id, name, phone, password_hash, updated_at FROM users WHERE phone = ?'
+      'SELECT id, name, phone, password_hash, updated_at, session_revision, blocked_at FROM users WHERE phone = ?'
     ).bind(phone).first();
     if (!row || !await verifyPassword(password, row.password_hash)) {
       return json({ ok: false, error: 'invalid_credentials' }, 401);
     }
+    if (row.blocked_at) return json({ ok: false, error: 'account_blocked' }, 403);
     const token = await userSessionToken(row, env.ADMIN_SESSION_SECRET);
     return withUserSession({ ok: true, user: publicUser(row) }, token, USER_SESSION_SECONDS);
   } catch {
@@ -1009,7 +1056,43 @@ function logoutUser() {
 
 async function meUser(request, env) {
   const user = await currentUser(request, env);
+  if (!user && userCookie(request)) return logoutUser();
   return json({ ok: true, user: publicUser(user) });
+}
+
+async function manageMembers(request, env, url) {
+  if (!sameOrigin(request) || !await isAdmin(request, env)) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  try {
+    if (request.method === 'GET') {
+      const cursor = url.searchParams.get('before');
+      const before = cursor === null ? null : Number(cursor);
+      if (cursor !== null && (!/^[1-9][0-9]*$/.test(cursor) || !Number.isSafeInteger(before))) {
+        return json({ ok: false, error: 'bad_cursor' }, 400);
+      }
+      const { results } = await db.prepare(
+        "SELECT rowid AS position, id, name, substr(phone, 1, 3) || '-****-' || substr(phone, -4) AS maskedPhone, " +
+        'created_at, blocked_at FROM users ' + (before === null ? '' : 'WHERE rowid < ? ') + 'ORDER BY rowid DESC LIMIT 51'
+      ).bind(...(before === null ? [] : [before])).all();
+      const members = results.slice(0, 50);
+      const next = results.length > 50 ? members.at(-1).position : null;
+      return json({ ok: true, members, next });
+    }
+    if (request.method !== 'PATCH') return json({ ok: false, error: 'method_not_allowed' }, 405);
+    const data = await readInquiryInput(request);
+    if (typeof data?.id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(data.id) ||
+        typeof data.blocked !== 'boolean') return json({ ok: false, error: 'bad_request' }, 400);
+    const row = await db.prepare(
+      'UPDATE users SET session_revision = session_revision + CASE WHEN (blocked_at IS NOT NULL) <> ? THEN 1 ELSE 0 END, ' +
+      'blocked_at = CASE WHEN ? THEN COALESCE(blocked_at, ?) ELSE NULL END WHERE id = ? RETURNING blocked_at'
+    ).bind(Number(data.blocked), Number(data.blocked), new Date().toISOString(), data.id).first();
+    return row ? json({ ok: true, blockedAt: row.blocked_at }) : json({ ok: false, error: 'user_not_found' }, 404);
+  } catch {
+    return json({ ok: false, error: 'storage_unavailable' }, 503);
+  }
 }
 
 /* ---------- 운영방: 회원 비밀번호 초기화 ---------- */
@@ -1719,6 +1802,7 @@ export default {
       if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
       return logoutUser();
     }
+    if (path === '/api/admin-members') return manageMembers(request, env, url);
     if (path === '/api/admin-reset-user-password') return adminResetUserPassword(request, env);
 
     /* ---------- 주문 접수 → 입금 계좌 안내 (회원 로그인 필수) ---------- */

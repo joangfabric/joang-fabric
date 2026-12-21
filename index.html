@@ -3326,6 +3326,10 @@
             안내된 계좌로 입금해 주시면 결제가 완료됩니다. (계좌이체)
           </p>
         </div>
+        <label class="check-line">
+          <input type="checkbox" id="fCuttingTerms" required>
+          <span>원단은 주문 후 재단되므로 신중히 주문해 주세요. 단순 변심 교환·반품 시 왕복 택배비가 부과됩니다.</span>
+        </label>
         <button class="btn-wide" type="submit">주문 접수하기</button>
       </form>
     </div>
@@ -3478,6 +3482,7 @@
           <button class="admin-tab" data-panel="panelProducts" onclick="adminTab('panelProducts', this)">🧶 상품 관리</button>
           <button class="admin-tab" data-panel="panelOrders" onclick="adminTab('panelOrders', this)">🧾 주문내역</button>
           <button class="admin-tab" data-panel="panelInquiries" onclick="adminTab('panelInquiries', this)">💬 1대1 문의 <span id="adminInquiryCount" aria-live="polite"></span></button>
+          <button class="admin-tab" data-panel="panelMembers" onclick="adminTab('panelMembers', this)">회원 관리</button>
           <button class="admin-tab" data-panel="panelCatalogMenu" onclick="adminTab('panelCatalogMenu', this)">카탈로그 메뉴</button>
           <button class="admin-tab" data-panel="panelSettings" onclick="adminTab('panelSettings', this)">⚙️ 설정</button>
         </div>
@@ -3599,6 +3604,21 @@
             <p class="admin-note" role="status" id="adminInquiryStatus"></p>
           </div>
           <div id="adminInquiryList"></div>
+        </div>
+
+        <div class="admin-panel" id="panelMembers" hidden>
+          <div class="panel">
+            <h3 class="panel-title">회원 관리</h3>
+            <p class="admin-note" id="adminMemberStatus" role="status"></p>
+            <button type="button" class="mini-btn" id="adminMemberRefresh">회원 새로고침</button>
+            <div class="admin-scroll">
+              <table class="admin-table">
+                <thead><tr><th>이름</th><th>연락처</th><th>가입일</th><th>상태</th><th>관리</th></tr></thead>
+                <tbody id="adminMemberRows"></tbody>
+              </table>
+            </div>
+            <button type="button" class="mini-btn" id="adminMemberMore" hidden>회원 더보기</button>
+          </div>
         </div>
 
         <div class="admin-panel" id="panelSettings" hidden>
@@ -4685,6 +4705,7 @@
         var result = await postJson(review ? '/api/product-reviews' : '/api/inquiries', payload);
         if (form !== $('productFeedbackForm') || id !== openProductId || owner !== currentUser?.id) return;
         if (result.status === 401) { status.textContent = '다시 로그인한 뒤 보내 주세요.'; openAuth('login'); return; }
+        if (result.body.error === 'blocked_phone') { status.textContent = '이 연락처로는 문의를 접수할 수 없습니다.'; return; }
         if (result.status === 429) { status.textContent = '문의가 여러 건 접수됐습니다. 잠시 뒤 다시 보내 주세요.'; return; }
         if (result.status === 403 && review) { status.textContent = '해당 상품의 구매 내역을 다시 확인해 주세요.'; return; }
         if (!result.ok) throw new Error();
@@ -5201,10 +5222,10 @@
       return fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order: order })
+        body: JSON.stringify({ order: order, cuttingTermsAgreed: $('fCuttingTerms').checked })
       }).then(function (res) {
         if (res.status === 401) { var denied = new Error('login_required'); denied.code = 'login_required'; throw denied; }
-        if (res.status === 409) return res.json().then(function (data) {
+        if ([400, 403, 409].includes(res.status)) return res.json().then(function (data) {
           var error = new Error(data.error);
           error.code = data.error;
           throw error;
@@ -5229,6 +5250,10 @@
         return false;
       }
       err.classList.remove('show');
+      if (!$('fCuttingTerms').checked) {
+        $('fCuttingTerms').focus();
+        return fail('재단 및 교환·반품 안내를 확인하고 동의해 주세요.');
+      }
       /* 주문 접수는 회원 로그인이 필수입니다. 둘러보기·장바구니는 그대로 자유롭습니다. */
       if (!currentUser) {
         authPendingSubmit = true;
@@ -5299,6 +5324,8 @@
           openAuth('login');
           return;
         }
+        if (error?.code === 'cutting_terms_required') return fail('재단 및 교환·반품 안내를 확인하고 동의해 주세요.');
+        if (error?.code === 'blocked_phone') return fail('이 연락처로는 주문할 수 없습니다.');
         if (error && error.code === 'catalog_changed') {
           loadServerProducts();
           return fail('품절되거나 가격·수량이 바뀐 상품이 있습니다. 장바구니에서 다시 확인해 주세요.');
@@ -5448,6 +5475,7 @@
         var response = await postJson('/api/inquiries', { requestId, name, phone, message, member: !!owner });
         if (owner !== inquiryAccountId) return;
         if (response.status === 401) throw new Error('로그인이 만료됐습니다. 다시 로그인한 뒤 문의해 주세요.');
+        if (response.body.error === 'blocked_phone') throw new Error('이 연락처로는 문의를 접수할 수 없습니다.');
         if (response.status === 429) throw new Error('문의가 여러 건 접수됐습니다. 잠시 후 다시 보내 주세요.');
         if (!response.ok) throw new Error('접수를 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.');
         $('inquiryForm').reset();
@@ -5557,7 +5585,8 @@
         '<textarea id="inquiryReply-' + esc(row.id) + '" name="reply" maxlength="2000" rows="3">' +
         esc(row.reply) + '</textarea></div><div class="inquiry-actions">' +
         '<button type="submit" class="mini-btn" data-inquiry-status="answered">답변완료 저장</button>' +
-        '<button type="submit" class="mini-btn" data-inquiry-status="pending">대기중으로 저장</button></div>' +
+        '<button type="submit" class="mini-btn" data-inquiry-status="pending">대기중으로 저장</button>' +
+        '<button type="button" class="mini-btn danger" data-delete-inquiry="' + esc(row.id) + '">삭제</button></div>' +
         '<p class="admin-note" role="status"></p></form></article>';
     }
     async function loadAdminInquiries(button) {
@@ -5795,7 +5824,10 @@
         clearMemberInquiries();
         resetShipmentPush();
       }
-      if (name !== 'adminView' && !$('adminView').hidden) clearAdminInquiries();
+      if (name !== 'adminView' && !$('adminView').hidden) {
+        clearAdminInquiries();
+        clearAdminMembers();
+      }
       if (name !== 'staffView' && !$('staffView').hidden) {
         resetStaffNoticeEditor();
         resetStaffPush();
@@ -5832,6 +5864,7 @@
     }
     function showAdminGate() {
       clearAdminInquiries();
+      clearAdminMembers();
       orderLoadVersion++;
       serverOrders = [];
       orders = [];
@@ -5885,7 +5918,7 @@
       return false;
     }
     function adminTab(panelId, btn) {
-      ['panelMemo', 'panelProducts', 'panelOrders', 'panelInquiries', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
+      ['panelMemo', 'panelProducts', 'panelOrders', 'panelInquiries', 'panelMembers', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== panelId);
       });
@@ -5894,6 +5927,7 @@
       if (btn) btn.classList.add('active');
       if (panelId === 'panelOrders') loadAdminOrders();
       if (panelId === 'panelInquiries' && !$('adminInquiryList').children.length) loadAdminInquiries();
+      if (panelId === 'panelMembers') loadAdminMembers();
       if (panelId === 'panelProducts') loadServerProducts();
       if (panelId === 'panelSettings') { loadShopStats(); loadStaffRoles(); }
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
@@ -5952,6 +5986,7 @@
       refreshInquiryCount();
       if (!$('panelSettings').hidden) loadStaffRoles();
       if (!$('panelInquiries').hidden) loadAdminInquiries();
+      if (!$('panelMembers').hidden) loadAdminMembers();
     }
     function renderAdminProducts() {
       var rows = products.slice().sort(compareProducts).map(function (p) {
@@ -6225,8 +6260,129 @@
           '<td style="white-space:nowrap">' + esc(o.phone) + '</td>' +
           '<td style="white-space:nowrap;font-weight:700">' + num(o.depositAmount) + '원</td>' +
           '<td><select aria-label="주문 상태" onchange="setOrderStatus(this,this.value)">' + opts + '</select></td>' +
-          '<td style="white-space:nowrap">' + confirm + '<button class="mini-btn" onclick="showOrder(this.closest(&quot;tr&quot;).dataset.orderId)">보기</button></td></tr>';
+          '<td style="white-space:nowrap">' + confirm + '<button class="mini-btn" onclick="showOrder(this.closest(&quot;tr&quot;).dataset.orderId)">보기</button> ' +
+          (legacy ? '' : adminDeleteOrderButton(o)) + '</td></tr>';
       }).join('') || '<tr><td colspan="7" style="text-align:center;padding:20px">아직 저장된 주문이 없습니다.</td></tr>';
+    }
+    function adminDeleteOrderButton(order) {
+      return '<button type="button" class="mini-btn danger" data-delete-order="' + esc(order.id) + '">삭제</button>';
+    }
+    async function deleteAdminRecord(button, type) {
+      if ($('adminMain').hidden || button.disabled) return;
+      var order = type === 'order';
+      var id = order ? button.dataset.deleteOrder : Number(button.dataset.deleteInquiry);
+      var label = order ? '주문 ' + id : '이 문의와 답변';
+      if (!window.confirm('다음 내역을 삭제하시겠어요?\n' + label + '\n\n삭제한 내역은 복구할 수 없습니다.')) return;
+      button.disabled = true;
+      try {
+        var response = await fetch(order ? '/api/admin-orders' : '/api/admin-inquiries', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id })
+        });
+        if (response.status === 401 || response.status === 403) { showAdminGate(); return; }
+        if (!response.ok) throw new Error();
+        if (order) {
+          if (shownOrder?.id === id) { shownOrder = null; closeOrderModal(); }
+          loadAdminOrders();
+          showToast('주문을 삭제했습니다.');
+        } else {
+          button.closest('article').remove();
+          refreshInquiryCount();
+          showToast('문의와 답변을 삭제했습니다.');
+        }
+        refreshStaff();
+      } catch {
+        showToast('삭제를 확인하지 못했습니다. 다시 시도해 주세요.');
+      } finally {
+        button.disabled = false;
+      }
+    }
+    var adminMemberVersion = 0;
+    function clearAdminMembers() {
+      adminMemberVersion++;
+      $('adminMemberRows').textContent = '';
+      $('adminMemberStatus').textContent = '';
+      $('adminMemberMore').hidden = true;
+    }
+    async function loadAdminMembers(before) {
+      if ($('adminMain').hidden) return;
+      var version = ++adminMemberVersion;
+      var rows = $('adminMemberRows'), status = $('adminMemberStatus'), more = $('adminMemberMore');
+      if (!before) { rows.textContent = ''; more.hidden = true; }
+      more.disabled = true;
+      status.textContent = '회원 목록을 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/admin-members' + (before ? '?before=' + encodeURIComponent(before) : ''), { cache: 'no-store' });
+        if (version !== adminMemberVersion) return;
+        if (response.status === 401 || response.status === 403) { showAdminGate(); return; }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (version !== adminMemberVersion) return;
+        rows.insertAdjacentHTML('beforeend', data.members.map(function (member) {
+          return '<tr><td>' + esc(member.name) + '</td><td>' + esc(member.maskedPhone) + '</td><td>' +
+            esc(new Date(member.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })) +
+            '</td><td data-block-state>' + (member.blocked_at ? '차단' : '정상') + '</td><td><button type="button" class="mini-btn' +
+            (member.blocked_at ? '' : ' danger') + '" data-member-id="' + esc(member.id) +
+            '" data-block-member="' + String(!member.blocked_at) + '">' +
+            (member.blocked_at ? '차단 해제' : '강제 탈퇴(차단)') + '</button></td></tr>';
+        }).join(''));
+        more.dataset.before = data.next || '';
+        more.hidden = !data.next;
+        status.textContent = rows.children.length ? '' : '등록된 회원이 없습니다.';
+      } catch {
+        if (version === adminMemberVersion) status.textContent = '회원 목록을 불러오지 못했습니다. 새로고침해 주세요.';
+      } finally {
+        if (version === adminMemberVersion) more.disabled = false;
+      }
+    }
+    async function changeAdminMember(button) {
+      if ($('adminMain').hidden || button.disabled) return;
+      var row = button.closest('tr');
+      var blocked = button.dataset.blockMember === 'true';
+      var action = blocked ? '강제 탈퇴(차단)' : '차단 해제';
+      var target = row.cells[0].textContent + ' (' + row.cells[1].textContent + ')';
+      if (!window.confirm('다음 회원을 ' + action + ' 처리하시겠어요?\n' + target)) return;
+      button.disabled = true;
+      try {
+        var response = await fetch('/api/admin-members', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: button.dataset.memberId, blocked: blocked })
+        });
+        if (response.status === 401 || response.status === 403) { showAdminGate(); return; }
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        var isBlocked = Boolean(data.blockedAt);
+        if (currentUser?.id === button.dataset.memberId && isBlocked) checkMemberSession();
+        if (!button.isConnected) return;
+        row.querySelector('[data-block-state]').textContent = isBlocked ? '차단' : '정상';
+        button.dataset.blockMember = String(!isBlocked);
+        button.classList.toggle('danger', !isBlocked);
+        button.textContent = isBlocked ? '차단 해제' : '강제 탈퇴(차단)';
+        $('adminMemberStatus').textContent = action + ' 처리했습니다.';
+      } catch {
+        if (button.isConnected) $('adminMemberStatus').textContent = '회원 상태를 바꾸지 못했습니다. 다시 시도해 주세요.';
+      } finally {
+        button.disabled = false;
+      }
+    }
+    function setupAdminMemberControls() {
+      $('adminOrderRows').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-delete-order]');
+        if (button) deleteAdminRecord(button, 'order');
+      });
+      $('orderModalBody').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-delete-order]');
+        if (button) deleteAdminRecord(button, 'order');
+      });
+      $('adminInquiryList').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-delete-inquiry]');
+        if (button) deleteAdminRecord(button, 'inquiry');
+      });
+      $('adminMemberRefresh').addEventListener('click', function () { loadAdminMembers(); });
+      $('adminMemberMore').addEventListener('click', function () { loadAdminMembers(this.dataset.before); });
+      $('adminMemberRows').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-block-member]');
+        if (button) changeAdminMember(button);
+      });
     }
     function setOrderStatus(control, status) {
       var row = control.closest('tr');
@@ -6310,6 +6466,9 @@
       var o = orders.filter(function (x) { return x.id === id; })[0];
       if (!o) return;
       openSavedOrderModal(o, o.fulfillment !== 'pickup');
+      if (adminInquiriesActive() && serverOrders.includes(o)) {
+        $('orderModalBody').insertAdjacentHTML('beforeend', '<div class="inquiry-actions">' + adminDeleteOrderButton(o) + '</div>');
+      }
       postJson('/api/admin-order-seen', { id: o.id }).then(function (result) {
         if (result.ok) refreshStaff();
       }).catch(function () {});
@@ -6706,6 +6865,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '로그인 중…'; }
       postJson('/api/auth/login', { phone: phone, password: pw }).then(function (r) {
         if (r.ok && r.body.ok && r.body.user) { finishAuth(r.body.user); return; }
+        if (r.body.error === 'account_blocked') throw new Error('이 계정은 이용이 제한되었습니다.');
         if (r.status === 401) throw new Error('휴대폰 번호나 비밀번호가 맞지 않습니다. 다시 확인해 주세요.');
         if (r.body.error === 'auth_unavailable') throw new Error('지금은 로그인을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.');
         throw new Error('로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -6728,6 +6888,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '가입 중…'; }
       postJson('/api/auth/register', { name: name, phone: phone, password: pw }).then(function (r) {
         if (r.ok && r.body.ok && r.body.user) { finishAuth(r.body.user); return; }
+        if (r.body.error === 'account_blocked') throw new Error('이 휴대폰 번호로는 가입할 수 없습니다.');
         if (r.status === 409 || r.body.error === 'phone_exists') {
           $('loginPhone').value = fmtPhone(phone);
           authMode('login');
@@ -6794,6 +6955,33 @@
         currentUser = null;
         renderAccount();
       });
+    }
+
+    var checkingMemberSession = false;
+    async function checkMemberSession() {
+      var user = currentUser;
+      if (!user || checkingMemberSession) return;
+      checkingMemberSession = true;
+      try {
+        var response = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!response.ok) return;
+        var data = await response.json();
+        if (currentUser !== user || data.user?.id === user.id) return;
+        currentUser = null;
+        authPendingSubmit = false;
+        authReason = '';
+        pendingSubmission = null;
+        closeFeedbackForm();
+        renderAccount();
+        if (!$('myOrdersView').hidden || !$('staffView').hidden || !$('staffOrderView').hidden || !$('doneView').hidden) {
+          goShop();
+        }
+        showToast('로그인이 종료됐습니다.');
+      } catch {
+        // A connection interruption does not end a local session.
+      } finally {
+        checkingMemberSession = false;
+      }
     }
 
     /* ---------- 운영방: 회원 비밀번호 초기화 ---------- */
@@ -7802,6 +7990,7 @@
     function init() {
       setupHomePhotoEditor();
       setupInquiries();
+      setupAdminMemberControls();
       setupProductFeedback();
       setupDetailControls();
       initStaffAndNotice();
@@ -7865,6 +8054,7 @@
     window.addEventListener('hashchange', handleHash);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
+        checkMemberSession();
         loadServerProducts();
         refreshStaff();
         if (!$('shopView').hidden) refreshHomeNotice();
@@ -7872,6 +8062,7 @@
     });
     window.setInterval(function () {
       if (!document.hidden) {
+        checkMemberSession();
         loadServerProducts();
         refreshInquiryCount();
         if (!$('staffHeaderLinks').hidden || !$('staffView').hidden) refreshStaff();
@@ -7883,7 +8074,7 @@
         clearMemberOrders();
         clearMemberInquiries();
       }
-      if (!$('adminView').hidden) clearAdminInquiries();
+      if (!$('adminView').hidden) { clearAdminInquiries(); clearAdminMembers(); }
       staffRequest++;
       paintStaff(null);
     });
