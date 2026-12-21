@@ -232,6 +232,7 @@ function validOrder(order, manual) {
     order.items.every((item) => item && ['code', 'name', 'unit'].every((key) =>
       typeof item[key] === 'string' && item[key].length <= 300) &&
       ((!manual && item.productId === undefined) || (typeof item.productId === 'string' && PRODUCT_ID.test(item.productId))) &&
+      (item.option === undefined || (typeof item.option === 'string' && item.option.trim() !== '' && item.option.length <= 100)) &&
       Number.isFinite(item.qty) && item.qty > 0 && money(item.price) && money(item.line) &&
       item.line === Math.round(item.qty * item.price)) &&
     ['subtotal', 'fee', 'total', 'depositAmount'].every((key) => money(order[key])) &&
@@ -261,8 +262,8 @@ async function saveOrder(request, env, user) {
   if (!manual && !info) return json({ ok: false, error: 'orders_unavailable' }, 503);
   const { id, items, name, phone, depositor, postcode, address, addressDetail, request: note,
     subtotal, fee, feeLabel, total, depositAmount, island } = order;
-  const orderItems = items.map(({ code, name, unit, qty, price, line, productId }) =>
-    ({ code, name, unit, qty, price, line, ...(productId ? { productId } : {}) }));
+  const orderItems = items.map(({ code, name, unit, qty, price, line, productId, option }) =>
+    ({ code, name, unit, qty, price, line, ...(productId ? { productId } : {}), ...(option ? { option } : {}) }));
   const createdAt = new Date().toISOString();
   try {
     const record = { items: orderItems, name, phone, depositor, postcode, address, addressDetail, request: note,
@@ -289,7 +290,23 @@ async function saveOrder(request, env, user) {
          )
          WHERE p.body IS NULL OR lower(p.code) <> lower(json_extract(i.value, '$.code'))
            OR json_extract(p.body, '$.soldOut') = 1
-           OR json_extract(i.value, '$.price') <> json_extract(p.body, '$.price')
+           OR json_extract(i.value, '$.price') <> COALESCE(
+             (SELECT CASE WHEN o.type = 'object' AND json_extract(o.value, '$.price') IS NOT NULL
+                          THEN json_extract(o.value, '$.price') ELSE json_extract(p.body, '$.price') END
+              FROM json_each(p.body, '$.options') o
+              WHERE json_type(p.body, '$.options') = 'array'
+                AND json_extract(i.value, '$.option') IS NOT NULL AND json_extract(i.value, '$.option') <> ''
+                AND (CASE WHEN o.type = 'object' THEN json_extract(o.value, '$.label') ELSE o.value END) = json_extract(i.value, '$.option')
+              LIMIT 1),
+             json_extract(p.body, '$.price'))
+           OR (CASE WHEN json_type(p.body, '$.options') = 'array' AND json_array_length(p.body, '$.options') > 0 THEN
+                 (json_extract(i.value, '$.option') IS NULL OR json_extract(i.value, '$.option') = ''
+                  OR NOT EXISTS (
+                    SELECT 1 FROM json_each(p.body, '$.options') o
+                    WHERE (CASE WHEN o.type = 'object' THEN json_extract(o.value, '$.label') ELSE o.value END) = json_extract(i.value, '$.option')))
+               ELSE
+                 (json_extract(i.value, '$.option') IS NOT NULL AND json_extract(i.value, '$.option') <> '')
+               END)
            OR json_extract(i.value, '$.unit') <> json_extract(p.body, '$.unit')
            OR json_extract(i.value, '$.qty') <> CAST(json_extract(i.value, '$.qty') AS INTEGER)
            OR json_extract(i.value, '$.qty') < CASE WHEN json_extract(p.body, '$.unit') = '마'
@@ -1063,6 +1080,30 @@ function validProductDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+/* 상품 옵션: ["금장(a)", "은장(b)"] 또는 [{ label, price }] 배열. 같은 이름은 한 번만. */
+function normalizeProductOptions(value) {
+  if (!Array.isArray(value) || value.length > 50) return null;
+  const labels = new Set();
+  const options = [];
+  for (const entry of value) {
+    let label, price;
+    if (typeof entry === 'string') {
+      label = entry;
+    } else if (entry && typeof entry === 'object' && typeof entry.label === 'string') {
+      label = entry.label;
+      if (entry.price !== undefined && entry.price !== null) {
+        if (!Number.isSafeInteger(entry.price) || entry.price < 1 || entry.price > 100000000) return null;
+        price = entry.price;
+      }
+    } else return null;
+    label = label.trim();
+    if (!label || label.length > 80 || labels.has(label)) return null;
+    labels.add(label);
+    options.push(price === undefined ? label : { label, price });
+  }
+  return options;
+}
+
 function updatedProduct(data, previous, code) {
   if (!data || typeof data.name !== 'string' || !data.name.trim() || data.name.length > 250 ||
       typeof data.summary !== 'string' || data.summary.length > 500 ||
@@ -1084,6 +1125,8 @@ function updatedProduct(data, previous, code) {
   if (data.unit === '세트' && (!Number.isFinite(data.setLength) || data.setLength < 0.1 ||
       data.setLength > 1000 || Math.round(data.setLength * 10) / 10 !== data.setLength)) return null;
 
+  const normalizedOptions = data.options === undefined ? undefined : normalizeProductOptions(data.options);
+  if (normalizedOptions === null) return null;
   const minOrder = data.unit === '마' ? data.minOrder : 0;
   const setLength = data.unit === '세트' ? data.setLength : 0;
   const defaultPriceUnit = setLength ? setLength + '마 1세트' : '1' + data.unit;
@@ -1094,7 +1137,7 @@ function updatedProduct(data, previous, code) {
   const priceUnit = requestedPriceUnit === null
     ? (keepsPriceUnit ? previous.price_unit : defaultPriceUnit)
     : (requestedPriceUnit || defaultPriceUnit);
-  return {
+  const product = {
     ...previous, code, name: data.name.trim(),
     name_short: previous?.name === data.name.trim() ? previous.name_short || previous.name : data.name.trim(),
     summary: data.summary.trim(), detail: data.detail.trim(), stock_note: data.stock_note.trim(),
@@ -1105,6 +1148,11 @@ function updatedProduct(data, previous, code) {
     colors: [...new Set(data.colors.map((color) => color.trim()))],
     price_note: data.price_note.trim(), shipping_note: data.shipping_note.trim()
   };
+  if (normalizedOptions !== undefined) {
+    if (normalizedOptions.length) product.options = normalizedOptions;
+    else delete product.options;
+  }
+  return product;
 }
 
 async function listProducts(request, db) {
