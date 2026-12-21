@@ -2293,31 +2293,29 @@
       min-width: 0;
     }
 
-    /* ---------- 회원 로그인 · 10초 회원가입 ---------- */
-    .guest-account { display: flex; justify-content: flex-end; gap: 6px;
+    /* ---------- 상단 회원·공유·설치 버튼 ---------- */
+    .guest-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px;
       max-width: 1240px; margin: 0 auto; padding: 0 16px 8px; }
     #guestAccount { display: flex; gap: inherit; }
     #guestAccount[hidden] { display: none; }
-    .guest-account .store-share { display: inline-flex; align-items: center; gap: 5px; }
-    .store-share svg { width: 16px; height: 16px; }
-    .guest-account button { border: 1px solid var(--shop-line); background: #fff; color: var(--shop-ink);
+    .guest-account button { min-height: 34px; white-space: nowrap; }
+    .guest-account button:not(.logout-btn) {
+      border: 1px solid var(--shop-line); background: #fff; color: var(--shop-ink);
       border-radius: 7px; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px;
-      min-height: 34px; cursor: pointer; }
-    .guest-account .guest-join { color: var(--shop-accent); border-color: var(--shop-accent); }
-    /* 2026-12-20: 📲 바탕화면에 추가 버튼 · 안내 창 */
-    .guest-account { flex-wrap: wrap; row-gap: 6px; }
-    .guest-account .install-home-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-      border-color: var(--shop-accent); background: var(--shop-accent); color: #fff;
-      font-weight: 800; white-space: nowrap;
+      cursor: pointer;
     }
-    .guest-account .install-home-btn:hover { border-color: var(--shop-accent-dark); background: var(--shop-accent-dark); }
+    .guest-account .store-share { display: inline-flex; align-items: center; gap: 4px; }
+    .store-share svg { width: 14px; height: 14px; }
+    .guest-account button.guest-join, .guest-account button.install-home-btn {
+      color: var(--shop-accent); border-color: #cbded2;
+    }
+    .guest-account button.account-chip {
+      background: #f0f7f2; color: var(--shop-accent); border-color: #cbded2; border-radius: 20px;
+    }
+    .guest-account button.install-home-btn:hover, .guest-account button.account-chip:hover { background: #e6f1e9; }
     .guest-account .install-home-btn[hidden],
     #menuInstallBtn[hidden], #menuInstallBlock[hidden] { display: none !important; }
     .menu-install-btn > span:first-child { color: var(--shop-accent); font-weight: 800; }
-    @media (max-width: 430px) {
-      .guest-account .install-home-btn { flex: 1 1 100%; min-height: 38px; padding: 8px 12px; font-size: 13.5px; }
-    }
     @media (display-mode: standalone) {
       .guest-account .install-home-btn, #menuInstallBtn, #menuInstallBlock { display: none !important; }
     }
@@ -2332,22 +2330,14 @@
         padding: 10px 16px 8px;
       }
       body > header .header-inner,
-      body > header .header-actions,
-      body > header .guest-account,
-      body > header #guestAccount { display: contents; }
+      body > header .header-actions { display: contents; }
       body > header .nav-toggle { order: 1; flex: 0 0 auto; }
       body > header .brand { order: 2; flex: 1 1 0; min-width: 0; justify-content: center; }
       body > header .brand-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
       body > header .header-actions .cart-btn { order: 3; flex: 0 0 auto; }
-      /* 첫째 줄(≡·조앙원단·🛒) 뒤에 줄바꿈 */
-      body > header::before { content: ''; order: 4; flex: 0 0 100%; height: 0; }
-      body > header .account-chip,
-      body > header .logout-btn,
-      body > header #guestAccount button,
-      body > header .store-share { order: 5; flex: 0 0 auto; margin-top: 4px; }
-      body > header .store-share { order: 6; }
-      body > header .account-chip { max-width: none; }
-      body > header .install-home-btn { order: 7; margin-top: 4px; }
+      body > header .guest-account { order: 5; flex: 0 0 100%; gap: 4px; margin: 4px 0 0; padding: 0; }
+      .guest-account button { min-height: 40px; }
+      .guest-account button:not(.logout-btn) { padding-inline: 5px; }
       body > header .shop-jump-links { order: 10; flex: 0 0 100%; padding: 4px 0 0; }
       body > header .staff-header-links { order: 11; flex: 0 0 100%; }
     }
@@ -2366,12 +2356,6 @@
     .shop-stats-table th:first-child { text-align: left; }
     .shop-stats-table small { display: block; color: var(--shop-muted); font-weight: 400; }
     #shopStatsData summary { cursor: pointer; }
-    .account-chip {
-      background: #fdf7f2; color: var(--primary); border: 1px solid #e6cdbb;
-      padding: 7px 12px; border-radius: 20px; font-size: 13px; font-weight: 800;
-      white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis;
-    }
-    button.account-chip { cursor: pointer; font-family: inherit; }
     .member-greeting { margin-bottom: 14px; }
     .member-order-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 10px; }
     .member-order-head h3 { font-size: 14px; overflow-wrap: anywhere; }
@@ -2908,8 +2892,6 @@
         <div class="brand-title">조앙원단</div>
       </a>
       <div class="header-actions">
-        <button type="button" class="account-chip" id="accountChip" onclick="openMyPage()" hidden></button>
-        <button type="button" class="logout-btn" id="logoutBtn" onclick="doLogout()" hidden>로그아웃</button>
         <button type="button" class="btn-header cart-btn" onclick="openCart()" aria-label="장바구니 열기, 상품 0종">
           <span class="cart-symbol" aria-hidden="true">
             <svg viewBox="0 0 32 31" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -2923,6 +2905,8 @@
       </div>
     </div>
     <div class="guest-account">
+      <button type="button" class="account-chip" id="accountChip" onclick="openMyPage()" hidden></button>
+      <button type="button" class="logout-btn" id="logoutBtn" onclick="doLogout()" hidden>로그아웃</button>
       <div id="guestAccount">
         <button type="button" onclick="openAuth('login')">로그인</button>
         <button type="button" class="guest-join" onclick="openAuth('register')">가입하기</button>
@@ -2931,7 +2915,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v9h16v-9h-2"/></svg>
         공유
       </button>
-      <button type="button" class="install-home-btn" id="installHomeBtn" onclick="addToHomeScreen()">📲 바탕화면에 추가</button>
+      <button type="button" class="install-home-btn" id="installHomeBtn" onclick="addToHomeScreen()">바탕화면에 추가</button>
     </div>
     <nav class="shop-jump-links" aria-label="자사몰 주요 안내 바로가기">
       <a href="#noticeSection">공지사항</a>
