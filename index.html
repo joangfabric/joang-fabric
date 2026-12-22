@@ -2575,7 +2575,19 @@
     .home-order-guide summary { cursor: pointer; color: var(--shop-accent); font-weight: 700; min-height: 42px; }
     .home-order-guide .info-card { margin: 0; padding: 4px 0 0; border: 0; }
     @media (max-width: 699px) {
-      #shopView .home-panel-row { grid-template-columns: minmax(0, 1fr); }
+      #shopView .home-panel-row {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 26px;
+      }
+    }
+    @media (max-width: 599px) {
+      #shopView .home-photo-frame { width: min(80vw, 100%); margin-top: 14px; }
+      #shopView .hero-search { width: min(100%, max(258px, 75vw)); }
+      #shopView #homeWelcome:not([hidden]) + .hero-search { margin-top: 20px; }
+      #shopView .hero-search .search-input { padding-inline: 10px; }
+      #shopView .hero-search button { width: 44px; flex-basis: 44px; }
+      #shopView .product-grid { row-gap: 16px; }
+      #shopView .catalog-layout, #shopView .home-panel-row { margin-bottom: 40px; }
     }
 </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
