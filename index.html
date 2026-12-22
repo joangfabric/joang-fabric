@@ -2546,6 +2546,20 @@
     @media (max-width: 430px) {
       #shopView .card-price-row .favorite-button { width: 32px; }
     }
+    .home-sale { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--shop-line); }
+    .home-sale-period { color: var(--shop-muted); font-size: .9rem; margin: 6px 0; }
+    .home-sale-list .sale-photo { width: 56px; height: 56px; overflow: hidden; border-radius: 7px; }
+    .home-sale-list img { display: block; animation: sale-photo-zoom 7s ease-out both; }
+    @keyframes sale-photo-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+    @media (prefers-reduced-motion: reduce) { .home-sale-list img { animation: none; } }
+    .sale-was { font-size: .8em; font-weight: 400; color: var(--shop-muted); white-space: nowrap; }
+    .sale-now { color: var(--shop-accent); font-weight: 800; white-space: nowrap; }
+    .promotion-actions, .promotion-dates, .promotion-sale-input { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #promotionFields h3 { margin: 22px 0 6px; }
+    .promotion-editor-list { list-style: none; margin: 6px 0 16px; padding: 0; }
+    .promotion-editor-list li { border-top: 1px solid var(--shop-line); padding: 10px 0; overflow-wrap: anywhere; }
+    .promotion-editor-list .promotion-actions { margin-top: 6px; }
+    .promotion-sale-input input { max-width: 8rem; padding: 6px; }
     #gallerySection .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 0; }
     #gallerySection .gallery-img { aspect-ratio: 1; height: auto; }
     #gallerySection .gallery-caption { padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
@@ -3129,6 +3143,11 @@
           <p class="home-panel-empty" id="homeBestStatus" hidden></p>
           <ul class="home-mini-products" id="homeBestList"></ul>
           <button type="button" class="btn-secondary list-more" id="homeBestMore" aria-controls="homeBestList" aria-expanded="false" hidden>베스트 상품 더보기</button>
+          <section class="home-sale" id="homeSale" aria-labelledby="homeSaleHeading" hidden>
+            <h3 id="homeSaleHeading" class="home-panel-heading">기간 한정 세일</h3>
+            <p class="home-sale-period" id="homeSalePeriod"></p>
+            <ul class="home-mini-products home-sale-list" id="homeSaleList"></ul>
+          </section>
         </section>
       </div>
 
@@ -3580,6 +3599,7 @@
         <div class="admin-tabs">
           <button class="admin-tab active" data-panel="panelMemo" onclick="adminTab('panelMemo', this)">📝 메모장</button>
           <button class="admin-tab" data-panel="panelProducts" onclick="adminTab('panelProducts', this)">🧶 상품 관리</button>
+          <button class="admin-tab" data-panel="panelPromotions" onclick="adminTab('panelPromotions', this)">베스트·세일</button>
           <button class="admin-tab" data-panel="panelOrders" onclick="adminTab('panelOrders', this)">🧾 주문내역</button>
           <button class="admin-tab" data-panel="panelInquiries" onclick="adminTab('panelInquiries', this)">💬 1대1 문의 <span id="adminInquiryCount" aria-live="polite"></span></button>
           <button class="admin-tab" data-panel="panelMembers" onclick="adminTab('panelMembers', this)">회원 관리</button>
@@ -3597,6 +3617,44 @@
               <button class="mini-btn danger" onclick="clearMemo()">비우기</button>
               <span id="memoStatus" style="font-size:11.5px;color:#9aa5b1"></span>
             </div>
+          </div>
+        </div>
+
+        <div class="admin-panel" id="panelPromotions" hidden>
+          <div class="panel">
+            <div class="panel-title">베스트·세일</div>
+            <p class="admin-note" id="promotionStatus" role="status"></p>
+            <button type="button" class="mini-btn" id="promotionReload">저장된 설정 불러오기</button>
+            <form id="promotionForm">
+              <fieldset id="promotionFields" class="inquiry-fields" disabled>
+                <div class="field">
+                  <label for="promotionSearch">상품번호 또는 상품명 검색</label>
+                  <input id="promotionSearch" type="search" placeholder="예) U210" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="promotionMatches">검색 결과</label>
+                  <select id="promotionMatches"></select>
+                </div>
+                <div class="promotion-actions">
+                  <button type="button" class="mini-btn" id="promotionAddBest">베스트에 추가</button>
+                  <button type="button" class="mini-btn" id="promotionAddSale">세일에 추가</button>
+                </div>
+
+                <h3>베스트 TOP 10</h3>
+                <p class="admin-note">위·아래 버튼으로 순위를 정하세요. 저장한 순위는 직접 바꿀 때까지 유지됩니다.</p>
+                <ol class="promotion-editor-list" id="promotionBestRows"></ol>
+
+                <h3>기간 한정 세일</h3>
+                <p class="admin-note">상품 4~5개의 세일가를 입력하세요. 옵션 상품은 옵션마다 같은 금액만큼 할인됩니다. 모두 빼고 저장하면 세일이 종료됩니다.</p>
+                <div class="promotion-dates">
+                  <div class="field"><label for="promotionStart">시작일</label><input type="date" id="promotionStart"></div>
+                  <div class="field"><label for="promotionEnd">종료일 (한국 시간 자정까지)</label><input type="date" id="promotionEnd"></div>
+                </div>
+                <ul class="promotion-editor-list" id="promotionSaleRows"></ul>
+
+                <button type="submit" class="btn-primary">베스트·세일 저장</button>
+              </fieldset>
+            </form>
           </div>
         </div>
 
@@ -3944,7 +4002,7 @@
 
     var CATEGORIES = [
       { key: 'pick', label: '상시 업뎃, 추천 상품', note: '추천 원단 · 특별 할인 · 얼마 남지 않은 원단', codes: ['a.833', 'h54', 'g26'] },
-      { key: 'best', label: '베스트 상품', note: '문의와 주문이 많았던 원단을 모았습니다.' },
+      { key: 'best', label: '베스트 상품', note: '주인장이 고른 베스트 상품입니다.' },
       { key: 'new', label: '신상품', note: '새로 들어온 원단입니다.' },
       { key: 'all', label: '전체 상품', note: '' },
       { key: 'small', label: '소량 원단 할인', note: '얼마 남지 않은 원단을 할인가로 만나보세요.' },
@@ -4112,10 +4170,17 @@
       return out;
     }
     function hasOptions(p) { return productOptions(p).length > 0; }
+    function saleDiscount(p) {
+      return p.storefrontSale ? Number(p.price) - p.storefrontSale.price : 0;
+    }
     function optionPrice(p, option) {
-      if (!option) return Number(p.price);
-      var found = productOptions(p).find(function (o) { return o.label === option; });
-      return found ? found.price : Number(p.price);
+      var regular = option ? productOptions(p).find(function (o) { return o.label === option; })?.price : p.price;
+      return Number(regular ?? p.price) - saleDiscount(p);
+    }
+    function storefrontPriceHtml(p) {
+      return p.storefrontSale
+        ? '<del class="sale-was">' + num(p.price) + '원</del> <strong class="sale-now">' + num(optionPrice(p)) + '원</strong>'
+        : num(p.price) + '원';
     }
     function lineKey(productId, option) { return productId + '|' + encodeURIComponent(option || ''); }
     function lineKeyOf(item) { return lineKey(productIdForLine(item), item && item.option); }
@@ -4210,7 +4275,7 @@
         var next = products.find(function (p) { return p.id === id; });
         var prior = previous.find(function (p) { return p.id === id; });
         if (!next) closeDetail();
-        else if (next.revision !== prior?.revision) openDetail(id);
+        else if (next.revision !== prior?.revision || JSON.stringify(next.storefrontSale) !== JSON.stringify(prior?.storefrontSale)) openDetail(id);
       }
       if (changed) {
         showToast('상품 가격이나 판매 상태가 바뀌었습니다. 장바구니를 확인해 주세요.');
@@ -4234,6 +4299,7 @@
           if (!Array.isArray(data.products)) throw new Error('invalid_catalog');
           var previous = products;
           products = data.products;
+          storefrontBestIds = Array.isArray(data.bestIds) ? data.bestIds : [];
           catalogEtag = res.headers.get('ETag') || '';
           catalogReady = true;
           catalogFirstResult = true;
@@ -4400,6 +4466,7 @@
     function belongsToMenu(product, menu) {
       if (menu.key === 'all') return !product.soldOut;
       if (menu.key === 'soldout') return !!product.soldOut;
+      if (menu.key === 'best') return !product.soldOut && storefrontBestIds.includes(product.id);
       return !product.soldOut && ((product.cats || []).includes(menu.key) ||
         menu.codes.includes(String(product.code).toLowerCase()));
     }
@@ -4479,7 +4546,7 @@
       return '<select class="option-select" id="' + id + '" aria-label="옵션 선택">' +
         '<option value="">옵션을 선택해 주세요</option>' +
         opts.map(function (o) {
-          var priceText = o.price !== base ? ' (' + num(o.price) + '원)' : '';
+          var priceText = p.storefrontSale || o.price !== base ? ' (' + num(o.price - saleDiscount(p)) + '원)' : '';
           return '<option value="' + esc(o.label) + '">' + esc(o.label + priceText) + '</option>';
         }).join('') + '</select>';
     }
@@ -4493,7 +4560,7 @@
           (p.soldOut ? '<span class="soldout-overlay">품절</span>' : '') + '</a>' +
         '<div class="card-body"><h3 class="card-title"><a' + link + '>' + esc(itemTitle(p, true)) + '</a></h3>' +
           '<div class="card-price-row favorite-price"><div class="favorite-price-label"><span class="card-unit">' +
-          esc(priceUnitLabel(p)) + '</span><span class="card-price">' + num(p.price) + '원</span></div>' +
+          esc(priceUnitLabel(p)) + '</span><span class="card-price">' + num(optionPrice(p)) + '원</span></div>' +
           favoriteButton(p) + '</div></div></div>';
     }
     function cartIconSvg() {
@@ -4528,6 +4595,9 @@
       } else {
         var menu = CATEGORIES.find(function (entry) { return entry.key === currentCat; });
         if (menu) list = list.filter(function (p) { return belongsToMenu(p, menu); });
+        if (currentCat === 'best') list.sort(function (a, b) {
+          return storefrontBestIds.indexOf(a.id) - storefrontBestIds.indexOf(b.id);
+        });
       }
       return list;
     }
@@ -4559,13 +4629,32 @@
     var homeUse = 'pants';
     var homeUseLimit = HOME_USE_PAGE_SIZE;
     var homeBestExpanded = false;
+    var storefrontBestIds = [];
+    var homeSaleMarkup = '';
 
-    function homeProductItem(product) {
+    function homeProductItem(product, rank, sale) {
+      var photo = '<img src="' + esc(productImages(product)[0] || 'preview-products.jpg') +
+        '" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'preview-products.jpg\'">';
       return '<li><a class="home-mini-product" href="?product=' + encodeURIComponent(product.id) +
-        '" data-home-product="' + esc(product.id) + '"><img src="' + esc(productImages(product)[0]) +
-        '" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'preview-products.jpg\'">' +
-        '<span><strong>' + esc(itemTitle(product, true)) + '</strong><small>' +
-        esc(priceUnitLabel(product)) + ' ' + num(product.price) + '원</small></span></a></li>';
+        '" data-home-product="' + esc(product.id) + '">' + (sale ? '<span class="sale-photo">' + photo + '</span>' : photo) +
+        '<span><strong>' + (rank ? rank + '위 · ' : '') + esc(itemTitle(product, true)) + '</strong><small>' +
+        esc(priceUnitLabel(product)) + ' ' + (sale ? storefrontPriceHtml(product) : num(optionPrice(product)) + '원') +
+        '</small></span></a></li>';
+    }
+
+    function renderHomeSale(available) {
+      var active = available.filter(function (p) { return p.storefrontSale; }).sort(function (a, b) {
+        return a.storefrontSale.position - b.storefrontSale.position;
+      });
+      $('homeSale').hidden = !active.length;
+      if (!active.length) return;
+      var period = active[0].storefrontSale;
+      $('homeSalePeriod').textContent = period.startsOn.replace(/-/g, '.') + ' ~ ' + period.endsOn.replace(/-/g, '.') + ' (한국 시간)';
+      var markup = active.map(function (p) { return homeProductItem(p, null, true); }).join('');
+      if (markup !== homeSaleMarkup) {
+        $('homeSaleList').innerHTML = markup;
+        homeSaleMarkup = markup;
+      }
     }
 
     function renderHomeProductPicks() {
@@ -4583,30 +4672,23 @@
         var bSummary = usePattern.test([b.name, b.summary].join(' '));
         return Number(bSummary) - Number(aSummary) || compareProducts(a, b);
       });
-      $('homeUseList').innerHTML = recommended.slice(0, homeUseLimit).map(homeProductItem).join('');
+      $('homeUseList').innerHTML = recommended.slice(0, homeUseLimit).map(function (p) { return homeProductItem(p); }).join('');
       $('homeUseMore').hidden = recommended.length <= homeUseLimit;
       $('homeUseStatus').hidden = recommended.length > 0;
       $('homeUseStatus').textContent = recommended.length ? '' : '이 용도로 추천할 원단이 아직 없어요.';
 
-      var bestMenu = CATEGORIES.find(function (menu) { return menu.key === 'best'; });
-      var best = bestMenu && !bestMenu.hidden ? available.filter(function (product) {
-        return belongsToMenu(product, bestMenu);
-      }).slice(0, 10) : [];
-      var pickMenu = CATEGORIES.find(function (menu) { return menu.key === 'pick'; });
-      var bestIds = new Set(best.map(function (product) { return product.id; }));
-      var extraPicks = bestMenu && !bestMenu.hidden && pickMenu && !pickMenu.hidden && best.length < 10
-        ? available.filter(function (product) {
-          return !bestIds.has(product.id) && belongsToMenu(product, pickMenu);
-        }).slice(0, 10 - best.length) : [];
-      var featured = best.concat(extraPicks);
-      $('homeBestList').innerHTML = featured.slice(0, homeBestExpanded ? 10 : 5).map(homeProductItem).join('');
-      var bestStatus = $('homeBestStatus');
-      bestStatus.hidden = !extraPicks.length && featured.length > 0;
-      bestStatus.textContent = extraPicks.length
-        ? '베스트 ' + best.length + '개와 추천 상품 ' + extraPicks.length + '개'
-        : featured.length ? '' : '아직 선정된 베스트 상품이 없어요.';
+      var byId = new Map(available.map(function (p) { return [p.id, p]; }));
+      var ranked = storefrontBestIds.map(function (id, index) {
+        return { product: byId.get(id), rank: index + 1 };
+      }).filter(function (entry) { return entry.product; });
+      $('homeBestList').innerHTML = ranked.slice(0, homeBestExpanded ? 10 : 5).map(function (entry) {
+        return homeProductItem(entry.product, entry.rank);
+      }).join('');
+      $('homeBestStatus').hidden = ranked.length > 0;
+      $('homeBestStatus').textContent = ranked.length ? '' : '아직 선정된 베스트 상품이 없어요.';
+      renderHomeSale(available);
       var more = $('homeBestMore');
-      more.hidden = featured.length <= 5;
+      more.hidden = ranked.length <= 5;
       more.setAttribute('aria-expanded', String(homeBestExpanded));
       more.textContent = homeBestExpanded ? '베스트 상품 접기' : '베스트 상품 더보기';
     }
@@ -4718,7 +4800,7 @@
       return '<section class="detail-related"><h3>함께 쓰기 좋은 상품</h3><div>' + related.map(function (entry) {
         return '<button type="button" data-related-product="' + esc(entry.id) + '">' +
           '<img src="' + esc(productImages(entry)[0]) + '" loading="lazy" alt="">' + esc(itemTitle(entry, true)) +
-          '<strong>' + esc(priceUnitLabel(entry)) + ' ' + num(entry.price) + '원</strong></button>';
+          '<strong>' + esc(priceUnitLabel(entry)) + ' ' + num(optionPrice(entry)) + '원</strong></button>';
       }).join('') + '</div></section>';
     }
     function detailGalleryHtml(product) {
@@ -4750,7 +4832,7 @@
       detailImages = productImages(p);
       detailImageIndex = 0;
       $('detailBody').innerHTML = detailGalleryHtml(p) +
-        '<div class="detail-price favorite-price"><span>' + esc(priceUnitLabel(p)) + ' ' + num(p.price) + '원' +
+        '<div class="detail-price favorite-price"><span>' + esc(priceUnitLabel(p)) + ' ' + storefrontPriceHtml(p) +
         (p.soldOut ? ' <small>품절</small>' : '') + '</span>' + favoriteButton(p) + '</div>' +
         (width ? '<div class="detail-sub">원단 폭 ' + esc(p.width_cm) + 'cm</div>' : '') +
         '<div class="detail-text">' + esc(text) + '</div>' +
@@ -6035,7 +6117,7 @@
       };
       var favorites = catalogReady && state.favorites ? Array.from(state.favorites).map(function (id) {
         var p = byId.get(id);
-        return p ? memberProductRow(p, itemTitle(p, true), priceUnitLabel(p) + ' ' + num(p.price) + '원' +
+        return p ? memberProductRow(p, itemTitle(p, true), priceUnitLabel(p) + ' ' + num(optionPrice(p)) + '원' +
           (p.soldOut ? ' · 품절' : ''), favoriteButton(p) + (p.soldOut ? '' : actions(id, '담기'))) : '';
       }).join('') : '';
       var recent = catalogReady && state.purchases ? state.purchases.map(function (item, index) {
@@ -6260,6 +6342,8 @@
       }).catch(function () {});
     }
     function showAdminGate() {
+      promotionDraft = null;
+      $('promotionFields').disabled = true;
       clearAdminInquiries();
       clearAdminMembers();
       orderLoadVersion++;
@@ -6277,6 +6361,7 @@
       $('adminGate').hidden = true;
       $('adminMain').hidden = false;
       renderAdmin();
+      if (!$('panelPromotions').hidden) loadPromotionDraft();
     }
     function adminLogin(ev) {
       if (ev) ev.preventDefault();
@@ -6315,7 +6400,7 @@
       return false;
     }
     function adminTab(panelId, btn) {
-      ['panelMemo', 'panelProducts', 'panelOrders', 'panelInquiries', 'panelMembers', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
+      ['panelMemo', 'panelProducts', 'panelPromotions', 'panelOrders', 'panelInquiries', 'panelMembers', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== panelId);
       });
@@ -6326,9 +6411,174 @@
       if (panelId === 'panelInquiries' && !$('adminInquiryList').children.length) loadAdminInquiries();
       if (panelId === 'panelMembers') loadAdminMembers();
       if (panelId === 'panelProducts') loadServerProducts();
+      if (panelId === 'panelPromotions' && !promotionDraft) loadPromotionDraft();
       if (panelId === 'panelSettings') { loadShopStats(); loadStaffRoles(); }
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
     }
+    /* ---------- 운영방 베스트·세일 ---------- */
+    var promotionDraft = null;
+
+    function renderPromotionMatches() {
+      var query = $('promotionSearch').value.trim().toLowerCase();
+      var matches = query && catalogReady ? products.filter(function (p) {
+        return !p.soldOut && (p.code + ' ' + p.name).toLowerCase().includes(query);
+      }).sort(function (a, b) {
+        return Number(b.code.toLowerCase() === query) - Number(a.code.toLowerCase() === query) || compareProducts(a, b);
+      }) : [];
+      var select = $('promotionMatches');
+      select.innerHTML = matches.length ? matches.slice(0, 40).map(function (p) {
+        return '<option value="' + esc(p.id) + '">' + esc(itemTitle(p, true)) + '</option>';
+      }).join('') : '<option value="">' + (query ? '판매 중인 상품이 없어요' : '상품번호나 상품명을 입력하세요') + '</option>';
+      $('promotionAddBest').disabled = !matches.length;
+      $('promotionAddSale').disabled = !matches.length;
+    }
+
+    function renderPromotionDraft() {
+      var best = promotionDraft.bestIds;
+      var saleItems = promotionDraft.saleItems;
+      var byId = new Map(products.map(function (p) { return [p.id, p]; }));
+      function actions(kind, id, index, length) {
+        var product = byId.get(id);
+        var title = product ? itemTitle(product, true) : id;
+        return '<div class="promotion-actions">' +
+          (kind === 'best' ?
+            '<button type="button" class="mini-btn" data-promo-action="up" aria-label="' + esc(title + ' 순위 올리기') + '"' +
+            (index === 0 ? ' disabled' : '') + '>↑ 위로</button>' +
+            '<button type="button" class="mini-btn" data-promo-action="down" aria-label="' + esc(title + ' 순위 내리기') + '"' +
+            (index === length - 1 ? ' disabled' : '') + '>↓ 아래로</button>' : '') +
+          '<button type="button" class="mini-btn" data-promo-action="remove" aria-label="' + esc(title + ' 빼기') + '">빼기</button></div>';
+      }
+      function title(id) {
+        var p = byId.get(id);
+        return p ? esc(itemTitle(p, true)) + (p.soldOut ? ' · 품절' : '') : '삭제된 상품 · ' + esc(id);
+      }
+      $('promotionBestRows').innerHTML = best.map(function (id, index) {
+        return '<li data-promo-kind="best" data-promo-index="' + index + '"><strong>' + (index + 1) +
+          '위 ' + title(id) + '</strong>' + actions('best', id, index, best.length) + '</li>';
+      }).join('');
+      $('promotionSaleRows').innerHTML = saleItems.map(function (entry, index) {
+        var p = byId.get(entry.id);
+        return '<li data-promo-kind="sale" data-promo-index="' + index + '"><strong>' + title(entry.id) +
+          '</strong><div class="promotion-sale-input"><span>' + (p ? '정가 ' + num(p.price) + '원' : '') +
+          '</span><label>세일가 <input type="number" inputmode="numeric" min="1" step="1" value="' +
+          esc(entry.price ?? '') + '" required></label></div>' + actions('sale', entry.id, index, saleItems.length) + '</li>';
+      }).join('');
+    }
+
+    async function loadPromotionDraft() {
+      if ($('promotionReload').disabled) return;
+      $('promotionReload').disabled = true;
+      $('promotionFields').disabled = true;
+      $('promotionStatus').textContent = '설정을 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/admin-storefront-promotions', { cache: 'no-store' });
+        if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (!response.ok || !await loadServerProducts()) throw new Error('설정을 불러오지 못했습니다. 다시 시도해 주세요.');
+        promotionDraft = await response.json();
+        $('promotionStart').value = promotionDraft.startsOn || '';
+        $('promotionEnd').value = promotionDraft.endsOn || '';
+        renderPromotionMatches();
+        renderPromotionDraft();
+        $('promotionFields').disabled = false;
+        $('promotionStatus').textContent = '';
+      } catch (error) {
+        $('promotionStatus').textContent = error.message;
+      } finally {
+        $('promotionReload').disabled = false;
+      }
+    }
+
+    async function savePromotionDraft(event) {
+      event.preventDefault();
+      if ($('promotionFields').disabled || !promotionDraft) return;
+      var saleItems = promotionDraft.saleItems;
+      var status = $('promotionStatus');
+      var startsOn = $('promotionStart').value, endsOn = $('promotionEnd').value;
+      if (saleItems.length && (saleItems.length < 4 || !startsOn || !endsOn || startsOn > endsOn)) {
+        status.textContent = '세일 상품 4~5개와 시작일·종료일을 확인해 주세요.';
+        return;
+      }
+      $('promotionFields').disabled = $('promotionReload').disabled = true;
+      status.textContent = '저장하는 중입니다.';
+      try {
+        var response = await fetch('/api/admin-storefront-promotions', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ revision: promotionDraft.revision, bestIds: promotionDraft.bestIds,
+            saleItems: saleItems, startsOn: startsOn, endsOn: endsOn })
+        });
+        var result = await response.json();
+        if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (result.error === 'product_changed') throw new Error('품절되거나 삭제된 상품이 있습니다. 해당 상품을 빼고 저장해 주세요.');
+        if (response.status === 409) throw new Error('설정이나 상품이 먼저 변경됐습니다. 저장된 설정을 다시 불러와 주세요.');
+        if (result.error === 'invalid_sale_price') {
+          var product = products.find(function (p) { return p.id === result.productId; });
+          throw new Error((product?.code || '상품') + ' 세일가를 확인해 주세요. 정가보다 낮고 모든 옵션의 할인 후 가격이 1원 이상이어야 합니다.');
+        }
+        if (!response.ok) throw new Error('설정을 저장하지 못했습니다. 입력값을 확인해 주세요.');
+        promotionDraft.revision = result.revision;
+        if (!saleItems.length) $('promotionStart').value = $('promotionEnd').value = '';
+        if (catalogRequest) await catalogRequest;
+        await loadServerProducts(true);
+        status.textContent = '베스트·세일을 저장했습니다.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        $('promotionFields').disabled = $('promotionReload').disabled = false;
+      }
+    }
+
+    function setupPromotionEditor() {
+      $('promotionReload').addEventListener('click', loadPromotionDraft);
+      $('promotionSearch').addEventListener('input', renderPromotionMatches);
+      $('promotionForm').addEventListener('submit', savePromotionDraft);
+      function addProduct(kind) {
+        var id = $('promotionMatches').value;
+        if (!id || !promotionDraft) return;
+        var isBest = kind === 'best';
+        var rows = isBest ? promotionDraft.bestIds : promotionDraft.saleItems;
+        if (rows.some(function (entry) { return (isBest ? entry : entry.id) === id; })) {
+          $('promotionStatus').textContent = '이미 추가한 상품입니다.';
+          return;
+        }
+        var limit = isBest ? 10 : 5;
+        if (rows.length >= limit) {
+          $('promotionStatus').textContent = limit + '개까지 추가할 수 있습니다.';
+          return;
+        }
+        rows.push(isBest ? id : { id: id, price: null });
+        renderPromotionDraft();
+        $('promotionStatus').textContent = '상품을 추가했습니다. 저장하면 자사몰에 반영됩니다.';
+      }
+      $('promotionAddBest').addEventListener('click', function () { addProduct('best'); });
+      $('promotionAddSale').addEventListener('click', function () { addProduct('sale'); });
+      $('promotionSaleRows').addEventListener('input', function (event) {
+        var row = event.target.closest('[data-promo-index]');
+        promotionDraft.saleItems[Number(row.dataset.promoIndex)].price = event.target.valueAsNumber;
+      });
+      $('promotionForm').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-promo-action]');
+        if (!button) return;
+        var row = button.closest('[data-promo-index]');
+        var best = row.dataset.promoKind === 'best';
+        var rows = best ? promotionDraft.bestIds : promotionDraft.saleItems;
+        var index = Number(row.dataset.promoIndex);
+        var action = button.dataset.promoAction;
+        var next = action === 'up' ? index - 1 : index + 1;
+        if (action === 'remove') {
+          rows.splice(index, 1);
+          next = Math.min(index, rows.length - 1);
+        } else {
+          [rows[index], rows[next]] = [rows[next], rows[index]];
+        }
+        renderPromotionDraft();
+        var list = $(best ? 'promotionBestRows' : 'promotionSaleRows');
+        var buttons = list.children[next];
+        (buttons?.querySelector('[data-promo-action="' + action + '"]:not([disabled])') ||
+          buttons?.querySelector('button:not([disabled])') || $('promotionSearch')).focus();
+      });
+    }
+
     async function loadShopStats() {
       var status = $('shopStatsStatus');
       var refresh = $('shopStatsRefresh');
@@ -6465,11 +6715,13 @@
         if (!res.ok) throw new Error('상품 저장을 확인하지 못했습니다. 목록을 새로고침해 주세요.');
         var result = await res.json();
         if (!result.ok) throw new Error('상품 저장을 확인하지 못했습니다.');
-        var before = products;
-        products = products.filter(function (p) { return p.id !== editedId; });
-        if (result.product) products.push(result.product);
         catalogEtag = '';
-        syncProductViews(before);
+        if (!await loadServerProducts(true)) {
+          var before = products;
+          products = products.filter(function (p) { return p.id !== editedId; });
+          if (result.product) products.push(result.product);
+          syncProductViews(before);
+        }
         status.textContent = method === 'DELETE' ? '상품을 삭제했습니다.' : '자사몰에 상품을 저장했습니다.';
         showToast(status.textContent);
         if (method === 'PUT' || (editingProduct && editingProduct.id === editedId && method === 'DELETE')) resetProductEditor();
@@ -8418,6 +8670,7 @@
       updateBackToTop();
       $('productMore').addEventListener('click', showMoreProducts);
       setupHomeProductPicks();
+      setupPromotionEditor();
       setupMemberProducts();
       setupSectionPreview('galleryList', 'galleryMore', '작품 더보기', '작품 접기');
       loadAll();

@@ -306,6 +306,8 @@ async function saveOrder(request, env, user) {
          LEFT JOIN products p ON p.product_key = COALESCE(
            json_extract(i.value, '$.productId'), 'p_legacy_' || lower(hex(lower(json_extract(i.value, '$.code'))))
          )
+         LEFT JOIN storefront_sale_prices s ON s.product_key = p.product_key
+           AND date('now', '+9 hours') BETWEEN s.starts_on AND s.ends_on
          WHERE p.body IS NULL OR lower(p.code) <> lower(json_extract(i.value, '$.code'))
            OR json_extract(p.body, '$.soldOut') = 1
            OR json_extract(i.value, '$.price') <> COALESCE(
@@ -316,7 +318,7 @@ async function saveOrder(request, env, user) {
                 AND json_extract(i.value, '$.option') IS NOT NULL AND json_extract(i.value, '$.option') <> ''
                 AND (CASE WHEN o.type = 'object' THEN json_extract(o.value, '$.label') ELSE o.value END) = json_extract(i.value, '$.option')
               LIMIT 1),
-             json_extract(p.body, '$.price'))
+             json_extract(p.body, '$.price')) - COALESCE(s.discount, 0)
            OR (CASE WHEN json_type(p.body, '$.options') = 'array' AND json_array_length(p.body, '$.options') > 0 THEN
                  (json_extract(i.value, '$.option') IS NULL OR json_extract(i.value, '$.option') = ''
                   OR NOT EXISTS (
@@ -1412,20 +1414,102 @@ function updatedProduct(data, previous, code) {
   return product;
 }
 
+async function adminStorefrontPromotions(request, env) {
+  if (request.method !== 'GET' && request.method !== 'PUT') return json({ ok: false }, 405);
+  if (!sameOrigin(request) || !await isAdmin(request, env)) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false }, 503);
+
+  try {
+    if (request.method === 'GET') {
+      const settings = await db.prepare(
+        'SELECT revision, best_ids, sale_items, starts_on, ends_on FROM storefront_promotions WHERE id = 1'
+      ).first();
+      return json({ ok: true, revision: settings.revision, bestIds: JSON.parse(settings.best_ids),
+        saleItems: JSON.parse(settings.sale_items), startsOn: settings.starts_on, endsOn: settings.ends_on });
+    }
+
+    const data = await readJson(request);
+    const validId = (id) => typeof id === 'string' && PRODUCT_ID.test(id);
+    const unique = (ids) => new Set(ids).size === ids.length;
+    const invalid = () => json({ ok: false, error: 'invalid_selection' }, 400);
+    if (!Number.isSafeInteger(data?.revision) || data.revision < 0 ||
+        !Array.isArray(data.bestIds) || data.bestIds.length > 10 || !data.bestIds.every(validId) ||
+        !unique(data.bestIds) || !Array.isArray(data.saleItems) || ![0, 4, 5].includes(data.saleItems.length) ||
+        !data.saleItems.every((item) => validId(item?.id) && Number.isSafeInteger(item.price) && item.price > 0)) {
+      return invalid();
+    }
+    const saleItems = data.saleItems.map(({ id, price }) => ({ id, price }));
+    if (!unique(saleItems.map((item) => item.id))) return invalid();
+    const startsOn = saleItems.length ? data.startsOn : null;
+    const endsOn = saleItems.length ? data.endsOn : null;
+    if (saleItems.length && (!validProductDate(startsOn) || !validProductDate(endsOn) || endsOn < startsOn)) return invalid();
+
+    const ids = [...new Set(data.bestIds.concat(saleItems.map((item) => item.id)))];
+    const { results } = await db.prepare(
+      'SELECT product_key, body, revision FROM products WHERE body IS NOT NULL AND product_key IN (SELECT value FROM json_each(?))'
+    ).bind(JSON.stringify(ids)).all();
+    if (results.length !== ids.length) return json({ ok: false, error: 'product_changed' }, 409);
+    const selected = new Map(results.map((row) => [row.product_key, JSON.parse(row.body)]));
+    if ([...selected.values()].some((product) => product.soldOut)) return json({ ok: false, error: 'product_changed' }, 409);
+    for (const item of saleItems) {
+      const p = selected.get(item.id);
+      const discount = p.price - item.price;
+      const options = Array.isArray(p.options) ? p.options : [];
+      if (!(discount > 0) || options.some((option) => option?.price != null && option.price <= discount)) {
+        return json({ ok: false, error: 'invalid_sale_price', productId: item.id }, 400);
+      }
+    }
+
+    const versions = results.map(({ product_key, revision }) => ({ id: product_key, revision }));
+    const result = await db.prepare(
+      'UPDATE storefront_promotions SET best_ids = ?, sale_items = ?, starts_on = ?, ends_on = ?, revision = revision + 1 ' +
+      'WHERE id = 1 AND revision = ? AND NOT EXISTS (' +
+      "SELECT 1 FROM json_each(?) v LEFT JOIN products p ON p.product_key = json_extract(v.value, '$.id') " +
+      "WHERE p.body IS NULL OR p.revision <> json_extract(v.value, '$.revision'))"
+    ).bind(JSON.stringify(data.bestIds), JSON.stringify(saleItems), startsOn, endsOn, data.revision, JSON.stringify(versions)).run();
+    if (!result.meta.changes) return json({ ok: false, error: 'settings_changed' }, 409);
+    return json({ ok: true, revision: data.revision + 1 });
+  } catch {
+    return json({ ok: false, error: 'promotions_unavailable' }, 503);
+  }
+}
+
 async function listProducts(request, db) {
-  const version = await db.prepare('SELECT COALESCE(SUM(revision), 0) AS version FROM products').first();
-  const etag = '"products-id-' + version.version + '"';
+  const today = shopDate(Date.now());
+  const metadata = db.prepare(
+    'SELECT revision, best_ids, starts_on, ends_on, (SELECT COALESCE(SUM(revision), 0) FROM products) AS version ' +
+    'FROM storefront_promotions WHERE id = 1'
+  );
+  const etagFor = (settings) => '"storefront-' + settings.version + '-' + settings.revision +
+    (settings.starts_on <= today && today <= settings.ends_on ? '-sale' : '') + '"';
+  const current = await metadata.first();
+  const etag = etagFor(current);
   if (request.headers.get('If-None-Match') === etag) {
     return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'no-store' } });
   }
-  const { results } = await db.prepare(
-    "SELECT product_key, body, revision FROM products WHERE body IS NOT NULL " +
-    "ORDER BY json_extract(body, '$.posted_date') DESC, json_extract(body, '$.sort'), product_key"
-  ).all();
-  const response = json({ ok: true, products: results.map((row) => ({
-    ...JSON.parse(row.body), id: row.product_key, revision: row.revision
-  })) });
-  response.headers.set('ETag', etag);
+
+  const [snapshot, catalogue] = await db.batch([
+    metadata,
+    db.prepare(
+      'SELECT p.product_key, p.body, p.revision, s.sale_price, s.position, s.starts_on, s.ends_on ' +
+      'FROM products p LEFT JOIN storefront_sale_prices s ON s.product_key = p.product_key AND ? BETWEEN s.starts_on AND s.ends_on ' +
+      "WHERE p.body IS NOT NULL ORDER BY json_extract(p.body, '$.posted_date') DESC, json_extract(p.body, '$.sort'), p.product_key"
+    ).bind(today)
+  ]);
+  const settings = snapshot.results[0];
+  const response = json({
+    ok: true, bestIds: JSON.parse(settings.best_ids),
+    products: catalogue.results.map((row) => {
+      const product = { ...JSON.parse(row.body), id: row.product_key, revision: row.revision };
+      delete product.storefrontSale;
+      if (row.sale_price != null) {
+        product.storefrontSale = { price: row.sale_price, position: row.position, startsOn: row.starts_on, endsOn: row.ends_on };
+      }
+      return product;
+    })
+  });
+  response.headers.set('ETag', etagFor(settings));
   return response;
 }
 
@@ -1738,7 +1822,8 @@ async function shopDocument(request, env, url) {
       const id = isId ? product : 'p_legacy_' + Array.from(product.toLowerCase(), (char) =>
         char.charCodeAt(0).toString(16).padStart(2, '0')).join('');
       const row = await env.ORDERS_DB.prepare(
-        'SELECT body FROM products WHERE product_key = ? AND body IS NOT NULL'
+        'SELECT p.body, s.sale_price FROM products p LEFT JOIN storefront_sale_prices s ON s.product_key = p.product_key ' +
+        "AND date('now', '+9 hours') BETWEEN s.starts_on AND s.ends_on WHERE p.product_key = ? AND p.body IS NOT NULL"
       ).bind(id).first();
       if (!isId) {
         if (row) return Response.redirect(publicProductUrl(url.origin, id), 301);
@@ -1754,7 +1839,8 @@ async function shopDocument(request, env, url) {
         });
       }
       if (!row) return missingProductPage(request);
-      seo = productSeo(JSON.parse(row.body), id, PUBLIC_SHOP_ORIGIN);
+      const entry = JSON.parse(row.body);
+      seo = productSeo({ ...entry, price: row.sale_price ?? entry.price }, id, PUBLIC_SHOP_ORIGIN);
     }
 
     const asset = await env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method }));
@@ -1866,6 +1952,7 @@ export default {
     if (path === '/api/admin-shop-stats') return adminShopStats(request, env);
     const photo = PRODUCT_IMAGE_PATH.exec(path);
     if (photo) return productPhoto(request, env, photo[1]);
+    if (path === '/api/admin-storefront-promotions') return adminStorefrontPromotions(request, env);
     if (path === '/api/catalog-products') return catalogProducts(request, env);
     if (path === '/api/catalog-menu') return catalogMenu(request, env);
     if (path === '/api/home-photo') return shopHomePhoto(request, env);
