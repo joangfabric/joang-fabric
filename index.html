@@ -2519,6 +2519,33 @@
     .home-mini-product img { width: 56px; height: 56px; object-fit: cover; border-radius: 7px; background: #f2f5f2; }
     .home-mini-product strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
     .home-mini-product small { display: block; color: var(--shop-muted); margin-top: 2px; font-size: 12px; }
+    .favorite-price {
+      display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0;
+    }
+    #shopView .card-price-row.favorite-price { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 3px; }
+    .favorite-price-label { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 5px; }
+    #shopView .favorite-price-label .card-unit { white-space: normal; overflow-wrap: anywhere; }
+    .favorite-button {
+      flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px;
+      border: 0; border-radius: 8px; padding: 0; background: transparent; color: var(--shop-accent);
+      line-height: 1; font-size: 24px; cursor: pointer;
+    }
+    .favorite-button:hover, .favorite-button[aria-pressed="true"] { background: #eef6f0; }
+    .favorite-button[aria-disabled="true"] { opacity: .6; cursor: wait; }
+    .favorite-button:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: -2px; }
+    .member-products { margin-block: 16px 24px; }
+    .member-products .panel + .panel { margin-top: 14px; }
+    .member-products ul { list-style: none; padding: 0; margin: 8px 0 0; }
+    .member-products li { display: flex; gap: 8px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; }
+    .member-products li + li { border-top: 1px solid var(--shop-line); }
+    .member-products li > div:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+    .member-products li a { display: flex; gap: 8px; align-items: center; color: var(--shop-accent); }
+    .member-products li img { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; }
+    .member-products li small { display: block; margin-top: 4px; color: var(--shop-muted); }
+    .member-product-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+    @media (max-width: 430px) {
+      #shopView .card-price-row .favorite-button { width: 32px; }
+    }
     #gallerySection .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 0; }
     #gallerySection .gallery-img { aspect-ratio: 1; height: auto; }
     #gallerySection .gallery-caption { padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
@@ -3121,7 +3148,7 @@
           </div>
           <button type="button" class="btn-secondary list-more" id="galleryMore" aria-controls="galleryList" aria-expanded="false" hidden>작품 더보기</button>
           <div class="home-owner-gallery">
-            <h3 class="home-panel-subheading">대표님 작품</h3>
+            <h3 class="home-panel-subheading">주인장 작품</h3>
             <p class="home-panel-empty">아직 등록된 작품이 없어요.</p>
           </div>
         </section>
@@ -3440,6 +3467,16 @@
       <div class="panel" id="memberShipmentPush" hidden>
         <button type="button" class="mini-btn" id="memberShipmentPushToggle" onclick="toggleShipmentPush()" disabled>배송 알림 받기</button>
         <p class="shipment-note" id="memberShipmentPushStatus" role="status"></p>
+      </div>
+      <div class="member-products" id="memberProducts" hidden>
+        <section class="panel" aria-labelledby="memberFavoritesHeading">
+          <h3 id="memberFavoritesHeading" tabindex="-1">나의 찜한 상품</h3>
+          <ul id="memberFavoritesList"></ul>
+        </section>
+        <section class="panel" aria-labelledby="memberPurchasesHeading">
+          <h3 id="memberPurchasesHeading">최근 구매한 상품</h3>
+          <ul id="memberPurchasesList"></ul>
+        </section>
       </div>
       <div id="memberOrdersBody"></div>
       <section class="inquiry-section" aria-labelledby="memberInquiryHeading">
@@ -4162,6 +4199,7 @@
       });
       persistCart();
       renderProducts();
+      renderMemberProducts();
       renderCart();
       updateCartCount();
       renderAdminProducts();
@@ -4223,6 +4261,7 @@
         return false;
       }).finally(function () {
         catalogRequest = null;
+        if ((!wasReady || !catalogReady) && !$('myOrdersView').hidden) renderMemberProducts();
       });
       return catalogRequest;
     }
@@ -4453,8 +4492,9 @@
           '<img src="' + esc(normalizeImage(p.images?.[0] || p.image)) + '" class="card-img" alt="" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
           (p.soldOut ? '<span class="soldout-overlay">품절</span>' : '') + '</a>' +
         '<div class="card-body"><h3 class="card-title"><a' + link + '>' + esc(itemTitle(p, true)) + '</a></h3>' +
-          '<div class="card-price-row"><span class="card-unit">' + esc(priceUnitLabel(p)) + '</span>' +
-          '<span class="card-price">' + num(p.price) + '원</span></div></div></div>';
+          '<div class="card-price-row favorite-price"><div class="favorite-price-label"><span class="card-unit">' +
+          esc(priceUnitLabel(p)) + '</span><span class="card-price">' + num(p.price) + '원</span></div>' +
+          favoriteButton(p) + '</div></div></div>';
     }
     function cartIconSvg() {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -4710,8 +4750,8 @@
       detailImages = productImages(p);
       detailImageIndex = 0;
       $('detailBody').innerHTML = detailGalleryHtml(p) +
-        '<div class="detail-price">' + esc(priceUnitLabel(p)) + ' ' + num(p.price) + '원' +
-        (p.soldOut ? ' <small>품절</small>' : '') + '</div>' +
+        '<div class="detail-price favorite-price"><span>' + esc(priceUnitLabel(p)) + ' ' + num(p.price) + '원' +
+        (p.soldOut ? ' <small>품절</small>' : '') + '</span>' + favoriteButton(p) + '</div>' +
         (width ? '<div class="detail-sub">원단 폭 ' + esc(p.width_cm) + 'cm</div>' : '') +
         '<div class="detail-text">' + esc(text) + '</div>' +
         '<div class="detail-sub">재고: ' + esc(p.stock_note || '수량 표기 없음') + '</div>' +
@@ -5865,8 +5905,206 @@
       showView('myOrdersView');
       loadMemberOrders();
       loadMemberInquiries();
+      if (currentUser) {
+        loadMemberProducts('favorites');
+        loadMemberProducts('purchases');
+        ensureCatalog();
+      }
+      renderMemberProducts();
       prepareShipmentPush();
     }
+    /* ---------- 찜과 최근 구매 ---------- */
+    var memberProducts = { owner: null, favorites: null, purchases: null, pending: new Set() };
+
+    function favoriteButton(product) {
+      var saved = !!memberProducts.favorites?.has(product.id);
+      var pending = memberProducts.pending.has(product.id);
+      return '<button type="button" class="favorite-button" data-favorite="' + esc(product.id) +
+        '" aria-label="' + esc(itemTitle(product, true)) + ' 찜" aria-pressed="' + saved +
+        '" aria-disabled="' + pending + '"><span aria-hidden="true">' + (saved ? '♥' : '♡') + '</span></button>';
+    }
+
+    function paintFavorites(id) {
+      document.querySelectorAll('[data-favorite]').forEach(function (button) {
+        var productId = button.dataset.favorite;
+        if (id && productId !== id) return;
+        var saved = !!memberProducts.favorites?.has(productId);
+        button.setAttribute('aria-pressed', String(saved));
+        button.setAttribute('aria-disabled', String(memberProducts.pending.has(productId)));
+        button.firstElementChild.textContent = saved ? '♥' : '♡';
+      });
+    }
+
+    function syncMemberProductsAccount() {
+      var owner = currentUser?.id || null;
+      if (memberProducts.owner !== owner) {
+        memberProducts = { owner: owner, favorites: null, purchases: null, pending: new Set() };
+        paintFavorites();
+        if (owner) loadMemberProducts('favorites');
+        if (owner && !$('myOrdersView').hidden) loadMemberProducts('purchases');
+      }
+      renderMemberProducts();
+    }
+
+    function loadMemberProducts(kind) {
+      var state = memberProducts;
+      var request = kind + 'Request', error = kind + 'Error';
+      if (!state.owner || state[request]) return state[request];
+      if (kind === 'favorites' && state.favorites && state.pending.size) return;
+      state[error] = false;
+      var path = kind === 'favorites' ? '/api/member-favorites' : '/api/member-recent-purchases';
+      state[request] = fetch(path, { cache: 'no-store' }).then(async function (response) {
+        if (response.status === 401) checkMemberSession();
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (data.userId !== state.owner) { checkMemberSession(); throw new Error(); }
+        if (kind === 'favorites') state.favorites = new Set(data.productIds);
+        else state.purchases = data.purchases;
+      }).catch(function () {
+        state[error] = true;
+      }).finally(function () {
+        state[request] = null;
+        if (state !== memberProducts) return;
+        if (kind === 'favorites') paintFavorites();
+        renderMemberProducts();
+      });
+      renderMemberProducts();
+      return state[request];
+    }
+
+    async function toggleFavorite(button) {
+      if (!currentUser) {
+        authReason = 'favorite';
+        openAuth();
+        return;
+      }
+      var state = memberProducts, id = button.dataset.favorite;
+      if (state.pending.has(id)) return;
+      state.pending.add(id);
+      paintFavorites(id);
+      try {
+        if (state.favoritesRequest || !state.favorites) await loadMemberProducts('favorites');
+        if (state !== memberProducts) return;
+        if (!state.favorites) throw new Error();
+        var response = await fetch('/api/member-favorites', {
+          method: state.favorites.has(id) ? 'DELETE' : 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: state.owner, productId: id })
+        });
+        if (state !== memberProducts) return;
+        if (response.status === 401) checkMemberSession();
+        if (!response.ok) throw new Error();
+        var data = await response.json();
+        if (state !== memberProducts) return;
+        if (data.saved) state.favorites.add(id);
+        else state.favorites.delete(id);
+        var inList = $('memberFavoritesList').contains(button);
+        renderMemberProducts();
+        if (inList) ($('memberFavoritesList').querySelector('button[data-favorite]') ||
+          $('memberFavoritesHeading')).focus({ preventScroll: true });
+        showToast(data.saved ? '찜한 상품에 추가했습니다.' : '찜을 해제했습니다.');
+      } catch {
+        if (state === memberProducts) showToast('찜을 변경하지 못했습니다. 다시 눌러 주세요.');
+      } finally {
+        state.pending.delete(id);
+        if (state === memberProducts) paintFavorites(id);
+      }
+    }
+
+    function memberProductRow(product, name, note, actions) {
+      var title = '<strong>' + esc(name) + '</strong>';
+      if (product) {
+        title = '<a href="?product=' + encodeURIComponent(product.id) + '" data-member-product="' + esc(product.id) +
+          '"><img src="' + esc(productImages(product)[0] || 'preview-products.jpg') + '" alt="" loading="lazy">' + title + '</a>';
+      }
+      return '<li><div>' + title + '<small>' + esc(note) + '</small></div><div class="member-product-actions">' + actions + '</div></li>';
+    }
+
+    function renderMemberProducts() {
+      var state = memberProducts;
+      $('memberProducts').hidden = !state.owner;
+      if (!state.owner || $('myOrdersView').hidden) {
+        $('memberFavoritesList').replaceChildren();
+        $('memberPurchasesList').replaceChildren();
+        return;
+      }
+      var byId = new Map(products.map(function (product) { return [product.id, product]; }));
+      var actions = function (id, label, index) {
+        return '<button type="button" class="mini-btn" data-member-buy="' + esc(id) +
+          '"' + (index === undefined ? '' : ' data-purchase-index="' + index + '"') + '>' + label + '</button>';
+      };
+      var favorites = catalogReady && state.favorites ? Array.from(state.favorites).map(function (id) {
+        var p = byId.get(id);
+        return p ? memberProductRow(p, itemTitle(p, true), priceUnitLabel(p) + ' ' + num(p.price) + '원' +
+          (p.soldOut ? ' · 품절' : ''), favoriteButton(p) + (p.soldOut ? '' : actions(id, '담기'))) : '';
+      }).join('') : '';
+      var recent = catalogReady && state.purchases ? state.purchases.map(function (item, index) {
+        var p = byId.get(item.productId);
+        var note = inquiryDate(item.createdAt) + (!p ? ' · 판매 종료' : p.soldOut ? ' · 품절' :
+          ' · 현재 ' + priceUnitLabel(p) + ' ' + num(optionPrice(p, item.option)) + '원');
+        return memberProductRow(p, item.name, note, p && !p.soldOut ? actions(p.id, '다시 담기', index) : '');
+      }).join('') : '';
+      [
+        ['favorites', 'memberFavoritesList', favorites, '아직 찜한 상품이 없습니다.'],
+        ['purchases', 'memberPurchasesList', recent, '아직 입금 확인 또는 발송 완료된 구매 내역이 없습니다.']
+      ].forEach(function ([kind, rootId, html, empty]) {
+        if (!html) {
+          if (state[kind + 'Error']) html = '<li>목록을 불러오지 못했습니다. <button type="button" class="mini-btn" data-member-reload="' +
+            kind + '">다시 불러오기</button></li>';
+          else if (!catalogReady && catalogFirstResult && !catalogRequest) html =
+            '<li>상품 목록을 불러오지 못했습니다. <button type="button" class="mini-btn" data-member-reload="' +
+            kind + '">다시 불러오기</button></li>';
+          else html = '<li>' + (state[kind] && catalogReady ? empty : '목록을 불러오는 중입니다.') + '</li>';
+        }
+        $(rootId).innerHTML = html;
+      });
+    }
+
+    async function buyMemberProduct(button) {
+      if (button.disabled) return;
+      button.disabled = true;
+      var state = memberProducts;
+      var item = state.purchases?.[button.dataset.purchaseIndex];
+      try {
+        if (!await ensureCatalog()) { showToast('상품 상태를 확인하지 못했습니다.'); return; }
+        if (state !== memberProducts || $('myOrdersView').hidden) return;
+        var p = products.find(function (product) { return product.id === button.dataset.memberBuy; });
+        if (!p || p.soldOut) { showToast('현재 구매할 수 없는 상품입니다.'); return; }
+        var option = item?.option || '';
+        var availableOption = productOptions(p).some(function (entry) { return entry.label === option; });
+        if (item && item.productId === p.id && item.unit === p.unit && p.unit !== '세트' &&
+            validSaleQty(p, item.qty) && (hasOptions(p) ? availableOption : !option)) {
+          await addToCart(p.id, item.qty, option);
+          return;
+        }
+        openDetail(p.id);
+        $('detailBuyButton').click();
+        if (item) $('detailPurchaseStatus').textContent = '현재 판매 단위, 수량과 옵션을 확인한 뒤 담아 주세요.';
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function setupMemberProducts() {
+      document.addEventListener('click', function (event) {
+        var button = event.target.closest('button[data-favorite]');
+        if (button) toggleFavorite(button);
+      });
+      $('memberProducts').addEventListener('click', function (event) {
+        var target = event.target.closest('[data-member-product], [data-member-buy], [data-member-reload]');
+        if (!target) return;
+        if (target.dataset.memberBuy) { buyMemberProduct(target); return; }
+        if (target.dataset.memberReload) {
+          loadMemberProducts(target.dataset.memberReload);
+          ensureCatalog();
+          return;
+        }
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openDetail(target.dataset.memberProduct);
+      });
+    }
+
     function memberPaymentHtml(o, payment) {
       if (o.status !== '입금 대기') return '';
       var accounts = payment && Array.isArray(payment.accounts) ? payment.accounts : [];
@@ -6902,6 +7140,7 @@
       if (currentUser) prepareShipmentPush();
       else resetShipmentPush();
       syncInquiryAccount();
+      syncMemberProductsAccount();
       refreshStaff();
       var chip = $('accountChip'), out = $('logoutBtn');
       $('guestAccount').hidden = !!currentUser;
@@ -6926,7 +7165,8 @@
       if (submit && !submit.disabled) submit.textContent = currentUser ? '주문 접수하기' : '🔑 로그인하고 주문 접수하기';
     }
     function authLeadText() {
-      var head = authReason === 'order' ? '주문을 접수하시려면 로그인이 필요합니다.' : '';
+      var head = authReason === 'order' ? '주문을 접수하시려면 로그인이 필요합니다.' :
+        authReason === 'favorite' ? '상품을 찜하려면 로그인해 주세요.' : '';
       var body = authTab === 'login'
         ? '휴대폰 번호와 비밀번호로 로그인해 주세요.'
         : '이름·휴대폰 번호·비밀번호만 넣으면 10초 만에 가입됩니다. 다음 주문부터는 번호와 비밀번호만 있으면 됩니다.';
@@ -7104,7 +7344,7 @@
       }
     }
     function loadSession() {
-      fetch('/api/auth/me', { cache: 'no-store' }).then(function (res) {
+      return fetch('/api/auth/me', { cache: 'no-store' }).then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function (d) {
@@ -8178,6 +8418,7 @@
       updateBackToTop();
       $('productMore').addEventListener('click', showMoreProducts);
       setupHomeProductPicks();
+      setupMemberProducts();
       setupSectionPreview('galleryList', 'galleryMore', '작품 더보기', '작품 접기');
       loadAll();
       renderCatalogMenu(CATEGORIES);
@@ -8242,7 +8483,12 @@
       if (!event.persisted) return;
       recordShopVisit();
       if (!$('myOrdersView').hidden) {
-        loadSession();
+        loadSession().then(function () {
+          if (currentUser && !$('myOrdersView').hidden) {
+            loadMemberProducts('favorites');
+            loadMemberProducts('purchases');
+          }
+        });
         loadMemberOrders();
         loadMemberInquiries();
       }

@@ -832,6 +832,92 @@ async function publicHomeNotice(request, env) {
 const TRACKING_NUMBER = /^[0-9]{11}$/;
 const MEMBER_ORDER_PAGE_SIZE = 25;
 
+async function memberFavorites(request, env) {
+  const method = request.method;
+  if (!['GET', 'PUT', 'DELETE'].includes(method)) return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false, error: 'login_required' }, 401);
+
+  const db = env.ORDERS_DB;
+  try {
+    if (method === 'GET') {
+      const { results } = await db.prepare(
+        'SELECT f.product_id FROM member_favorites f JOIN products p ON p.product_key = f.product_id ' +
+        'WHERE f.user_id = ? AND p.body IS NOT NULL ORDER BY f.created_at DESC, f.product_id'
+      ).bind(user.id).all();
+      return json({ ok: true, userId: user.id, productIds: results.map((row) => row.product_id) });
+    }
+
+    const data = await readJson(request);
+    if (typeof data?.productId !== 'string' || !PRODUCT_ID.test(data.productId)) return json({ ok: false }, 400);
+    if (data.userId !== user.id) return json({ ok: false, error: 'session_changed' }, 401);
+    const id = data.productId;
+    const activeUser = [user.id, user.session_revision, user.updated_at];
+
+    if (method === 'DELETE') {
+      await db.prepare('DELETE FROM member_favorites WHERE user_id = ? AND product_id = ? AND ' + ACTIVE_USER_CHECK)
+        .bind(user.id, id, ...activeUser).run();
+      return json({ ok: true, saved: false });
+    }
+    const [, product] = await db.batch([
+      db.prepare(
+        'INSERT INTO member_favorites (user_id, product_id) ' +
+        'SELECT ?, product_key FROM products WHERE product_key = ? AND body IS NOT NULL AND ' + ACTIVE_USER_CHECK +
+        ' ON CONFLICT (user_id, product_id) DO NOTHING'
+      ).bind(user.id, id, ...activeUser),
+      db.prepare(
+        'SELECT EXISTS (SELECT 1 FROM products WHERE product_key = ? AND body IS NOT NULL) AS available, ' +
+        ACTIVE_USER_CHECK + ' AS active'
+      ).bind(id, ...activeUser)
+    ]);
+    if (!product.results[0].active) return json({ ok: false, error: 'login_required' }, 401);
+    if (!product.results[0].available) return json({ ok: false, error: 'product_unavailable' }, 404);
+    return json({ ok: true, saved: true });
+  } catch {
+    return json({ ok: false, error: 'favorites_unavailable' }, 503);
+  }
+}
+
+async function memberRecentPurchases(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false, error: 'login_required' }, 401);
+
+  try {
+    const { results } = await env.ORDERS_DB.prepare(
+      "SELECT created_at, json_extract(body, '$.items') AS items FROM orders " +
+      "WHERE user_id = ? AND status IN ('입금 확인', '발송완료') " +
+      'ORDER BY created_at DESC, id DESC LIMIT ?'
+    ).bind(user.id, MEMBER_ORDER_PAGE_SIZE).all();
+
+    const purchases = new Map();
+    for (const row of results) {
+      const items = JSON.parse(row.items);
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        if (typeof item?.name !== 'string') continue;
+        const code = typeof item.code === 'string' ? item.code : '';
+        const productId = typeof item.productId === 'string' && PRODUCT_ID.test(item.productId)
+          ? item.productId
+          : !item.productId && /^[a-z0-9][a-z0-9._-]{0,39}$/i.test(code)
+            ? 'p_legacy_' + Array.from(code.toLowerCase(), (char) => char.charCodeAt(0).toString(16)).join('')
+            : null;
+        const option = typeof item.option === 'string' ? item.option : '';
+        const key = JSON.stringify([productId || code.toLowerCase() || item.name, option]);
+        if (purchases.has(key)) continue;
+        purchases.set(key, { productId, option, name: item.name, qty: item.qty, unit: item.unit, createdAt: row.created_at });
+        if (purchases.size === 20) break;
+      }
+      if (purchases.size === 20) break;
+    }
+    return json({ ok: true, userId: user.id, purchases: [...purchases.values()] });
+  } catch {
+    return json({ ok: false, error: 'purchases_unavailable' }, 503);
+  }
+}
+
 async function memberOrders(request, env, url) {
   if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
   if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
@@ -1831,6 +1917,8 @@ export default {
     if (path === '/api/product-reviews' || path === '/api/staff-product-reviews') {
       return productReviews(request, env, url, path === '/api/staff-product-reviews');
     }
+    if (path === '/api/member-favorites') return memberFavorites(request, env);
+    if (path === '/api/member-recent-purchases') return memberRecentPurchases(request, env);
     if (path === '/api/member-orders') return memberOrders(request, env, url);
     if (path === '/api/admin-shipment') return scheduleWebPush(ctx, env, await saveShipment(request, env), true);
     if (path === '/api/admin-orders') return manageOrders(request, env);
