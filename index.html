@@ -2546,6 +2546,14 @@
     @media (max-width: 430px) {
       #shopView .card-price-row .favorite-button { width: 32px; }
     }
+    .catalog-progress { text-align: center; color: var(--shop-muted); font-size: .88rem; margin: 12px 0 0; }
+    .detail-video {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px;
+      margin-bottom: 10px; border: 1px solid var(--shop-line); border-radius: 8px;
+      color: var(--shop-accent); text-underline-offset: 3px; font-weight: 650;
+    }
+    .detail-video:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
+    .detail-video small { color: var(--shop-muted); font-size: .85em; font-weight: 400; }
     .home-sale { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--shop-line); }
     .home-sale-period { color: var(--shop-muted); font-size: .9rem; margin: 6px 0; }
     .home-sale-list .sale-photo { width: 56px; height: 56px; overflow: hidden; border-radius: 7px; }
@@ -3111,7 +3119,7 @@
             <div class="nav-links" id="sideLinks"></div>
           </div>
         </aside>
-        <section class="catalog-results" aria-label="원단 상품 목록">
+        <section class="catalog-results" id="catalogResults" aria-label="원단 상품 목록" tabindex="-1">
       <div class="cat-head" id="catalogHeading" hidden>
         <p class="cat-note" id="catNote"></p>
       </div>
@@ -3120,6 +3128,7 @@
 
       <p class="admin-note" id="catalogAvailability" role="status" hidden></p>
       <div id="productGrid" class="product-grid"></div>
+      <p class="catalog-progress" id="catalogProgress" role="status" hidden></p>
       <button type="button" class="btn-secondary list-more" id="productMore" aria-controls="productGrid" hidden>상품 더보기</button>
       <div id="emptyState" class="empty-state" hidden></div>
 
@@ -3697,6 +3706,12 @@
                 <div class="field"><label for="npSetLength">세트 원단 길이(마)</label><input type="number" id="npSetLength" min="0.1" max="1000" step="0.1" placeholder="예) 3.5"></div>
                 <div class="field"><label for="npSummary">한 줄 설명</label><input type="text" id="npSummary" maxlength="500"></div>
                 <div class="field"><label for="npDetail">상세 설명</label><textarea id="npDetail" rows="7" maxlength="16000"></textarea></div>
+                <div class="field">
+                  <label for="npShorts">원단 영상 · 유튜브 쇼츠 링크 (선택)</label>
+                  <input type="url" id="npShorts" maxlength="500" inputmode="url" autocomplete="off"
+                    aria-describedby="npShortsHint" placeholder="https://www.youtube.com/shorts/…">
+                  <p class="admin-note" id="npShortsHint">유튜브에서 복사한 링크를 붙여 넣으세요. 링크를 지우고 저장하면 상품 상세에서 버튼이 사라집니다.</p>
+                </div>
                 <div class="field"><label for="npRelated">함께 쓰기 좋은 상품</label><textarea id="npRelated" rows="3" maxlength="2000" placeholder="상품 링크 또는 상품번호를 한 줄에 하나씩"></textarea>
                   <p class="admin-note">최대 6개를 넣을 수 있어요. 상품번호가 같은 상품은 공유 아이콘으로 복사한 링크를 붙여 주세요.</p>
                 </div>
@@ -4470,8 +4485,10 @@
       return !product.soldOut && ((product.cats || []).includes(menu.key) ||
         menu.codes.includes(String(product.code).toLowerCase()));
     }
-    function tabsHtml() {
-      return CATEGORIES.filter(function (menu) { return !menu.hidden; }).map(function (menu) {
+    function tabsHtml(inDrawer) {
+      var menus = CATEGORIES.filter(function (menu) { return !menu.hidden && (!inDrawer || menu.key !== 'all'); });
+      if (inDrawer) menus.unshift({ key: 'all', label: '전체 목록 (카탈로그)' });
+      return menus.map(function (menu) {
         var count = products.filter(function (product) { return belongsToMenu(product, menu); }).length;
         var active = menu.key === currentCat;
         return '<button class="tab-btn' + (active ? ' active' : '') + '" data-cat="' + esc(menu.key) +
@@ -4480,11 +4497,10 @@
       }).join('');
     }
     function renderTabs() {
-      var html = tabsHtml();
       var side = $('categoryTabs');
-      if (side) side.innerHTML = html;
+      if (side) side.innerHTML = tabsHtml();
       var menu = $('menuTabs');
-      if (menu) menu.innerHTML = html;
+      if (menu) menu.innerHTML = tabsHtml(true);
     }
     var NAV_LINKS = [
       { label: '주문 시 주의사항', icon: '📋', section: 'policySection' },
@@ -4503,12 +4519,15 @@
       if (menu) menu.innerHTML = links;
     }
     function setCategory(k) {
+      var fromMenu = $('menuDrawer').classList.contains('open');
       productLimit = PRODUCTS_PER_PAGE;
       currentCat = k;
       searchQuery = '';
       $('searchInput').value = '';
       closeMenu();
-      renderProducts();
+      if ($('shopView').hidden) goShop();
+      else renderProducts();
+      if (fromMenu) $('catalogResults').focus({ preventScroll: true });
       var grid = $('productGrid');
       var y = grid.getBoundingClientRect().top + window.scrollY - document.querySelector('body > header').offsetHeight - 12;
       window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
@@ -4603,7 +4622,11 @@
     }
     function updateProductMore(total) {
       var button = $('productMore');
-      var remaining = Math.max(0, total - productLimit);
+      var shown = Math.min(total, productLimit);
+      var remaining = total - shown;
+      var progress = $('catalogProgress');
+      progress.hidden = total === 0;
+      progress.textContent = total ? '총 ' + num(total) + '개 중 ' + num(shown) + '개 표시' : '';
       button.hidden = remaining === 0;
       if (remaining) button.textContent = '상품 더보기 (+' + Math.min(remaining, PRODUCTS_PER_PAGE) + '개)';
     }
@@ -4616,9 +4639,11 @@
       grid.insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
       productLimit += next.length;
       updateProductMore(list.length);
-      var card = grid.children[first];
-      card.tabIndex = -1;
-      card.focus({ preventScroll: true });
+      var firstLink = grid.children[first].querySelector('.card-img-wrap');
+      firstLink.focus({ preventScroll: true });
+      var top = firstLink.getBoundingClientRect().top + window.scrollY -
+        document.querySelector('body > header').offsetHeight - 12;
+      window.scrollTo({ top: Math.max(0, top) });
     }
     var HOME_USE_GROUPS = {
       pants: /바지|슬랙스|팬츠|큐롯/,
@@ -4816,6 +4841,10 @@
       }
       return html + '</div>';
     }
+    function productShortsUrl(product) {
+      return typeof product.youtube_short_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(product.youtube_short_id)
+        ? 'https://www.youtube.com/shorts/' + product.youtube_short_id : '';
+    }
     function openDetail(productId) {
       var p = products.find(function (x) { return x.id === productId; });
       if (!p) return;
@@ -4831,7 +4860,10 @@
       $('detailTitle').textContent = itemTitle(p, true);
       detailImages = productImages(p);
       detailImageIndex = 0;
+      var shortsUrl = productShortsUrl(p);
       $('detailBody').innerHTML = detailGalleryHtml(p) +
+        (shortsUrl ? '<a class="detail-video" href="' + esc(shortsUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          '<span aria-hidden="true">▶</span> 원단 영상 보기 <small>유튜브 쇼츠 · 새 탭</small></a>' : '') +
         '<div class="detail-price favorite-price"><span>' + esc(priceUnitLabel(p)) + ' ' + storefrontPriceHtml(p) +
         (p.soldOut ? ' <small>품절</small>' : '') + '</span>' + favoriteButton(p) + '</div>' +
         (width ? '<div class="detail-sub">원단 폭 ' + esc(p.width_cm) + 'cm</div>' : '') +
@@ -6410,7 +6442,10 @@
       if (panelId === 'panelOrders') loadAdminOrders();
       if (panelId === 'panelInquiries' && !$('adminInquiryList').children.length) loadAdminInquiries();
       if (panelId === 'panelMembers') loadAdminMembers();
-      if (panelId === 'panelProducts') loadServerProducts();
+      if (panelId === 'panelProducts') {
+        renderAdminProducts();
+        loadServerProducts();
+      }
       if (panelId === 'panelPromotions' && !promotionDraft) loadPromotionDraft();
       if (panelId === 'panelSettings') { loadShopStats(); loadStaffRoles(); }
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
@@ -6636,6 +6671,7 @@
       if (!$('panelMembers').hidden) loadAdminMembers();
     }
     function renderAdminProducts() {
+      if ($('adminView').hidden || $('adminMain').hidden || $('panelProducts').hidden) return;
       var rows = products.slice().sort(compareProducts).map(function (p) {
         var disabled = !catalogReady || productSaving ? ' disabled' : '';
         return '<tr data-id="' + esc(p.id) + '"><td><b>' + esc(p.code) + '</b></td><td>' +
@@ -6677,7 +6713,7 @@
         npWidth: p.width_cm, npMinOrder: p.minOrder || '', npSetLength: p.setLength || '',
         npSummary: p.summary, npDetail: p.detail, npStock: p.stock_note, npPostedDate: p.posted_date,
         npColors: (p.colors || []).join('\n'), npPriceNote: p.price_note, npShippingNote: p.shipping_note,
-        npImages: productImages(p).join('\n'),
+        npImages: productImages(p).join('\n'), npShorts: productShortsUrl(p),
         npRelated: (p.related_ids || []).map(function (id) { return '?product=' + id; }).join('\n') };
       Object.keys(fields).forEach(function (id) { $(id).value = fields[id] ?? ''; });
       $('npCode').readOnly = true;
@@ -6711,7 +6747,15 @@
           await loadServerProducts(true);
           throw new Error('상품이 먼저 변경됐습니다. 최신 목록에서 상품을 다시 선택해 주세요.');
         }
-        if (res.status === 400) throw new Error('상품의 입력값과 사진 주소, 파일 크기를 확인해 주세요.');
+        if (res.status === 400) {
+          var invalid = await res.json().catch(function () { return {}; });
+          if (invalid.error === 'invalid_youtube_short') {
+            $('productFields').disabled = false;
+            $('npShorts').focus();
+            throw new Error('유튜브 쇼츠 링크를 확인해 주세요. 유튜브에서 복사한 HTTPS 주소를 넣어 주세요.');
+          }
+          throw new Error('상품의 입력값과 사진 주소, 파일 크기를 확인해 주세요.');
+        }
         if (!res.ok) throw new Error('상품 저장을 확인하지 못했습니다. 목록을 새로고침해 주세요.');
         var result = await res.json();
         if (!result.ok) throw new Error('상품 저장을 확인하지 못했습니다.');
@@ -6820,7 +6864,7 @@
         $('npRelated').focus();
         return;
       }
-      var data = { id: p?.id || newProductId, related_ids: relatedIds,
+      var data = { id: p?.id || newProductId, related_ids: relatedIds, youtube_shorts_url: $('npShorts').value.trim(),
         code: $('npCode').value.trim(), revision: p?.revision || 0,
         name: $('npName').value, price: Number($('npPrice').value), unit: unit, price_unit: $('npPriceUnit').value.trim(),
         options: $('npOptions').value.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {

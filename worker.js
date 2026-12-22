@@ -1513,6 +1513,27 @@ async function listProducts(request, db) {
   return response;
 }
 
+function youtubeShortIdFromUrl(value) {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  const text = value.trim();
+  if (!text) return '';
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    const { hostname, pathname } = url;
+    let id;
+    if (hostname === 'youtu.be') {
+      id = /^\/([A-Za-z0-9_-]{11})\/?$/.exec(pathname)?.[1];
+    } else if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(hostname)) {
+      id = pathname === '/watch' ? url.searchParams.get('v') :
+        /^\/shorts\/([A-Za-z0-9_-]{11})\/?$/.exec(pathname)?.[1];
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readProductWrite(request) {
   const length = Number(request.headers.get('Content-Length'));
   if (length > 8 * MAX_UPLOAD_BYTES + 100000) return null;
@@ -1560,6 +1581,8 @@ async function catalogProducts(request, env) {
       product = { ...previous, soldOut: data.soldOut };
     } else if (method === 'PUT') {
       product = updatedProduct(data, previous, data.code);
+      const videoId = data.youtube_shorts_url === undefined ? undefined : youtubeShortIdFromUrl(data.youtube_shorts_url);
+      if (videoId === null) return json({ ok: false, error: 'invalid_youtube_short' }, 400);
       const photos = data.images;
       const oldPhotos = previous?.images || [];
       if (!product || !Array.isArray(photos) || photos.length + input.files.length > MAX_PRODUCT_PHOTOS ||
@@ -1573,6 +1596,8 @@ async function catalogProducts(request, env) {
         const id = crypto.randomUUID().replace(/-/g, '');
         uploads.push({ id, bytes });
       }
+      if (videoId) product.youtube_short_id = videoId;
+      else if (videoId === '') delete product.youtube_short_id;
       product.images = [...new Set(photos)].concat(uploads.map(({ id }) => '/api/product-images/' + id));
       product.image = product.images[0];
       delete product.image_alt;
