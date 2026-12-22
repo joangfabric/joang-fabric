@@ -2488,6 +2488,46 @@
     }
     .product-feedback-entry { margin: 8px 0; padding: 10px 0; border-top: 1px solid var(--shop-line); }
     .product-feedback-meta { color: var(--shop-muted); font-size: 13px; overflow-wrap: anywhere; }
+    #shopView .home-panel-row {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+      gap: clamp(18px, 3vw, 32px); margin: 0 0 clamp(32px, 5vw, 64px);
+    }
+    #shopView .home-panel-row[hidden] { display: none; }
+    #shopView .catalog-layout { margin-bottom: clamp(32px, 5vw, 64px); }
+    .home-panel {
+      min-width: 0; padding: clamp(16px, 2.5vw, 26px);
+      border: 1px solid var(--shop-line); border-radius: 12px; background: #fff;
+    }
+    .home-panel-heading { font-size: clamp(19px, 2.1vw, 24px); margin: 0 0 14px; color: var(--shop-accent); }
+    .home-panel-subheading { font-size: 15px; margin: 0 0 8px; color: var(--shop-ink); }
+    .home-panel-empty { font-size: 13.5px; color: var(--shop-muted); }
+    .home-use-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .home-use-filters button {
+      min-height: 42px; padding: 6px 12px; border: 1px solid var(--shop-line);
+      border-radius: 8px; background: #fff; color: var(--shop-ink); font: inherit; cursor: pointer;
+    }
+    .home-use-filters button[aria-pressed="true"] {
+      border-color: #bfd3c6; background: #eef6f0; color: var(--shop-accent); font-weight: 700;
+    }
+    .home-mini-products { list-style: none; padding: 0; }
+    .home-mini-products li + li { border-top: 1px solid var(--shop-line); }
+    .home-mini-product {
+      display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center;
+      gap: 12px; padding: 9px 0; color: var(--shop-ink); text-decoration: none;
+    }
+    .home-mini-product:hover strong { color: var(--shop-accent); text-decoration: underline; }
+    .home-mini-product img { width: 56px; height: 56px; object-fit: cover; border-radius: 7px; background: #f2f5f2; }
+    .home-mini-product strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
+    .home-mini-product small { display: block; color: var(--shop-muted); margin-top: 2px; font-size: 12px; }
+    #gallerySection .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 0; }
+    #gallerySection .gallery-img { aspect-ratio: 1; height: auto; }
+    #gallerySection .gallery-caption { padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
+    .home-owner-gallery, .home-order-guide { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--shop-line); }
+    .home-order-guide summary { cursor: pointer; color: var(--shop-accent); font-weight: 700; min-height: 42px; }
+    .home-order-guide .info-card { margin: 0; padding: 4px 0 0; border: 0; }
+    @media (max-width: 699px) {
+      #shopView .home-panel-row { grid-template-columns: minmax(0, 1fr); }
+    }
 </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
   <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
@@ -3045,6 +3085,77 @@
         </section>
       </div>
 
+      <div class="home-panel-row" id="homeProductPicks" hidden>
+        <section class="home-panel" aria-labelledby="homeUseHeading">
+          <h2 id="homeUseHeading" class="home-panel-heading">용도별 추천</h2>
+          <div class="home-use-filters" id="homeUseFilters" role="group" aria-label="원단 용도 선택">
+            <button type="button" data-home-use="pants" aria-pressed="true" aria-controls="homeUseList">바지용</button>
+            <button type="button" data-home-use="skirt" aria-pressed="false" aria-controls="homeUseList">스커트용</button>
+            <button type="button" data-home-use="dress" aria-pressed="false" aria-controls="homeUseList">원피스용</button>
+          </div>
+          <p class="home-panel-empty" id="homeUseStatus" role="status" hidden></p>
+          <ul class="home-mini-products" id="homeUseList"></ul>
+          <button type="button" class="btn-secondary list-more" id="homeUseMore" aria-controls="homeUseList" hidden>추천 상품 더보기</button>
+        </section>
+        <section class="home-panel" aria-labelledby="homeBestHeading">
+          <h2 id="homeBestHeading" class="home-panel-heading">베스트 상품</h2>
+          <p class="home-panel-empty" id="homeBestStatus" hidden></p>
+          <ul class="home-mini-products" id="homeBestList"></ul>
+          <button type="button" class="btn-secondary list-more" id="homeBestMore" aria-controls="homeBestList" aria-expanded="false" hidden>베스트 상품 더보기</button>
+        </section>
+      </div>
+
+      <div class="home-panel-row">
+        <section id="gallerySection" class="home-panel" aria-labelledby="galleryHeading">
+          <h2 id="galleryHeading" class="home-panel-heading">작품 갤러리</h2>
+          <h3 class="home-panel-subheading">회원님 작품</h3>
+          <div class="gallery-grid" id="galleryList">
+            <div class="gallery-card"><img src="images/collage1.jpg" class="gallery-img" alt="조앙원단으로 만든 핸드메이드 코트 모음" loading="lazy"><div class="gallery-caption">✨ 순모 이중지 핸드메이드 코트 컬렉션</div></div>
+            <div class="gallery-card"><img src="images/collage2.jpg" class="gallery-img" alt="클래식 더블코트와 남성 코트 착샷" loading="lazy"><div class="gallery-caption">🧥 클래식 더블코트 &amp; 남성 코트 착샷</div></div>
+            <div class="gallery-card"><img src="images/collage3.jpg" class="gallery-img" alt="카멜 오버핏과 케이프 숄 코트" loading="lazy"><div class="gallery-caption">🍂 카멜 오버핏 &amp; 케이프 숄 코트 모음</div></div>
+            <div class="gallery-card"><img src="images/collage4.jpg" class="gallery-img" alt="차콜 모카 핸드메이드 자켓과 롱코트" loading="lazy"><div class="gallery-caption">🧵 차콜·모카 핸드메이드 자켓 &amp; 롱코트</div></div>
+            <div class="gallery-card"><img src="images/coat_bag.jpg" class="gallery-img" alt="S316 버*리 체크 리버시블 토트백" loading="lazy"><div class="gallery-caption">👜 S316 버*리 체크 리버시블 토트백</div></div>
+            <div class="gallery-card"><img src="images/coat_cape.jpg" class="gallery-img" alt="카멜 후드 케이프 숄 코트" loading="lazy"><div class="gallery-caption">🧣 카멜 후드 케이프 숄 코트</div></div>
+            <div class="gallery-card"><img src="images/coat_men.jpg" class="gallery-img" alt="차콜 순모 이중지 남성 싱글 롱코트" loading="lazy"><div class="gallery-caption">👔 차콜 순모 이중지 남성 싱글 롱코트</div></div>
+            <div class="gallery-card"><img src="images/jacket_rider.jpg" class="gallery-img" alt="덤블 뽀글이와 순모 배색 라이더 자켓" loading="lazy"><div class="gallery-caption">☕️ 덤블 뽀글이 &amp; 순모 배색 라이더 자켓</div></div>
+          </div>
+          <button type="button" class="btn-secondary list-more" id="galleryMore" aria-controls="galleryList" aria-expanded="false" hidden>작품 더보기</button>
+          <div class="home-owner-gallery">
+            <h3 class="home-panel-subheading">대표님 작품</h3>
+            <p class="home-panel-empty">아직 등록된 작품이 없어요.</p>
+          </div>
+        </section>
+        <section id="noticeSection" class="home-panel" aria-labelledby="noticeHeading">
+          <h2 id="noticeHeading" class="home-panel-heading">공지·안내</h2>
+          <ul class="info-list">
+            <li><b>배송 안내</b> — 로젠택배로 보내 드립니다. 배송비는 주문서에서 확인해 주세요.</li>
+            <li><b>전화 상담</b> — 평일 오전 10시~오후 6시 <a href="tel:01082561810">010-8256-1810</a></li>
+            <li><b>상품·주문 문의</b> — 상담센터의 1대1 문의 또는 전화로 문의해 주세요.</li>
+          </ul>
+          <details id="policySection" class="home-order-guide">
+            <summary>주문·배송 안내 더보기</summary>
+            <div class="info-card">
+              <div class="order-guide" aria-label="주문 방법">
+                <div class="order-guide-title">주문 방법</div>
+                <ol class="order-steps">
+                  <li>상품 사진이나 이름을 눌러 상세를 열고, <b>담기</b>에서 수량과 옵션을 고릅니다.</li>
+                  <li>오른쪽 위 <b>장바구니(🛒)</b> 아이콘을 눌러 상품과 배송비를 확인한 뒤 <b>주문서 작성</b> 버튼을 누릅니다.</li>
+                  <li>받으실 분·주소를 입력하고 주문을 완료하신 뒤, <b>안내되는 계좌로 입금해 주시면 확인 후 발송</b>해 드립니다.</li>
+                </ol>
+                <p class="order-guide-help">주문하시다가 막히거나 불편하시면 언제든 상담센터 1대1 문의로 편하게 채팅 남겨 주세요.</p>
+              </div>
+              <ul class="info-list">
+                <li>원단은 <b>1마부터 1마 단위</b>로 담을 수 있습니다. 부자재·세트 상품은 상품에 적힌 판매 단위로 담깁니다.</li>
+                <li>배송비는 <b>기본 3,500원</b>, 부피가 큰 원단(뽀글이·패딩·밍크퍼 등)이 포함되면 <b>4,000원</b>, 제주·도서산간은 <b>6,500원</b>입니다.</li>
+                <li>판매 금액과 주문 가능한 수량은 상품마다 표시된 내용을 확인해 주세요.</li>
+                <li>입금 계좌는 주문을 접수하신 뒤 화면에서 안내드립니다.</li>
+                <li>배송은 <b>로젠택배</b>로 보내 드립니다.</li>
+              </ul>
+            </div>
+          </details>
+        </section>
+      </div>
+
       <section id="aboutSection">
         <div class="section-title"><span>🧶</span> 조앙원단 둘러보기</div>
         <div class="section-subtitle">어떤 원단을 고르실 수 있는지 먼저 소개해 드립니다.</div>
@@ -3055,54 +3166,6 @@
         </div>
       </section>
 
-      <section id="policySection">
-        <div class="section-title"><span>📋</span> 주문 시 주의사항</div>
-        <div class="info-card">
-          <div class="order-guide" aria-label="주문 방법">
-            <div class="order-guide-title">주문 방법</div>
-            <ol class="order-steps">
-              <li>원하는 원단과 수량(<b>−</b> / <b>+</b> 버튼)을 골라 <b>담기</b>를 누릅니다.</li>
-              <li>오른쪽 위 <b>장바구니(🛒)</b> 아이콘을 눌러 상품과 배송비를 확인한 뒤 <b>주문서 작성</b> 버튼을 누릅니다.</li>
-              <li>받으실 분·주소를 입력하고 주문을 완료하신 뒤, <b>안내되는 계좌로 입금해 주시면 확인 후 발송</b>해 드립니다.</li>
-            </ol>
-            <p class="order-guide-help">주문하시다가 막히거나 불편하시면 언제든 상담센터 1대1 문의로 편하게 채팅 남겨 주세요.</p>
-          </div>
-          <ul class="info-list">
-            <li>원단은 <b>1마부터 1마 단위</b>로 담을 수 있습니다. 부자재·세트 상품은 상품에 적힌 판매 단위로 담깁니다.</li>
-            <li>배송비는 <b>기본 3,500원</b>, 부피가 큰 원단(뽀글이·패딩·밍크퍼 등)이 포함되면 <b>4,000원</b>, 제주·도서산간은 <b>6,500원</b>입니다.</li>
-            <li>판매 금액과 주문 가능한 수량은 상품마다 표시된 내용을 확인해 주세요.</li>
-            <li>입금 계좌는 주문을 접수하신 뒤 화면에서 안내드립니다.</li>
-            <li>배송은 <b>로젠택배</b>로 보내 드립니다.</li>
-          </ul>
-        </div>
-      </section>
-
-      <section id="noticeSection">
-        <div class="section-title"><span>📢</span> 공지</div>
-        <div class="info-card">
-          <ul class="info-list" id="noticeList">
-            <li><b>전화 상담 시간</b> — 평일 오전 10시~오후 6시 (대표전화 <a href="tel:01082561810">010-8256-1810</a>)</li>
-            <li>새 원단 소식과 배송 안내는 이 자리에 올려 드립니다. 급하신 문의는 상담센터의 1대1 문의 또는 전화로 받습니다.</li>
-          </ul>
-        </div>
-        <button type="button" class="btn-secondary list-more" id="noticeMore" aria-controls="noticeList" aria-expanded="false" hidden>공지 전체 보기</button>
-      </section>
-
-      <section id="gallerySection">
-        <div class="section-title"><span>👗</span> 조앙원단 구매회원님들의 실제 작품 갤러리</div>
-        <div class="section-subtitle">회원님들이 조앙원단으로 직접 정성껏 지으신 핸드메이드 코트와 가방 작품들입니다.</div>
-        <div class="gallery-grid" id="galleryList">
-          <div class="gallery-card"><img src="images/collage1.jpg" class="gallery-img" alt="조앙원단으로 만든 핸드메이드 코트 모음" loading="lazy"><div class="gallery-caption">✨ 순모 이중지 핸드메이드 코트 컬렉션</div></div>
-          <div class="gallery-card"><img src="images/collage2.jpg" class="gallery-img" alt="클래식 더블코트와 남성 코트 착샷" loading="lazy"><div class="gallery-caption">🧥 클래식 더블코트 &amp; 남성 코트 착샷</div></div>
-          <div class="gallery-card"><img src="images/collage3.jpg" class="gallery-img" alt="카멜 오버핏과 케이프 숄 코트" loading="lazy"><div class="gallery-caption">🍂 카멜 오버핏 &amp; 케이프 숄 코트 모음</div></div>
-          <div class="gallery-card"><img src="images/collage4.jpg" class="gallery-img" alt="차콜 모카 핸드메이드 자켓과 롱코트" loading="lazy"><div class="gallery-caption">🧵 차콜·모카 핸드메이드 자켓 &amp; 롱코트</div></div>
-          <div class="gallery-card"><img src="images/coat_bag.jpg" class="gallery-img" alt="S316 버*리 체크 리버시블 토트백" loading="lazy"><div class="gallery-caption">👜 S316 버*리 체크 리버시블 토트백</div></div>
-          <div class="gallery-card"><img src="images/coat_cape.jpg" class="gallery-img" alt="카멜 후드 케이프 숄 코트" loading="lazy"><div class="gallery-caption">🧣 카멜 후드 케이프 숄 코트</div></div>
-          <div class="gallery-card"><img src="images/coat_men.jpg" class="gallery-img" alt="차콜 순모 이중지 남성 싱글 롱코트" loading="lazy"><div class="gallery-caption">👔 차콜 순모 이중지 남성 싱글 롱코트</div></div>
-          <div class="gallery-card"><img src="images/jacket_rider.jpg" class="gallery-img" alt="덤블 뽀글이와 순모 배색 라이더 자켓" loading="lazy"><div class="gallery-caption">☕️ 덤블 뽀글이 &amp; 순모 배색 라이더 자켓</div></div>
-        </div>
-        <button type="button" class="btn-secondary list-more" id="galleryMore" aria-controls="galleryList" aria-expanded="false" hidden>작품 더보기</button>
-      </section>
       <section id="visitSection">
         <div class="section-title"><span>🏠</span> 오시는 길 · 방문 안내</div>
         <div class="section-subtitle">원단을 직접 보고 고르고 싶으시면 사무실로 오세요. 방문 전 미리 연락 부탁드립니다.</div>
@@ -4447,7 +4510,102 @@
       card.tabIndex = -1;
       card.focus({ preventScroll: true });
     }
+    var HOME_USE_GROUPS = {
+      pants: /바지|슬랙스|팬츠|큐롯/,
+      skirt: /스커트|치마/,
+      dress: /원피스|드레스/
+    };
+    var HOME_USE_PAGE_SIZE = 4;
+    var homeUse = 'pants';
+    var homeUseLimit = HOME_USE_PAGE_SIZE;
+    var homeBestExpanded = false;
+
+    function homeProductItem(product) {
+      return '<li><a class="home-mini-product" href="?product=' + encodeURIComponent(product.id) +
+        '" data-home-product="' + esc(product.id) + '"><img src="' + esc(productImages(product)[0]) +
+        '" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'preview-products.jpg\'">' +
+        '<span><strong>' + esc(itemTitle(product, true)) + '</strong><small>' +
+        esc(priceUnitLabel(product)) + ' ' + num(product.price) + '원</small></span></a></li>';
+    }
+
+    function renderHomeProductPicks() {
+      var row = $('homeProductPicks');
+      row.hidden = !catalogFirstResult || currentCat !== 'all' || Boolean(searchQuery);
+      if (row.hidden) return;
+
+      var available = products.filter(function (product) { return !product.soldOut; }).sort(compareProducts);
+      var usePattern = HOME_USE_GROUPS[homeUse];
+      var recommended = available.filter(function (product) {
+        if (product.category === '부자재' || /^부자재(?:\s|>|$)/.test(product.category_path || '')) return false;
+        return usePattern.test([product.name, product.summary, product.detail].join(' '));
+      }).sort(function (a, b) {
+        var aSummary = usePattern.test([a.name, a.summary].join(' '));
+        var bSummary = usePattern.test([b.name, b.summary].join(' '));
+        return Number(bSummary) - Number(aSummary) || compareProducts(a, b);
+      });
+      $('homeUseList').innerHTML = recommended.slice(0, homeUseLimit).map(homeProductItem).join('');
+      $('homeUseMore').hidden = recommended.length <= homeUseLimit;
+      $('homeUseStatus').hidden = recommended.length > 0;
+      $('homeUseStatus').textContent = recommended.length ? '' : '이 용도로 추천할 원단이 아직 없어요.';
+
+      var bestMenu = CATEGORIES.find(function (menu) { return menu.key === 'best'; });
+      var best = bestMenu && !bestMenu.hidden ? available.filter(function (product) {
+        return belongsToMenu(product, bestMenu);
+      }).slice(0, 10) : [];
+      var pickMenu = CATEGORIES.find(function (menu) { return menu.key === 'pick'; });
+      var bestIds = new Set(best.map(function (product) { return product.id; }));
+      var extraPicks = bestMenu && !bestMenu.hidden && pickMenu && !pickMenu.hidden && best.length < 10
+        ? available.filter(function (product) {
+          return !bestIds.has(product.id) && belongsToMenu(product, pickMenu);
+        }).slice(0, 10 - best.length) : [];
+      var featured = best.concat(extraPicks);
+      $('homeBestList').innerHTML = featured.slice(0, homeBestExpanded ? 10 : 5).map(homeProductItem).join('');
+      var bestStatus = $('homeBestStatus');
+      bestStatus.hidden = !extraPicks.length && featured.length > 0;
+      bestStatus.textContent = extraPicks.length
+        ? '베스트 ' + best.length + '개와 추천 상품 ' + extraPicks.length + '개'
+        : featured.length ? '' : '아직 선정된 베스트 상품이 없어요.';
+      var more = $('homeBestMore');
+      more.hidden = featured.length <= 5;
+      more.setAttribute('aria-expanded', String(homeBestExpanded));
+      more.textContent = homeBestExpanded ? '베스트 상품 접기' : '베스트 상품 더보기';
+    }
+
+    function setupHomeProductPicks() {
+      $('homeUseFilters').addEventListener('click', function (event) {
+        var button = event.target.closest('button[data-home-use]');
+        if (!button || button.dataset.homeUse === homeUse) return;
+        homeUse = button.dataset.homeUse;
+        homeUseLimit = HOME_USE_PAGE_SIZE;
+        this.querySelectorAll('button[data-home-use]').forEach(function (entry) {
+          entry.setAttribute('aria-pressed', String(entry === button));
+        });
+        renderHomeProductPicks();
+      });
+      $('homeUseMore').addEventListener('click', function () {
+        var firstNew = homeUseLimit;
+        homeUseLimit += HOME_USE_PAGE_SIZE;
+        renderHomeProductPicks();
+        $('homeUseList').children[firstNew]?.querySelector('a').focus({ preventScroll: true });
+      });
+      $('homeBestMore').addEventListener('click', function () {
+        homeBestExpanded = !homeBestExpanded;
+        renderHomeProductPicks();
+      });
+      $('homeProductPicks').addEventListener('click', function (event) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var link = event.target.closest('a[data-home-product]');
+        if (!link) return;
+        event.preventDefault();
+        openDetail(link.dataset.homeProduct);
+      });
+      document.querySelector('.shop-jump-links a[href="#policySection"]').addEventListener('click', function () {
+        $('policySection').open = true;
+      });
+    }
+
     function renderProducts() {
+      renderHomeProductPicks();
       $('homeWelcome').hidden = currentCat !== 'all' || !!searchQuery || new URLSearchParams(location.search).has('product');
       if (!catalogFirstResult) {
         $('emptyState').hidden = true;
@@ -5146,6 +5304,7 @@
       closeMenu();
       if ($('shopView').hidden) showView('shopView');
       var el = $(id);
+      if (id === 'policySection') el.open = true;
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function openSupport() {
@@ -7891,7 +8050,8 @@
         pendingStaffFocus = Object.hasOwn(STAFF_ACTIVITY_LABELS, focus) ? focus : '';
         showView('staffView');
         refreshStaff();
-      } else if (!$('myOrdersView').hidden || !$('staffView').hidden) goShop();
+      } else if (location.hash === '#policySection') goSection('policySection');
+      else if (!$('myOrdersView').hidden || !$('staffView').hidden) goShop();
     }
     /* 푸시 알림 클릭: 열려 있는 창에 포커스를 주거나 새 창으로 열면서 해당 B방 목록을 펌칩니다. */
     function focusStaffFromPush(kind) {
@@ -8017,7 +8177,7 @@
       });
       updateBackToTop();
       $('productMore').addEventListener('click', showMoreProducts);
-      setupSectionPreview('noticeList', 'noticeMore', '공지 전체 보기', '공지 접기');
+      setupHomeProductPicks();
       setupSectionPreview('galleryList', 'galleryMore', '작품 더보기', '작품 접기');
       loadAll();
       renderCatalogMenu(CATEGORIES);
