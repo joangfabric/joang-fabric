@@ -1848,7 +1848,7 @@
     }
     body > header .cart-symbol .cart-count.zero { display: none; }
     #shopView .hero {
-      padding: clamp(16px, 2.6vw, 32px) 18px;
+      padding: clamp(20px, 2.6vw, 32px) 18px;
       border-color: var(--shop-line);
     }
     #shopView .hero-title {
@@ -1858,38 +1858,69 @@
       line-height: 1.55;
       margin: 0;
     }
+    /* 대표 사진: 원본 가로·세로 비율 그대로(자르기 없음), 화면 폭의 약 72% 안에서 가운데 정렬.
+       교체: A방(관리자) → 설정 → '첫 화면 대표 사진'에서 저장하면 바로 바뀜. 저장 전 기본 사진은 /images/home-victoria-linen.webp */
     .home-photo {
       display: block;
       width: 100%;
-      aspect-ratio: 4 / 3;
-      object-fit: cover;
-      object-position: center 64%;
+      height: auto;
+      object-fit: contain;
       background: #f5f4f0;
       border-radius: 10px;
     }
-    .home-photo-frame { max-width: 500px; margin: 10px auto 0; }
-    #homePhotoForm .home-photo { max-width: 240px; margin-bottom: 12px; }
+    .home-photo-frame { width: min(72vw, 440px); max-width: 100%; margin: 16px auto 0; }
+    #homePhotoForm .home-photo { max-width: 240px; height: auto; margin-bottom: 12px; }
     #catalogHeading[hidden] { display: none; }
+    .hero-actions {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      width: min(100%, 440px);
+      margin: 22px auto 0;
+    }
+    #homeWelcome[hidden] + .hero-actions { margin-top: 0; }
+    #shopView .hero-all-link {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 10px;
+      border: 1px solid var(--shop-line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--shop-accent);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      word-break: keep-all;
+    }
+    #shopView .hero-all-link:hover { border-color: var(--shop-accent); }
+    #shopView .hero-all-link:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
     #shopView .hero-search {
       display: flex;
-      max-width: 500px;
-      margin: 0 auto;
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
     }
-    #shopView #homeWelcome:not([hidden]) + .hero-search { margin-top: 16px; }
     #shopView .hero-search .search-input {
       flex: 1;
       min-width: 0;
-      min-height: 50px;
+      height: 44px;
+      min-height: 44px;
       border: 1.5px solid var(--shop-accent);
       border-right: 0;
       border-radius: 8px 0 0 8px;
-      padding: 10px 14px;
+      padding: 8px 10px;
       font: inherit;
+      font-size: 14px;
     }
     #shopView .hero-search button {
       display: grid;
-      width: 56px;
-      flex: 0 0 56px;
+      width: 44px;
+      flex: 0 0 44px;
       place-items: center;
       border: 1px solid var(--shop-accent);
       border-radius: 0 8px 8px 0;
@@ -2592,11 +2623,10 @@
       }
     }
     @media (max-width: 599px) {
-      #shopView .home-photo-frame { width: min(80vw, 100%); margin-top: 14px; }
-      #shopView .hero-search { width: min(100%, max(258px, 75vw)); }
-      #shopView #homeWelcome:not([hidden]) + .hero-search { margin-top: 20px; }
-      #shopView .hero-search .search-input { padding-inline: 10px; }
-      #shopView .hero-search button { width: 44px; flex-basis: 44px; }
+      #shopView .home-photo-frame { width: min(72vw, 100%); margin-top: 16px; }
+      #shopView .hero-actions { margin-top: 20px; }
+      #shopView .hero-all-link { padding-inline: 8px; font-size: 12.5px; }
+      #shopView .hero-search .search-input { padding-inline: 8px; font-size: 13px; }
       #shopView .product-grid { row-gap: 16px; }
       #shopView .catalog-layout, #shopView .home-panel-row { margin-bottom: 40px; }
     }
@@ -3118,15 +3148,20 @@
           </section>
           <button type="button" class="mini-btn" id="homeNoticeReopen" hidden>알림 다시 보기</button>
           <h1 class="hero-title" tabindex="-1">한 땀의 정성이 빛나는 원단.</h1>
+          <!-- 대표 사진 교체: A방(관리자) → 설정 → '첫 화면 대표 사진'에서 새 사진을 저장하면 바로 바뀝니다.
+               저장된 사진이 없을 때의 기본 사진은 /images/home-victoria-linen.webp 한 파일 (worker.js shopHomePhoto 기본 경로와 동일). -->
           <div class="home-photo-frame">
             <img id="homePhoto" class="home-photo" src="/api/home-photo" alt="조앙원단 대표 사진"
               loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
           </div>
         </div>
-        <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
-          <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품번호 또는 원단명 검색">
-          <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
-        </form>
+        <div class="hero-actions">
+          <a class="hero-all-link" id="heroAllProducts" href="#catalogResults">↓ 전체 상품 보기</a>
+          <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
+            <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품번호·원단명 검색">
+            <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
+          </form>
+        </div>
       </div>
     </section>
 
@@ -8755,6 +8790,18 @@
       var si = $('searchInput');
       if (si) si.addEventListener('input', handleSearch);
       $('storeSearch').addEventListener('submit', submitSearch);
+      var heroAllLink = $('heroAllProducts');
+      if (heroAllLink) heroAllLink.addEventListener('click', function (event) {
+        event.preventDefault();
+        var target = $('catalogResults');
+        var y = target.getBoundingClientRect().top + window.scrollY -
+          document.querySelector('body > header').offsetHeight - 12;
+        window.scrollTo({
+          top: Math.max(0, y),
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+        if (target.focus) target.focus({ preventScroll: true });
+      });
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || $('logoutDialog').open) return;
         closeMenu();
