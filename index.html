@@ -413,12 +413,12 @@
     }
     .visit-map-btn, .visit-call-btn {
       min-height: 44px;
-      background: var(--shop-accent-bg);
+      background: #ffffff;
       border: 1px solid var(--shop-accent-border);
       color: var(--shop-accent);
     }
-    .visit-map-btn:hover, .visit-call-btn:hover { background: var(--shop-accent-bg-hover); }
-    .visit-links > a[href="#businessInfo"] { color: var(--shop-accent); }
+    .visit-map-btn:hover, .visit-call-btn:hover { background: var(--shop-accent-bg); }
+    .visit-links > a[href="#businessInfo"] { color: var(--shop-accent); font-size: 13px; align-self: center; }
     @media (max-width: 480px) {
       .visit-links { gap: 10px; flex-direction: column; }
       .visit-map-btn, .visit-call-btn { flex: 1 1 100%; justify-content: center; white-space: nowrap; }
@@ -502,6 +502,7 @@
       .visit-notice-title { font-size: 13.5px; line-height: 1.7; }
       .visit-notice-body { font-size: 12.5px; line-height: 1.8; }
       .visit-map-btn, .visit-call-btn { flex: 1; justify-content: center; font-size: 12px; padding: 10px 12px; }
+      .visit-links > a[href="#businessInfo"] { font-size: 12px; }
     }
   
     /* ===== 2026-12-14 개편: 카테고리 · 장바구니 · 주문서 · 비노출 운영방 ===== */
