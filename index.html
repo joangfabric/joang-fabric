@@ -2637,20 +2637,21 @@
       }
     }
     @media (max-width: 599px) {
-      /* 2026-12-23 첫 화면 여백·검색창 정리: 히어로 위 24 · 제목→사진 26 · 사진→버튼줄 30 · 버튼줄→히어로 하단 29px.
-         검색 문구는 '번호·원단명 검색'으로 줄이고 가운데 정렬·12px. */
+      /* 2026-12-23 첫 화면 여백·검색줄 정리: 히어로 위 24 · 제목→사진 26 · 사진→버튼줄 30 · 버튼줄→히어로 하단 29px.
+         검색 문구는 '상품 검색'(가운데 정렬·12px), 두 요소 사이 여백 28px(≤360px 24px).
+         검색줄을 히어로 내용 폭 끝까지 채워 검색창을 오른쪽으로 넓히고, 버튼 글씨는 13.5px. */
       #shopView .hero { padding: 24px 18px 28px; }
       #shopView .home-photo-frame { width: min(72vw, 100%); margin-top: 26px; }
       #homePhoto { aspect-ratio: 11 / 8; object-fit: cover; object-position: center 78%; }
-      #shopView .hero-actions { width: min(100%, max(280px, 88%)); gap: 12px; margin-top: 30px; }
-      #shopView .hero-all-link { padding-inline: 8px; font-size: 12.5px; }
+      #shopView .hero-actions { width: 100%; gap: 28px; margin-top: 30px; }
+      #shopView .hero-all-link { padding-inline: 8px; font-size: 13.5px; }
       #shopView .hero-search .search-input { padding-inline: 10px; font-size: 12px; text-align: center; }
       #shopView .hero-search .search-input::placeholder { text-align: center; }
       #shopView .product-grid { row-gap: 16px; }
       #shopView .catalog-layout, #shopView .home-panel-row { margin-bottom: 40px; }
     }
     @media (max-width: 360px) {
-      #shopView .hero-actions { width: 100%; gap: 8px; }
+      #shopView .hero-actions { width: 100%; gap: 24px; }
       #shopView .hero-all-link { padding-inline: 6px; }
       #shopView .hero-search .search-input { padding-inline: 8px; }
     }
@@ -3182,7 +3183,7 @@
         <div class="hero-actions">
           <a class="hero-all-link" id="heroAllProducts" href="#catalogResults">↓ 전체 상품 보기</a>
           <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
-            <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="번호·원단명 검색">
+            <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품 검색">
             <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
           </form>
         </div>
