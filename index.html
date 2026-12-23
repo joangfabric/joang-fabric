@@ -386,20 +386,20 @@
       box-shadow: var(--shadow-sm);
       margin-bottom: 40px;
     }
-    .visit-addr { font-size: 15px; font-weight: 800; color: #2b1d18; line-height: 1.6; word-break: keep-all; }
-    .visit-note { font-size: 13px; color: var(--primary); font-weight: 700; margin-top: 8px; word-break: keep-all; }
+    .visit-addr { font-size: 15px; font-weight: 800; color: var(--shop-ink); line-height: 1.6; word-break: keep-all; }
+    .visit-note { font-size: 13px; color: var(--shop-accent); font-weight: 700; margin-top: 8px; word-break: keep-all; }
     .visit-note .nowrap { white-space: nowrap; }
     .visit-hours { font-size: 13px; color: var(--text-muted); margin-top: 6px; word-break: keep-all; }
     .visit-notice {
       margin-top: 14px;
       padding: 14px 16px;
-      background: var(--primary-light);
-      border: 1px solid #f0dfd6;
+      background: var(--shop-accent-bg);
+      border: 1px solid var(--shop-accent-border);
       border-radius: 10px;
     }
-    .visit-notice-title { font-size: 14px; font-weight: 800; color: #2b1d18; line-height: 1.7; word-break: keep-all; }
-    .visit-notice-title .req { color: var(--primary); }
-    .visit-notice-body { font-size: 13px; color: #6b564d; line-height: 1.75; margin-top: 8px; word-break: keep-all; }
+    .visit-notice-title { font-size: 14px; font-weight: 800; color: var(--shop-ink); line-height: 1.7; word-break: keep-all; }
+    .visit-notice-title .req { color: var(--shop-accent); }
+    .visit-notice-body { font-size: 13px; color: var(--shop-muted); line-height: 1.75; margin-top: 8px; word-break: keep-all; }
     .visit-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
     .visit-map-btn, .visit-call-btn {
       display: inline-flex;
@@ -411,10 +411,14 @@
       font-weight: 700;
       text-decoration: none;
     }
-    .visit-map-btn { background: #03c75a; color: #ffffff; }
-    .visit-map-btn:hover { background: #02b351; }
-    .visit-call-btn { background: #ffffff; color: var(--primary); border: 1px solid var(--primary); }
-    .visit-call-btn:hover { background: var(--primary-light); }
+    .visit-map-btn, .visit-call-btn {
+      min-height: 44px;
+      background: var(--shop-accent-bg);
+      border: 1px solid var(--shop-accent-border);
+      color: var(--shop-accent);
+    }
+    .visit-map-btn:hover, .visit-call-btn:hover { background: var(--shop-accent-bg-hover); }
+    .visit-links > a[href="#businessInfo"] { color: var(--shop-accent); }
     @media (max-width: 480px) {
       .visit-links { gap: 10px; flex-direction: column; }
       .visit-map-btn, .visit-call-btn { flex: 1 1 100%; justify-content: center; white-space: nowrap; }
@@ -1785,6 +1789,9 @@
       --shop-line: #e8e4e5;
       --shop-accent: #146650;
       --shop-accent-dark: #104d3c;
+      --shop-accent-bg: #f0f7f2;
+      --shop-accent-bg-hover: #e6f1e9;
+      --shop-accent-border: #cbded2;
     }
     body > header {
       border-color: var(--shop-line);
@@ -2341,9 +2348,9 @@
       color: var(--shop-accent); border-color: #cbded2;
     }
     .guest-account button.account-chip {
-      background: #f0f7f2; color: var(--shop-accent); border-color: #cbded2; border-radius: 20px;
+      background: var(--shop-accent-bg); color: var(--shop-accent); border-color: var(--shop-accent-border); border-radius: 20px;
     }
-    .guest-account button.install-home-btn:hover, .guest-account button.account-chip:hover { background: #e6f1e9; }
+    .guest-account button.install-home-btn:hover, .guest-account button.account-chip:hover { background: var(--shop-accent-bg-hover); }
     .guest-account .install-home-btn[hidden],
     #menuInstallBtn[hidden], #menuInstallBlock[hidden] { display: none !important; }
     .menu-install-btn > span:first-child { color: var(--shop-accent); font-weight: 800; }
