@@ -418,7 +418,6 @@
       color: var(--shop-accent);
     }
     .visit-map-btn:hover, .visit-call-btn:hover { background: var(--shop-accent-bg); }
-    .visit-links > a[href="#businessInfo"] { color: var(--shop-accent); font-size: 13px; align-self: center; }
     @media (max-width: 480px) {
       .visit-links { gap: 10px; flex-direction: column; }
       .visit-map-btn, .visit-call-btn { flex: 1 1 100%; justify-content: center; white-space: nowrap; }
@@ -502,7 +501,6 @@
       .visit-notice-title { font-size: 13.5px; line-height: 1.7; }
       .visit-notice-body { font-size: 12.5px; line-height: 1.8; }
       .visit-map-btn, .visit-call-btn { flex: 1; justify-content: center; font-size: 12px; padding: 10px 12px; }
-      .visit-links > a[href="#businessInfo"] { font-size: 12px; }
     }
   
     /* ===== 2026-12-14 개편: 카테고리 · 장바구니 · 주문서 · 비노출 운영방 ===== */
@@ -2587,14 +2585,22 @@
     .member-products li small { display: block; margin-top: 4px; color: var(--shop-muted); }
     .member-product-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
     @media (max-width: 599px) {
+      #shopView .card-body { padding: 7px 5px 8px; }
       #shopView .card-price-row.favorite-price { gap: 0; }
       #shopView .favorite-price-label { column-gap: 2px; }
       #shopView .card-price-row .card-price,
-      #shopView .card-price-row .favorite-button { font-size: clamp(12px, 3.6vw, 14px); }
+      #shopView .card-price-row .favorite-button { font-size: clamp(12px, 3.4vw, 14px); }
       #shopView .card-price-row .favorite-button {
         width: 32px;
         margin-inline-end: -6px;
       }
+    }
+    /* 360px대 폰에서 U210 '1마 13,900원'이 한 줄에 들어가도록 가격 줄만 미세 조정(하트 정렬 유지) */
+    @media (max-width: 380px) {
+      #shopView .card-body { padding: 7px 4px 8px; }
+      #shopView .favorite-price-label { column-gap: 1px; }
+      #shopView .card-price-row .card-price { font-size: 12px; }
+      #shopView .card-price-row .card-unit { font-size: 9.5px; }
     }
     .catalog-progress { text-align: center; color: var(--shop-muted); font-size: .88rem; margin: 12px 0 0; }
     .detail-video {
@@ -2631,17 +2637,22 @@
       }
     }
     @media (max-width: 599px) {
-      #shopView .home-photo-frame { width: min(72vw, 100%); margin-top: 16px; }
+      /* 2026-12-23 첫 화면 여백·검색창 정리: 히어로 위 24 · 제목→사진 26 · 사진→버튼줄 30 · 버튼줄→히어로 하단 29px.
+         검색 문구는 '번호·원단명 검색'으로 줄이고 가운데 정렬·12px. */
+      #shopView .hero { padding: 24px 18px 28px; }
+      #shopView .home-photo-frame { width: min(72vw, 100%); margin-top: 26px; }
       #homePhoto { aspect-ratio: 11 / 8; object-fit: cover; object-position: center 78%; }
-      #shopView .hero-actions { width: min(100%, max(280px, 88%)); gap: 12px; margin-top: 20px; }
+      #shopView .hero-actions { width: min(100%, max(280px, 88%)); gap: 12px; margin-top: 30px; }
       #shopView .hero-all-link { padding-inline: 8px; font-size: 12.5px; }
-      #shopView .hero-search .search-input { padding-inline: 8px; font-size: 13px; }
+      #shopView .hero-search .search-input { padding-inline: 10px; font-size: 12px; text-align: center; }
+      #shopView .hero-search .search-input::placeholder { text-align: center; }
       #shopView .product-grid { row-gap: 16px; }
       #shopView .catalog-layout, #shopView .home-panel-row { margin-bottom: 40px; }
     }
     @media (max-width: 360px) {
-      #shopView .hero-actions { width: 100%; gap: 6px; }
-      #shopView .hero-all-link, #shopView .hero-search .search-input { padding-inline: 4px; }
+      #shopView .hero-actions { width: 100%; gap: 8px; }
+      #shopView .hero-all-link { padding-inline: 6px; }
+      #shopView .hero-search .search-input { padding-inline: 8px; }
     }
 </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
@@ -3171,7 +3182,7 @@
         <div class="hero-actions">
           <a class="hero-all-link" id="heroAllProducts" href="#catalogResults">↓ 전체 상품 보기</a>
           <form class="hero-search" id="storeSearch" role="search" aria-label="상품 검색">
-            <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="상품번호·원단명 검색">
+            <input type="search" id="searchInput" class="search-input" aria-label="상품번호 또는 원단명 검색" placeholder="번호·원단명 검색">
             <button type="submit" aria-label="검색"><span class="hero-search-icon" aria-hidden="true"></span></button>
           </form>
         </div>
@@ -3306,7 +3317,6 @@
           <div class="visit-links">
             <a class="visit-map-btn" href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%84%B1%EB%8F%99%EA%B5%AC%20%EA%B8%88%ED%98%B8%EB%8F%991%EA%B0%80%20633%20%EB%B2%BD%EC%82%B0%EC%95%84%ED%8C%8C%ED%8A%B8%20%EC%A0%9C%EC%83%81%EA%B0%80%EB%8F%99" target="_blank" rel="noopener">🗺️ 네이버 지도에서 보기</a>
             <a class="visit-call-btn" href="tel:01082561810">📞 전화해서 방문 약속하기</a>
-            <a href="#businessInfo">사업자 정보</a>
           </div>
         </div>
       </section>
