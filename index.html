@@ -1858,7 +1858,7 @@
       line-height: 1.55;
       margin: 0;
     }
-    /* 대표 사진: 원본 가로·세로 비율 그대로(자르기 없음), 화면 폭의 약 72% 안에서 가운데 정렬.
+    /* 대표 사진은 가운데 정렬하고, 모바일 홈에서는 아래의 가로 프레임에 맞춰 표시합니다.
        교체: A방(관리자) → 설정 → '첫 화면 대표 사진'에서 저장하면 바로 바뀜. 저장 전 기본 사진은 /images/home-victoria-linen.webp */
     .home-photo {
       display: block;
@@ -2624,11 +2624,16 @@
     }
     @media (max-width: 599px) {
       #shopView .home-photo-frame { width: min(72vw, 100%); margin-top: 16px; }
-      #shopView .hero-actions { margin-top: 20px; }
+      #homePhoto { aspect-ratio: 11 / 8; object-fit: cover; object-position: center 78%; }
+      #shopView .hero-actions { width: min(100%, max(280px, 88%)); gap: 12px; margin-top: 20px; }
       #shopView .hero-all-link { padding-inline: 8px; font-size: 12.5px; }
       #shopView .hero-search .search-input { padding-inline: 8px; font-size: 13px; }
       #shopView .product-grid { row-gap: 16px; }
       #shopView .catalog-layout, #shopView .home-panel-row { margin-bottom: 40px; }
+    }
+    @media (max-width: 360px) {
+      #shopView .hero-actions { width: 100%; gap: 6px; }
+      #shopView .hero-all-link, #shopView .hero-search .search-input { padding-inline: 4px; }
     }
 </style>
   <!-- 카카오(다음) 우편번호 서비스 — [주소 검색] 버튼에서 사용. t1.daumcdn.net은 2026년 말 종료 예정이라 t1.kakaocdn.net 주소를 쓴다. -->
