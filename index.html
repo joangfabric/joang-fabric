@@ -2338,7 +2338,7 @@
     #guestAccount { display: flex; gap: inherit; }
     #guestAccount[hidden] { display: none; }
     .guest-account button { min-height: 34px; white-space: nowrap; }
-    .guest-account button:not(.logout-btn) {
+    .guest-account button {
       border: 1px solid var(--shop-line); background: #fff; color: var(--shop-ink);
       border-radius: 7px; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px;
       cursor: pointer;
@@ -2348,10 +2348,14 @@
     .guest-account button.guest-join, .guest-account button.install-home-btn {
       color: var(--shop-accent); border-color: #cbded2;
     }
-    .guest-account button.account-chip {
-      background: var(--shop-accent-bg); color: var(--shop-accent); border-color: var(--shop-accent-border); border-radius: 20px;
+    .guest-account button.account-chip,
+    .guest-account button.store-share,
+    .guest-account button.logout-btn {
+      background: var(--shop-accent-bg); color: var(--shop-accent); border: 1px solid var(--shop-accent-border); border-radius: 20px;
+      text-decoration: none;
     }
-    .guest-account button.install-home-btn:hover, .guest-account button.account-chip:hover { background: var(--shop-accent-bg-hover); }
+    .guest-account button.install-home-btn:hover, .guest-account button.account-chip:hover,
+    .guest-account button.store-share:hover, .guest-account button.logout-btn:hover { background: var(--shop-accent-bg-hover); color: var(--shop-accent); }
     .guest-account .install-home-btn[hidden],
     #menuInstallBtn[hidden], #menuInstallBlock[hidden] { display: none !important; }
     .menu-install-btn > span:first-child { color: var(--shop-accent); font-weight: 800; }
@@ -2376,7 +2380,7 @@
       body > header .header-actions .cart-btn { order: 3; flex: 0 0 auto; }
       body > header .guest-account { order: 5; flex: 0 0 100%; gap: 4px; margin: 4px 0 0; padding: 0; }
       .guest-account button { min-height: 40px; }
-      .guest-account button:not(.logout-btn) { padding-inline: 5px; }
+      .guest-account button { padding-inline: 5px; }
       body > header .shop-jump-links { order: 10; flex: 0 0 100%; padding: 4px 0 0; }
       body > header .staff-header-links { order: 11; flex: 0 0 100%; }
     }
