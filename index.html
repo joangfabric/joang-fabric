@@ -1875,6 +1875,44 @@
       border-radius: 10px;
     }
     .home-photo-frame { width: min(72vw, 440px); max-width: 100%; margin: 16px auto 0; }
+    #shopView {
+      --home-photo-mobile-height: 120px;
+      --home-photo-wide-height: 160px;
+    }
+    #homePhoto { height: var(--home-photo-wide-height); object-fit: cover; object-position: center 75%; }
+    @media (max-width: 767px) {
+      #homePhoto { height: var(--home-photo-mobile-height); }
+    }
+    .home-news { width: min(100%, 440px); margin: 14px auto 0; }
+    .home-news[hidden], .home-news-dots[hidden] { display: none; }
+    .home-news-track {
+      display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory;
+      overscroll-behavior-inline: contain; border-radius: 10px;
+    }
+    .home-news-track::-webkit-scrollbar { display: none; }
+    .home-news-slide { flex: 0 0 100%; min-width: 0; display: flex; scroll-snap-align: start; scroll-snap-stop: always; }
+    .news-card {
+      display: flex; justify-content: space-between; gap: 10px; align-items: center;
+      width: 100%; min-height: 72px; padding: 10px 12px;
+      color: var(--shop-accent-dark); background: var(--shop-accent-bg); border-radius: 10px;
+      font-size: 14px; text-align: left; text-decoration: none;
+    }
+    .news-deep { color: #fff; background: var(--shop-accent-dark); }
+    .news-cream { color: #473e30; background: #f6efe0; }
+    .news-navy { color: #fff; background: #24364e; }
+    .news-card-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+    .news-card-text strong { font-size: 16px; }
+    .news-card img { flex: 0 0 auto; width: clamp(62px, 21vw, 106px); height: 62px; object-fit: cover; border-radius: 6px; }
+    .news-card:focus-visible, .home-news-track:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: -2px; }
+    .home-news-dots { display: flex; justify-content: center; }
+    .home-news-dots button { width: 44px; min-height: 44px; background: transparent; border: 0; cursor: pointer; }
+    .home-news-dots span {
+      display: inline-block; width: 8px; height: 8px; border: 1px solid var(--shop-accent); border-radius: 50%;
+    }
+    .home-news-dots button[aria-current="true"] span { background: var(--shop-accent); }
+    .news-editor-card { min-width: 0; margin: 10px 0; padding: 12px; border: 1px solid var(--shop-accent-border); border-radius: 9px; }
+    .news-editor-card legend { color: var(--shop-accent-dark); font-weight: 700; }
+    .news-editor-preview { width: min(150px, 100%); height: auto; display: block; margin: 6px 0; border-radius: 8px; }
     #homePhotoForm .home-photo { max-width: 240px; height: auto; margin-bottom: 12px; }
     #catalogHeading[hidden] { display: none; }
     .hero-actions {
@@ -2681,7 +2719,6 @@
          검색줄을 히어로 내용 폭 끝까지 채워 검색창을 오른쪽으로 넓히고, 버튼 글씨는 13.5px. */
       #shopView .hero { padding: 24px 18px 28px; }
       #shopView .home-photo-frame { width: min(72vw, 100%); margin-top: 26px; }
-      #homePhoto { aspect-ratio: 11 / 8; object-fit: cover; object-position: center 78%; }
       #shopView .hero-actions { width: 100%; gap: 28px; margin-top: 30px; }
       #shopView .hero-all-link { padding-inline: 8px; font-size: 13.5px; }
       #shopView .hero-search .search-input { padding-inline: 10px; font-size: 12px; text-align: center; }
@@ -3218,6 +3255,10 @@
             <img id="homePhoto" class="home-photo" src="/api/home-photo" alt="조앙원단 대표 사진"
               loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
           </div>
+          <section class="home-news" id="homeNews" aria-label="첫 화면 소식" hidden>
+            <div class="home-news-track" id="homeNewsTrack"></div>
+            <div class="home-news-dots" id="homeNewsDots" aria-label="소식 선택" hidden></div>
+          </section>
         </div>
         <div class="hero-actions">
           <a class="hero-all-link" id="heroAllProducts" href="#catalogResults">↓ 전체 상품 보기</a>
@@ -3963,6 +4004,20 @@
               <p class="admin-note" id="homePhotoStatus" role="status"></p>
             </form>
           </div>
+          <section class="panel" aria-labelledby="homeNewsEditorHeading">
+            <h3 class="panel-title" id="homeNewsEditorHeading">첫 화면 소식 슬라이드 (최대 5장)</h3>
+            <form id="homeNewsEditorForm">
+              <fieldset id="homeNewsEditorFields" class="inquiry-fields" disabled>
+                <div id="homeNewsEditorCards"></div>
+                <div class="product-editor-actions">
+                  <button type="button" class="mini-btn" id="homeNewsAdd">+ 소식 추가</button>
+                  <button type="submit" class="mini-btn">소식 저장</button>
+                </div>
+              </fieldset>
+              <button type="button" class="mini-btn" id="homeNewsReload">저장된 소식 다시 불러오기</button>
+              <p class="admin-note" id="homeNewsEditorStatus" role="status"></p>
+            </form>
+          </section>
           <div class="panel">
             <div class="shop-stats-heading">
               <h3 class="panel-title">방문·가입 통계</h3>
@@ -6580,6 +6635,7 @@
       }).catch(function () {});
     }
     function showAdminGate() {
+      clearHomeNewsEditor();
       promotionDraft = null;
       $('promotionFields').disabled = true;
       clearAdminInquiries();
@@ -6671,7 +6727,11 @@
         loadServerProducts();
       }
       if (panelId === 'panelPromotions' && !promotionDraft) loadPromotionDraft();
-      if (panelId === 'panelSettings') { loadShopStats(); loadStaffRoles(); }
+      if (panelId === 'panelSettings') {
+        loadShopStats();
+        loadStaffRoles();
+        if (homeNewsEditor.revision === null) loadHomeNewsEditor();
+      }
       if (panelId === 'panelCatalogMenu' && !menuDirty) renderCatalogMenu(CATEGORIES);
     }
     /* ---------- 운영방 베스트·세일 ---------- */
@@ -6890,7 +6950,10 @@
       renderAdminProducts();
       loadAdminOrders();
       refreshInquiryCount();
-      if (!$('panelSettings').hidden) loadStaffRoles();
+      if (!$('panelSettings').hidden) {
+        loadStaffRoles();
+        if (homeNewsEditor.revision === null) loadHomeNewsEditor();
+      }
       if (!$('panelInquiries').hidden) loadAdminInquiries();
       if (!$('panelMembers').hidden) loadAdminMembers();
     }
@@ -7033,7 +7096,7 @@
         return productJson({ id: p.id, revision: p.revision });
       }, p.id);
     }
-    async function prepareProductPhoto(file) {
+    async function prepareProductPhoto(file, maxBytes = 400000) {
       var url = URL.createObjectURL(file);
       try {
         var img = new Image();
@@ -7050,7 +7113,7 @@
           context.fillRect(0, 0, canvas.width, canvas.height);
           context.drawImage(img, 0, 0, canvas.width, canvas.height);
           var jpeg = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.84); });
-          if (jpeg && jpeg.size <= 400000) return jpeg;
+          if (jpeg && jpeg.size <= maxBytes) return jpeg;
           side = Math.round(side * 0.72);
         }
       } catch {
@@ -8972,6 +9035,237 @@
       button.addEventListener('click', function () { expanded = !expanded; render(); });
       render();
     }
+    /* ---------- 첫 화면 소식 슬라이드 ---------- */
+    var homeNewsRequest = 0;
+    var homeNewsRevision = null;
+    var homeNewsEditor = { revision: null, cards: [], busy: false };
+    var HOME_NEWS_COLORS = { deep: '딥그린', leaf: '연그린', cream: '크림', navy: '네이비' };
+
+    function homeNewsPhotoUrl(card, revision, admin) {
+      return (admin ? '/api/admin-home-news-photo' : '/api/home-news-photo') +
+        '?id=' + encodeURIComponent(card.id) + '&v=' + encodeURIComponent(revision);
+    }
+    function renderHomeNews(data) {
+      var track = $('homeNewsTrack'), dots = $('homeNewsDots');
+      var cards = data.cards.filter(function (card) { return card.enabled; });
+      var active = track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0;
+      track.innerHTML = cards.map(function (card) {
+        var tone = Object.hasOwn(HOME_NEWS_COLORS, card.tone) ? card.tone : 'leaf';
+        var body = '<span class="news-card-text"><strong>' + esc(card.title) + '</strong>' +
+          (card.subtitle ? '<span>' + esc(card.subtitle) + '</span>' : '') + '</span>' +
+          (card.hasPhoto ? '<img src="' + esc(homeNewsPhotoUrl(card, data.revision, false)) +
+            '" alt="" loading="lazy" onerror="this.hidden=true">' : '');
+        return '<div class="home-news-slide" role="group">' +
+          (card.link ? '<a class="news-card news-' + tone + '" href="' + esc(card.link) + '">' + body + '</a>' :
+            '<div class="news-card news-' + tone + '">' + body + '</div>') + '</div>';
+      }).join('');
+      $('homeNews').hidden = !cards.length;
+      dots.hidden = cards.length < 2;
+      track.tabIndex = cards.length > 1 ? 0 : -1;
+      dots.innerHTML = cards.length < 2 ? '' : cards.map(function (_, index) {
+        return '<button type="button" data-news-slide="' + index + '" aria-label="소식 ' + (index + 1) +
+          ' 보기" aria-current="false"><span aria-hidden="true"></span></button>';
+      }).join('');
+      if (cards.length) goHomeNewsSlide(Math.min(active, cards.length - 1), 'instant');
+    }
+    async function refreshHomeNews() {
+      var version = ++homeNewsRequest;
+      try {
+        var response = await fetch('/api/home-news', { cache: 'no-store' });
+        if (!response.ok) return;
+        var data = await response.json();
+        if (version !== homeNewsRequest || data.revision === homeNewsRevision) return;
+        homeNewsRevision = data.revision;
+        renderHomeNews(data);
+      } catch {}
+    }
+    function syncHomeNewsDots() {
+      var track = $('homeNewsTrack');
+      var index = track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0;
+      $('homeNewsDots').querySelectorAll('button').forEach(function (button, position) {
+        button.setAttribute('aria-current', String(position === index));
+      });
+    }
+    function goHomeNewsSlide(index, behavior) {
+      var track = $('homeNewsTrack');
+      if (index < 0 || index >= track.children.length) return;
+      track.scrollTo({ left: track.clientWidth * index, behavior: behavior ||
+        (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') });
+      syncHomeNewsDots();
+    }
+
+    function clearHomeNewsEditor() {
+      homeNewsEditor.cards.forEach(function (card) {
+        if (card.preview) URL.revokeObjectURL(card.preview);
+      });
+      homeNewsEditor = { revision: null, cards: [], busy: false };
+      $('homeNewsEditorFields').disabled = true;
+      $('homeNewsEditorCards').replaceChildren();
+      $('homeNewsEditorStatus').textContent = '';
+    }
+    function renderHomeNewsEditor() {
+      var state = homeNewsEditor;
+      $('homeNewsEditorCards').innerHTML = state.cards.map(function (card, i) {
+        var photo = card.preview || (card.hasPhoto && !card.removePhoto ? homeNewsPhotoUrl(card, state.revision, true) : '');
+        var colors = Object.entries(HOME_NEWS_COLORS).map(function ([value, title]) {
+          return '<option value="' + value + '"' + (card.tone === value ? ' selected' : '') + '>' + title + '</option>';
+        }).join('');
+        return '<fieldset class="news-editor-card" data-news-id="' + card.id + '"><legend>소식 ' + (i + 1) + '</legend>' +
+          '<div class="field"><label>제목 <input data-news-field="title" required maxlength="70" value="' + esc(card.title) + '"></label></div>' +
+          '<div class="field"><label>보조 문구 <input data-news-field="subtitle" maxlength="110" value="' + esc(card.subtitle) + '"></label></div>' +
+          '<div class="field"><label>이동 링크 <input data-news-field="link" inputmode="url" maxlength="500" placeholder="/?product=… 또는 https://…" value="' + esc(card.link) + '"></label></div>' +
+          '<div class="field"><label>배경색 <select data-news-field="tone">' + colors + '</select></label></div>' +
+          '<label class="check-line"><input type="checkbox" data-news-field="enabled"' + (card.enabled ? ' checked' : '') + '> 노출</label>' +
+          '<div class="field"><label>사진 첨부 <input type="file" accept="image/*" data-news-field="photo"></label></div>' +
+          (photo ? '<img class="news-editor-preview" alt="첨부 사진 미리보기" src="' + esc(photo) + '">' : '') +
+          '<div class="product-editor-actions">' +
+          (photo ? '<button type="button" class="mini-btn" data-news-action="removePhoto">사진 빼기</button>' : '') +
+          '<button type="button" class="mini-btn" data-news-action="up" aria-label="소식 ' + (i + 1) + ' 위로"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="mini-btn" data-news-action="down" aria-label="소식 ' + (i + 1) + ' 아래로"' +
+          (i === state.cards.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '<button type="button" class="mini-btn" data-news-action="remove">카드 빼기</button></div></fieldset>';
+      }).join('');
+      $('homeNewsAdd').disabled = state.cards.length >= 5;
+    }
+    async function loadHomeNewsEditor() {
+      var state = homeNewsEditor;
+      if (state.busy) return;
+      state.busy = true;
+      var status = $('homeNewsEditorStatus');
+      $('homeNewsEditorFields').disabled = true;
+      status.textContent = '소식을 불러오는 중입니다.';
+      try {
+        var response = await fetch('/api/admin-home-news', { cache: 'no-store' });
+        if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (!response.ok) throw new Error('소식을 불러오지 못했습니다. 다시 불러와 주세요.');
+        var data = await response.json();
+        if (state !== homeNewsEditor) return;
+        state.cards.forEach(function (card) { if (card.preview) URL.revokeObjectURL(card.preview); });
+        state.revision = data.revision;
+        state.cards = data.cards;
+        renderHomeNewsEditor();
+        status.textContent = '';
+      } catch (error) {
+        if (state === homeNewsEditor) status.textContent = error.message;
+      } finally {
+        state.busy = false;
+        if (state === homeNewsEditor) $('homeNewsEditorFields').disabled = state.revision === null;
+      }
+    }
+    async function saveHomeNewsEditor(event) {
+      event.preventDefault();
+      var state = homeNewsEditor;
+      if (state.busy || state.revision === null || !event.target.reportValidity()) return;
+      state.busy = true;
+      $('homeNewsEditorFields').disabled = true;
+      var status = $('homeNewsEditorStatus');
+      status.textContent = '소식을 저장하는 중입니다.';
+      try {
+        var form = new FormData();
+        var cards = state.cards.map(function (card) {
+          return { id: card.id, title: card.title, subtitle: card.subtitle, link: card.link, tone: card.tone,
+            enabled: card.enabled, removePhoto: !!card.removePhoto };
+        });
+        form.set('news', JSON.stringify({ revision: state.revision, cards: cards }));
+        for (var card of state.cards) {
+          if (card.file) form.set('photo-' + card.id, await prepareProductPhoto(card.file, 150000), 'photo.jpg');
+        }
+        var response = await fetch('/api/admin-home-news', { method: 'PUT', body: form });
+        if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+        if (response.status === 409) throw new Error('다른 곳에서 이미 저장했습니다. 저장된 소식을 다시 불러와 주세요.');
+        if (response.status === 400) throw new Error('제목·글자 수·링크와 첨부 사진을 확인해 주세요.');
+        if (!response.ok) throw new Error('소식을 저장하지 못했습니다. 다시 시도해 주세요.');
+        var result = await response.json();
+        if (state !== homeNewsEditor) return;
+        state.revision = result.revision;
+        state.cards.forEach(function (card) {
+          card.hasPhoto = !!card.file || (card.hasPhoto && !card.removePhoto);
+          if (card.preview) URL.revokeObjectURL(card.preview);
+          delete card.file;
+          delete card.preview;
+          delete card.removePhoto;
+        });
+        renderHomeNewsEditor();
+        status.textContent = '소식을 저장했습니다.';
+        refreshHomeNews();
+      } catch (error) {
+        if (state === homeNewsEditor) status.textContent = error.message;
+      } finally {
+        state.busy = false;
+        if (state === homeNewsEditor) $('homeNewsEditorFields').disabled = false;
+      }
+    }
+    function setupHomeNews() {
+      var track = $('homeNewsTrack');
+      track.addEventListener('scroll', syncHomeNewsDots, { passive: true });
+      track.addEventListener('keydown', function (event) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || track.children.length < 2) return;
+        event.preventDefault();
+        var index = Math.round(track.scrollLeft / track.clientWidth);
+        goHomeNewsSlide(index + (event.key === 'ArrowLeft' ? -1 : 1));
+      });
+      $('homeNewsDots').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-news-slide]');
+        if (button) goHomeNewsSlide(Number(button.dataset.newsSlide));
+      });
+      $('homeNewsReload').addEventListener('click', function () {
+        if (homeNewsEditor.revision === null || window.confirm('작성 중인 내용은 사라집니다. 저장된 소식을 다시 불러올까요?')) loadHomeNewsEditor();
+      });
+      $('homeNewsAdd').addEventListener('click', function () {
+        if (homeNewsEditor.cards.length >= 5) return;
+        homeNewsEditor.cards.push({ id: crypto.randomUUID(), title: '', subtitle: '', link: '', tone: 'leaf', enabled: true });
+        renderHomeNewsEditor();
+        $('homeNewsEditorCards').lastElementChild.querySelector('[data-news-field="title"]').focus();
+      });
+      $('homeNewsEditorCards').addEventListener('input', function (event) {
+        var input = event.target;
+        var key = input.dataset.newsField;
+        if (!key || key === 'photo') return;
+        var card = homeNewsEditor.cards.find(function (item) { return item.id === input.closest('[data-news-id]').dataset.newsId; });
+        card[key] = key === 'enabled' ? input.checked : input.value;
+      });
+      $('homeNewsEditorCards').addEventListener('change', function (event) {
+        var input = event.target;
+        if (input.dataset.newsField !== 'photo' || !input.files[0]) return;
+        var id = input.closest('[data-news-id]').dataset.newsId;
+        var card = homeNewsEditor.cards.find(function (item) { return item.id === id; });
+        if (card.preview) URL.revokeObjectURL(card.preview);
+        card.file = input.files[0];
+        card.preview = URL.createObjectURL(card.file);
+        card.removePhoto = false;
+        renderHomeNewsEditor();
+        $('homeNewsEditorCards').querySelector('[data-news-id="' + id + '"] [data-news-field="photo"]').focus({ preventScroll: true });
+      });
+      $('homeNewsEditorCards').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-news-action]');
+        if (!button) return;
+        var cards = homeNewsEditor.cards;
+        var id = button.closest('[data-news-id]').dataset.newsId;
+        var index = cards.findIndex(function (card) { return card.id === id; });
+        var card = cards[index];
+        var action = button.dataset.newsAction;
+        if (action === 'up' || action === 'down') {
+          var target = index + (action === 'up' ? -1 : 1);
+          cards.splice(index, 1);
+          cards.splice(target, 0, card);
+        } else {
+          if (card.preview) URL.revokeObjectURL(card.preview);
+          if (action === 'remove') cards.splice(index, 1);
+          else {
+            card.removePhoto = true;
+            delete card.file;
+            delete card.preview;
+          }
+        }
+        renderHomeNewsEditor();
+        var row = $('homeNewsEditorCards').querySelector('[data-news-id="' + id + '"]');
+        (row?.querySelector('[data-news-action="' + action + '"]:not([disabled])') ||
+          row?.querySelector('[data-news-field="title"]') || $('homeNewsAdd')).focus({ preventScroll: true });
+      });
+      $('homeNewsEditorForm').addEventListener('submit', saveHomeNewsEditor);
+      refreshHomeNews();
+    }
+
     function setupHomePhotoEditor() {
       var form = $('homePhotoForm');
       var input = $('homePhotoFile');
@@ -9034,6 +9328,7 @@
 
     function init() {
       setupHomePhotoEditor();
+      setupHomeNews();
       setupInquiries();
       setupAdminMemberControls();
       setupProductFeedback();
@@ -9118,7 +9413,10 @@
         checkMemberSession();
         loadServerProducts();
         refreshStaff();
-        if (!$('shopView').hidden) refreshHomeNotice();
+        if (!$('shopView').hidden) {
+          refreshHomeNotice();
+          refreshHomeNews();
+        }
       }
     });
     window.setInterval(function () {
@@ -9128,7 +9426,10 @@
         loadServerProducts();
         refreshInquiryCount();
         if (!$('staffHeaderLinks').hidden || !$('staffView').hidden) refreshStaff();
-        if (!$('shopView').hidden) refreshHomeNotice();
+        if (!$('shopView').hidden) {
+          refreshHomeNotice();
+          refreshHomeNews();
+        }
       }
     }, 30000);
     window.addEventListener('pagehide', function () {
@@ -9159,6 +9460,7 @@
       if (!$('adminView').hidden) openAdmin();
       refreshStaff();
       refreshHomeNotice();
+      refreshHomeNews();
     });
 
     Object.assign(window, {

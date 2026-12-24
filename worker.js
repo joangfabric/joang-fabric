@@ -1713,6 +1713,110 @@ async function shopHomePhoto(request, env) {
   }
 }
 
+/* ---------- 첫 화면 소식 슬라이드 ---------- */
+const HOME_NEWS_LIMIT = 5;
+const HOME_NEWS_PHOTO_BYTES = 150000;
+const HOME_NEWS_TONES = ['deep', 'leaf', 'cream', 'navy'];
+const HOME_NEWS_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
+function homeNewsLink(value, origin) {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  if (!value.trim()) return '';
+  try {
+    const text = value.trim();
+    const url = new URL(text, origin);
+    if (url.username || url.password) return null;
+    if (/^[/#?]/.test(text) && url.origin === origin) return url.pathname + url.search + url.hash;
+    if (/^https:\/\//i.test(text) && url.protocol === 'https:') return url.href;
+  } catch {}
+  return null;
+}
+
+async function saveHomeNews(request, db) {
+  const invalid = () => json({ ok: false, error: 'invalid_home_news' }, 400);
+  const conflict = () => json({ ok: false, error: 'home_news_changed' }, 409);
+  if (Number(request.headers.get('Content-Length')) > HOME_NEWS_LIMIT * HOME_NEWS_PHOTO_BYTES + 16000 ||
+      !request.headers.get('Content-Type')?.startsWith('multipart/form-data;')) return invalid();
+
+  let data, form;
+  try {
+    form = await request.formData();
+    const fields = form.get('news');
+    if (typeof fields !== 'string' || fields.length > 12000) return invalid();
+    data = JSON.parse(fields);
+  } catch {
+    return invalid();
+  }
+  if (!Number.isSafeInteger(data?.revision) || data.revision < 0 ||
+      !Array.isArray(data.cards) || data.cards.length > HOME_NEWS_LIMIT) return invalid();
+
+  const settings = await db.prepare('SELECT revision, body FROM home_news_settings WHERE id = 1').first();
+  if (data.revision !== settings.revision) return conflict();
+  const previous = new Map(JSON.parse(settings.body).map((card) => [card.id, card]));
+  const cards = [];
+  const seen = new Set();
+  const origin = new URL(request.url).origin;
+  for (const card of data.cards) {
+    const id = card?.id;
+    const title = inquiryText(card?.title, 70);
+    const subtitle = inquiryText(card?.subtitle, 110);
+    const link = homeNewsLink(card?.link, origin);
+    if (typeof id !== 'string' || !HOME_NEWS_ID.test(id) || seen.has(id) || !title ||
+        typeof card.subtitle !== 'string' || card.subtitle.length > 110 ||
+        link === null || !HOME_NEWS_TONES.includes(card.tone) || typeof card.enabled !== 'boolean' ||
+        typeof card.removePhoto !== 'boolean') return invalid();
+    seen.add(id);
+
+    let photo = card.removePhoto ? null : previous.get(id)?.photo || null;
+    const file = form.get('photo-' + id);
+    if (file !== null) {
+      if (typeof file === 'string' || file.type !== 'image/jpeg' || file.size < 4 ||
+          file.size > HOME_NEWS_PHOTO_BYTES) return invalid();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) return invalid();
+      photo = bytesToBase64(bytes);
+    }
+    cards.push({ id, title, subtitle, link, tone: card.tone, enabled: card.enabled, photo });
+  }
+  const result = await db.prepare('UPDATE home_news_settings SET body = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
+    .bind(JSON.stringify(cards), data.revision).run();
+  return result.meta.changes ? json({ ok: true, revision: data.revision + 1 }) : conflict();
+}
+
+async function homeNews(request, env, admin, photoOnly) {
+  if (request.method !== 'GET' && !(admin && !photoOnly && request.method === 'PUT')) return json({ ok: false }, 405);
+  if (admin && (!sameOrigin(request) || !await isAdmin(request, env))) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  try {
+    if (request.method === 'PUT') return await saveHomeNews(request, db);
+    if (photoOnly) {
+      const params = new URL(request.url).searchParams;
+      const id = params.get('id') || '';
+      const revision = Number(params.get('v'));
+      if (!HOME_NEWS_ID.test(id) || !Number.isSafeInteger(revision) || revision < 0) return json({ ok: false }, 404);
+      const row = await db.prepare(
+        "SELECT json_extract(c.value, '$.photo') AS photo FROM home_news_settings s, json_each(s.body) c " +
+        "WHERE s.id = 1 AND s.revision = ? AND json_extract(c.value, '$.id') = ? " +
+        "AND (? = 1 OR json_extract(c.value, '$.enabled') = 1)"
+      ).bind(revision, id, Number(admin)).first();
+      return row?.photo ? new Response(base64ToBytes(row.photo), {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+      }) : json({ ok: false }, 404);
+    }
+
+    const { results } = await db.prepare(
+      "SELECT s.revision, json_remove(c.value, '$.photo') AS card, json_extract(c.value, '$.photo') IS NOT NULL AS hasPhoto " +
+      "FROM home_news_settings s LEFT JOIN json_each(s.body) c ON (? = 1 OR json_extract(c.value, '$.enabled') = 1) " +
+      'WHERE s.id = 1 ORDER BY c.key'
+    ).bind(Number(admin)).all();
+    return json({ ok: true, revision: results[0]?.revision ?? 0, cards: results.filter((row) => row.card).map((row) => ({
+      ...JSON.parse(row.card), hasPhoto: Boolean(row.hasPhoto)
+    })) });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 const PUBLIC_SHOP_ORIGIN = 'https://joang-fabric.soo105562.workers.dev';
 
 function publicProductUrl(origin, id) {
@@ -2002,6 +2106,8 @@ export default {
     if (path === '/api/catalog-products') return catalogProducts(request, env);
     if (path === '/api/catalog-menu') return catalogMenu(request, env);
     if (path === '/api/home-photo') return shopHomePhoto(request, env);
+    if (path === '/api/home-news' || path === '/api/home-news-photo') return homeNews(request, env, false, path.endsWith('-photo'));
+    if (path === '/api/admin-home-news' || path === '/api/admin-home-news-photo') return homeNews(request, env, true, path.endsWith('-photo'));
 
     /* ---------- 회원 인증 ---------- */
     if (path === '/api/auth/me') {

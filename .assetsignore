@@ -26,3 +26,4 @@ product-feedback-schema.sql
 admin-member-controls-schema.sql
 member-favorites-schema.sql
 storefront-promotions-schema.sql
+home-news-schema.sql
