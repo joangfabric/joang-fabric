@@ -2479,6 +2479,13 @@
     #shopView .card-price-row { flex-wrap: wrap; column-gap: 5px; row-gap: 0; margin-bottom: 0; }
     #shopView .card-price, #shopView .card-unit { white-space: nowrap; }
     #detailModal .modal-header { gap: 6px; }
+    .detail-admin-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .detail-admin-actions .mini-btn {
+      display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
+      padding: 6px 10px; color: var(--shop-accent); background: var(--shop-accent-bg);
+      border: 1px solid var(--shop-accent-border); text-decoration: none; font-size: 13px;
+    }
+    .detail-admin-actions .mini-btn:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
     body:has(#detailModal.active) #shopBackToTop { display: none; }
     .detail-share { display: grid; place-items: center; flex: 0 0 40px; height: 40px;
       border: 0; border-radius: 8px; background: #f0f7f2; color: var(--shop-accent); cursor: pointer; }
@@ -5002,6 +5009,27 @@
       return typeof product.youtube_short_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(product.youtube_short_id)
         ? 'https://www.youtube.com/shorts/' + product.youtube_short_id : '';
     }
+    var detailAdminRequest = 0;
+    async function refreshDetailAdmin() {
+      var id = openProductId;
+      if (!id) return;
+      var version = ++detailAdminRequest;
+      var authorized = await fetch('/api/admin-session', { cache: 'no-store' }).then(function (res) {
+        return res.ok;
+      }).catch(function () { return false; });
+      if (version !== detailAdminRequest || openProductId !== id) return;
+      if (!authorized) {
+        $('detailAdminActions')?.remove();
+        return;
+      }
+      var product = products.find(function (p) { return p.id === id; });
+      if (!product || $('detailAdminActions')) return;
+      $('detailBody').insertAdjacentHTML('afterbegin',
+        '<div class="detail-admin-actions" id="detailAdminActions" role="group" aria-label="상품 운영">' +
+        '<a class="mini-btn" href="#admin?edit=' + encodeURIComponent(id) + '">이 상품 수정</a>' +
+        '<button type="button" class="mini-btn" data-detail-stock>' +
+        (product.soldOut ? '판매 재개' : '품절 처리') + '</button></div>');
+    }
     function openDetail(productId) {
       var p = products.find(function (x) { return x.id === productId; });
       if (!p) return;
@@ -5049,6 +5077,7 @@
         cartIconSvg() + '<span>담기</span></button><button type="button" class="member-link" data-detail-cart hidden>장바구니 보기</button></div>' +
         '<p class="product-feedback-meta detail-purchase-status" id="detailPurchaseStatus" role="status"></p>';
       $('detailModal').classList.add('active');
+      refreshDetailAdmin();
       $('detailBody').scrollTop = 0;
       loadProductReviews();
     }
@@ -5284,6 +5313,8 @@
       }
       closeFeedbackForm();
       openProductId = null;
+      detailAdminRequest++;
+      $('detailAdminActions')?.remove();
       $('detailModal').classList.remove('active');
     }
     function openSharedProduct() {
@@ -5366,6 +5397,18 @@
         if (button.dataset.relatedProduct) openDetail(button.dataset.relatedProduct);
         else showDetailImage(button.dataset.photoIndex === undefined
           ? detailImageIndex + Number(button.dataset.photoStep) : Number(button.dataset.photoIndex));
+      });
+      body.addEventListener('click', async function (event) {
+        var button = event.target.closest('button[data-detail-stock]');
+        if (!button || button.disabled || productSaving) return;
+        var product = products.find(function (p) { return p.id === openProductId; });
+        if (!product) return;
+        button.disabled = true;
+        await saveCatalogStock(product);
+        if (openProductId === product.id && button.isConnected) {
+          button.disabled = false;
+          refreshDetailAdmin();
+        }
       });
       $('detailFoot').addEventListener('click', function (event) {
         var button = event.target.closest('button');
@@ -6527,8 +6570,9 @@
     function openAdmin() {
       showView('adminView');
       showAdminGate();
-      fetch('/api/admin-session').then(function (res) {
-        if (res.ok) showAdminMain();
+      var destination = location.hash;
+      fetch('/api/admin-session', { cache: 'no-store' }).then(function (res) {
+        if (res.ok && !$('adminView').hidden && location.hash === destination) showAdminMain();
       }).catch(function () {});
     }
     function showAdminGate() {
@@ -6552,6 +6596,24 @@
       $('adminMain').hidden = false;
       renderAdmin();
       if (!$('panelPromotions').hidden) loadPromotionDraft();
+      openRequestedProductEditor();
+    }
+    async function openRequestedProductEditor() {
+      var destination = location.hash;
+      if (!destination.startsWith('#admin?')) return;
+      var id = new URLSearchParams(destination.slice(7)).get('edit');
+      if (!id) return;
+      adminTab('panelProducts', document.querySelector('.admin-tab[data-panel="panelProducts"]'));
+      resetProductEditor();
+      var ready = await loadServerProducts();
+      if (location.hash !== destination || $('adminView').hidden || $('adminMain').hidden || $('panelProducts').hidden) return;
+      if (!ready) {
+        $('productStatus').textContent = '상품 목록을 불러오지 못했습니다. 이 페이지를 새로고침해 주세요.';
+        return;
+      }
+      var product = products.find(function (p) { return p.id === id; });
+      if (product) openCatalogProductEditor(product);
+      else $('productStatus').textContent = '해당 상품을 찾을 수 없습니다. 상품 목록을 확인해 주세요.';
     }
     function adminLogin(ev) {
       if (ev) ev.preventDefault();
@@ -6868,7 +6930,9 @@
     }
     function editCatalogProduct(button) {
       var p = productInRow(button);
-      if (!p || !catalogReady) return;
+      if (p && catalogReady) openCatalogProductEditor(p);
+    }
+    function openCatalogProductEditor(p) {
       resetProductEditor();
       editingProduct = p;
       var fields = { npCode: p.code, npName: p.name, npPrice: p.price, npUnit: p.unit, npPriceUnit: customUnitLabel(p),
@@ -6951,10 +7015,12 @@
     }
     function toggleCatalogSoldOut(button) {
       var p = productInRow(button);
-      if (!p) return;
-      writeCatalogProduct('PATCH', function () {
-        return productJson({ id: p.id, revision: p.revision, soldOut: !p.soldOut });
-      }, p.id);
+      if (p) saveCatalogStock(p);
+    }
+    function saveCatalogStock(product) {
+      return writeCatalogProduct('PATCH', function () {
+        return productJson({ id: product.id, revision: product.revision, soldOut: !product.soldOut });
+      }, product.id, { success: product.soldOut ? '판매를 재개했습니다.' : '품절로 변경했습니다.' });
     }
     function removeProduct(button) {
       var p = productInRow(button);
@@ -8857,7 +8923,7 @@
 
     /* ---------- 시작 ---------- */
     function handleHash() {
-      if (location.hash === '#admin') openAdmin();
+      if (location.hash === '#admin' || location.hash.startsWith('#admin?')) openAdmin();
       else if (location.hash === '#my-orders') openMyPage();
       else if (/^#staff(?:\?.*)?$/.test(location.hash)) {
         var focus = '';
@@ -8866,7 +8932,7 @@
         showView('staffView');
         refreshStaff();
       } else if (location.hash === '#policySection') goSection('policySection');
-      else if (!$('myOrdersView').hidden || !$('staffView').hidden) goShop();
+      else if (!$('myOrdersView').hidden || !$('staffView').hidden || !$('adminView').hidden) goShop();
     }
     /* 푸시 알림 클릭: 열려 있는 창에 포커스를 주거나 새 창으로 열면서 해당 B방 목록을 펌칩니다. */
     function focusStaffFromPush(kind) {
@@ -9044,6 +9110,7 @@
     window.addEventListener('hashchange', handleHash);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
+        refreshDetailAdmin();
         checkMemberSession();
         loadServerProducts();
         refreshStaff();
@@ -9052,6 +9119,7 @@
     });
     window.setInterval(function () {
       if (!document.hidden) {
+        if ($('detailAdminActions')) refreshDetailAdmin();
         checkMemberSession();
         loadServerProducts();
         refreshInquiryCount();
@@ -9060,6 +9128,8 @@
       }
     }, 30000);
     window.addEventListener('pagehide', function () {
+      detailAdminRequest++;
+      $('detailAdminActions')?.remove();
       if (!$('myOrdersView').hidden) {
         clearMemberOrders();
         clearMemberInquiries();
@@ -9070,6 +9140,7 @@
     });
     window.addEventListener('pageshow', function (event) {
       if (!event.persisted) return;
+      refreshDetailAdmin();
       recordShopVisit();
       if (!$('myOrdersView').hidden) {
         loadSession().then(function () {
