@@ -2602,7 +2602,6 @@
       #shopView .card-price-row .card-price { font-size: 12px; }
       #shopView .card-price-row .card-unit { font-size: 9.5px; }
     }
-    .catalog-progress { text-align: center; color: var(--shop-muted); font-size: .88rem; margin: 12px 0 0; }
     .detail-video {
       display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px;
       margin-bottom: 10px; border: 1px solid var(--shop-line); border-radius: 8px;
@@ -3211,7 +3210,6 @@
 
       <p class="admin-note" id="catalogAvailability" role="status" hidden></p>
       <div id="productGrid" class="product-grid"></div>
-      <p class="catalog-progress" id="catalogProgress" role="status" hidden></p>
       <button type="button" class="btn-secondary list-more" id="productMore" aria-controls="productGrid" hidden>상품 더보기</button>
       <div id="emptyState" class="empty-state" hidden></div>
 
@@ -4706,9 +4704,6 @@
       var button = $('productMore');
       var shown = Math.min(total, productLimit);
       var remaining = total - shown;
-      var progress = $('catalogProgress');
-      progress.hidden = total === 0;
-      progress.textContent = total ? '총 ' + num(total) + '개 중 ' + num(shown) + '개 표시' : '';
       button.hidden = remaining === 0;
       if (remaining) button.textContent = '상품 더보기 (+' + Math.min(remaining, PRODUCTS_PER_PAGE) + '개)';
     }
