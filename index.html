@@ -1876,30 +1876,41 @@
     }
     .home-photo-frame { width: min(72vw, 440px); max-width: 100%; margin: 16px auto 0; }
     #shopView {
-      --home-photo-mobile-height: 120px;
+      --home-photo-mobile-height: 140px;
       --home-photo-wide-height: 160px;
     }
-    #homePhoto { height: var(--home-photo-wide-height); object-fit: cover; object-position: center 75%; }
+    /* 대표 사진은 원본 비율 그대로 줄여서 잘리지 않게(object-fit: contain) 보여 주고, 남는 좌우 여백은 페이지 흰 배경에 자연스럽게 녹아들게 합니다. */
+    #homePhoto { height: var(--home-photo-wide-height); object-fit: contain; object-position: center; background: transparent; }
     @media (max-width: 767px) {
       #homePhoto { height: var(--home-photo-mobile-height); }
     }
     .home-news { width: min(100%, 440px); margin: 14px auto 0; }
-    .home-news[hidden], .home-news-dots[hidden] { display: none; }
+    .home-news[hidden], .home-news-track[hidden], .home-news-dots[hidden], .home-news-toggle[hidden] { display: none; }
+    .home-news-bar { display: flex; justify-content: flex-end; }
+    .home-news-toggle {
+      display: inline-flex; align-items: center; min-height: 34px; padding: 2px 5px;
+      border: 0; background: transparent; color: var(--shop-muted); font: inherit; font-size: 12px; cursor: pointer;
+    }
+    .home-news-toggle:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
+    .home-news.collapsed .home-news-track, .home-news.collapsed .home-news-dots { display: none; }
     .home-news-track {
       display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory;
       overscroll-behavior-inline: contain; border-radius: 10px;
     }
     .home-news-track::-webkit-scrollbar { display: none; }
     .home-news-slide { flex: 0 0 100%; min-width: 0; display: flex; scroll-snap-align: start; scroll-snap-stop: always; }
+    /* 기본(연그린) 카드는 상단 헤더 알약·`.list-more`와 같은 토큰(#f0f7f2 / #146650 / #cbded2)을 씁니다. */
     .news-card {
       display: flex; justify-content: space-between; gap: 10px; align-items: center;
       width: 100%; min-height: 72px; padding: 10px 12px;
-      color: var(--shop-accent-dark); background: var(--shop-accent-bg); border-radius: 10px;
+      color: var(--shop-accent); background: var(--shop-accent-bg);
+      border: 1px solid var(--shop-accent-border); border-radius: 10px;
       font-size: 14px; text-align: left; text-decoration: none;
     }
-    .news-deep { color: #fff; background: var(--shop-accent-dark); }
-    .news-cream { color: #473e30; background: #f6efe0; }
-    .news-navy { color: #fff; background: #24364e; }
+    .news-leaf { color: var(--shop-accent); background: var(--shop-accent-bg); border-color: var(--shop-accent-border); }
+    .news-deep { color: #fff; background: var(--shop-accent-dark); border-color: var(--shop-accent-dark); }
+    .news-cream { color: #473e30; background: #f6efe0; border-color: #eadfc6; }
+    .news-navy { color: #fff; background: #24364e; border-color: #24364e; }
     .news-card-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
     .news-card-text strong { font-size: 16px; }
     .news-card img { flex: 0 0 auto; width: clamp(62px, 21vw, 106px); height: 62px; object-fit: cover; border-radius: 6px; }
@@ -3256,6 +3267,9 @@
               loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/images/home-victoria-linen.webp'">
           </div>
           <section class="home-news" id="homeNews" aria-label="첫 화면 소식" hidden>
+            <div class="home-news-bar">
+              <button type="button" class="home-news-toggle" id="homeNewsToggle" aria-expanded="true" aria-controls="homeNewsTrack" hidden>접기 ▲</button>
+            </div>
             <div class="home-news-track" id="homeNewsTrack"></div>
             <div class="home-news-dots" id="homeNewsDots" aria-label="소식 선택" hidden></div>
           </section>
@@ -9039,7 +9053,7 @@
     var homeNewsRequest = 0;
     var homeNewsRevision = null;
     var homeNewsEditor = { revision: null, cards: [], busy: false };
-    var HOME_NEWS_COLORS = { deep: '딥그린', leaf: '연그린', cream: '크림', navy: '네이비' };
+    var HOME_NEWS_COLORS = { leaf: '연그린(기본)', deep: '딥그린', cream: '크림', navy: '네이비' };
 
     function homeNewsPhotoUrl(card, revision, admin) {
       return (admin ? '/api/admin-home-news-photo' : '/api/home-news-photo') +
@@ -9060,12 +9074,12 @@
             '<div class="news-card news-' + tone + '">' + body + '</div>') + '</div>';
       }).join('');
       $('homeNews').hidden = !cards.length;
-      dots.hidden = cards.length < 2;
       track.tabIndex = cards.length > 1 ? 0 : -1;
       dots.innerHTML = cards.length < 2 ? '' : cards.map(function (_, index) {
         return '<button type="button" data-news-slide="' + index + '" aria-label="소식 ' + (index + 1) +
           ' 보기" aria-current="false"><span aria-hidden="true"></span></button>';
       }).join('');
+      syncHomeNewsToggle();
       if (cards.length) goHomeNewsSlide(Math.min(active, cards.length - 1), 'instant');
     }
     async function refreshHomeNews() {
@@ -9092,6 +9106,20 @@
       track.scrollTo({ left: track.clientWidth * index, behavior: behavior ||
         (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') });
       syncHomeNewsDots();
+    }
+    /* 소식 접기/펴기: 카드가 1장 이상일 때만 '접기 ▲'/'소식 보기 ▼' 버튼을 보여 주고, 접으면 카드·점을 숨깁니다. */
+    var homeNewsCollapsed = false;
+    function syncHomeNewsToggle() {
+      var section = $('homeNews'), track = $('homeNewsTrack'), dots = $('homeNewsDots'), toggle = $('homeNewsToggle');
+      var hasCards = track.children.length > 0 && !section.hidden;
+      var collapsed = homeNewsCollapsed && hasCards;
+      section.classList.toggle('collapsed', collapsed);
+      track.hidden = collapsed;
+      dots.hidden = collapsed || track.children.length < 2;
+      if (!toggle) return;
+      toggle.hidden = !hasCards;
+      toggle.textContent = collapsed ? '소식 보기 ▼' : '접기 ▲';
+      toggle.setAttribute('aria-expanded', String(!collapsed));
     }
 
     function clearHomeNewsEditor() {
@@ -9207,6 +9235,11 @@
       $('homeNewsDots').addEventListener('click', function (event) {
         var button = event.target.closest('[data-news-slide]');
         if (button) goHomeNewsSlide(Number(button.dataset.newsSlide));
+      });
+      $('homeNewsToggle').addEventListener('click', function () {
+        homeNewsCollapsed = !homeNewsCollapsed;
+        syncHomeNewsToggle();
+        if (!homeNewsCollapsed) syncHomeNewsDots();
       });
       $('homeNewsReload').addEventListener('click', function () {
         if (homeNewsEditor.revision === null || window.confirm('작성 중인 내용은 사라집니다. 저장된 소식을 다시 불러올까요?')) loadHomeNewsEditor();
