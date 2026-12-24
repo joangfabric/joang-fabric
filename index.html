@@ -2510,6 +2510,33 @@
       border: 1px solid var(--shop-line); border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
     .detail-related img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin-bottom: 5px; }
     .detail-related strong { display: block; margin-top: 4px; }
+    .detail-related h3, .detail-related strong { color: var(--shop-accent); }
+    .detail-related button { min-height: 44px; }
+    .detail-related button:hover { border-color: var(--shop-accent); }
+    .detail-related button:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
+    .product-editor-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .product-editor-actions .mini-btn, .photo-make-cover {
+      min-width: 44px; min-height: 44px; color: var(--shop-accent); font-size: 13px;
+    }
+    .product-photo-list {
+      list-style: none; margin: 8px 0; padding: 0;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); gap: 8px;
+    }
+    .product-photo-list li { padding: 6px; border: 1px solid var(--shop-line); border-radius: 8px; }
+    .product-photo-list li:first-child { border-color: var(--shop-accent); }
+    .product-photo-list img {
+      display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #f6f7f6; border-radius: 6px;
+    }
+    .product-photo-list strong { display: block; padding: 4px 0; color: var(--shop-accent); font-size: 13px; }
+    .photo-make-cover { width: 100%; margin-top: 4px; }
+    .product-related-list { list-style: none; margin: 8px 0; padding: 0; }
+    .product-related-list li {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 0; border-top: 1px solid var(--shop-line); font-size: 14px;
+    }
+    #relatedSearch, #relatedMatches { min-height: 44px; }
+    #productPhotoStatus, #relatedEditorStatus { color: var(--shop-accent); font-size: 14px; }
+
     #authModal { z-index: 1001; }
     #logoutDialog {
       inset: 0; margin: auto; width: min(380px, calc(100% - 32px)); border: 0; color: var(--shop-ink);
@@ -3794,13 +3821,33 @@
                     aria-describedby="npShortsHint" placeholder="https://www.youtube.com/shorts/…">
                   <p class="admin-note" id="npShortsHint">유튜브에서 복사한 링크를 붙여 넣으세요. 링크를 지우고 저장하면 상품 상세에서 버튼이 사라집니다.</p>
                 </div>
-                <div class="field"><label for="npRelated">함께 쓰기 좋은 상품</label><textarea id="npRelated" rows="3" maxlength="2000" placeholder="상품 링크 또는 상품번호를 한 줄에 하나씩"></textarea>
-                  <p class="admin-note">최대 6개를 넣을 수 있어요. 상품번호가 같은 상품은 공유 아이콘으로 복사한 링크를 붙여 주세요.</p>
+                <div class="field">
+                  <label for="relatedSearch">연관 상품 검색</label>
+                  <input type="search" id="relatedSearch" placeholder="상품번호 또는 상품명" autocomplete="off">
+                  <label for="relatedMatches">검색 결과</label>
+                  <select id="relatedMatches"><option value="">상품번호나 상품명을 입력하세요</option></select>
+                  <div class="product-editor-actions"><button type="button" class="mini-btn" id="addRelatedProduct" disabled>선택한 상품 추가</button></div>
+                  <p class="admin-note">최대 6개까지 지정할 수 있습니다. 지정한 상품이 먼저 보이고 비슷한 원단이 빈자리를 채웁니다.</p>
+                  <ol class="product-related-list" id="relatedSelected" aria-label="지정한 연관 상품"></ol>
+                  <div class="product-editor-actions">
+                    <button type="button" class="mini-btn" id="saveRelatedProducts" hidden>연관 상품 저장</button>
+                    <button type="button" class="mini-btn" id="cancelRelatedProducts" disabled>취소</button>
+                  </div>
+                  <p id="relatedEditorStatus" role="status"></p>
                 </div>
                 <div class="field"><label for="npStock">재고 안내</label><input type="text" id="npStock" maxlength="400"></div>
                 <div class="field"><label for="npColors">색상 (한 줄에 하나)</label><textarea id="npColors" rows="3" placeholder="검정&#10;아이보리"></textarea></div>
                 <div class="field"><label for="npPriceNote">가격 안내</label><input type="text" id="npPriceNote" maxlength="400"></div>
                 <div class="field"><label for="npShippingNote">배송 안내</label><input type="text" id="npShippingNote" maxlength="400"></div>
+                <section class="field" id="productPhotoOrder" aria-labelledby="productPhotoHeading" hidden>
+                  <h3 id="productPhotoHeading">등록된 사진 순서</h3>
+                  <ol class="product-photo-list" id="productPhotoList"></ol>
+                  <div class="product-editor-actions">
+                    <button type="button" class="mini-btn" id="savePhotoOrder" disabled>순서 저장</button>
+                    <button type="button" class="mini-btn" id="cancelPhotoOrder" disabled>취소</button>
+                  </div>
+                  <p id="productPhotoStatus" tabindex="-1" role="status"></p>
+                </section>
                 <div class="field"><label for="npImages">사진 주소 (한 줄에 하나)</label><textarea id="npImages" rows="4" placeholder="images/U200.jpg 또는 https://…"></textarea></div>
                 <div class="field"><label for="npFiles">사진 파일 올리기</label><input type="file" id="npFiles" accept="image/*" multiple>
                   <p class="admin-note">한 번에 8장까지 선택할 수 있습니다. 기존 사진과 합쳐 최대 24장이며, 저장 순서의 첫 사진이 대표 사진입니다.</p>
@@ -4373,6 +4420,7 @@
         var prior = previous.find(function (p) { return p.id === id; });
         if (!next) closeDetail();
         else if (next.revision !== prior?.revision || JSON.stringify(next.storefrontSale) !== JSON.stringify(prior?.storefrontSale)) openDetail(id);
+        else $('detailRelated').innerHTML = relatedProductsHtml(next);
       }
       if (changed) {
         showToast('상품 가격이나 판매 상태가 바뀌었습니다. 장바구니를 확인해 주세요.');
@@ -4896,12 +4944,42 @@
       if (compact === baseCompact + '(색상' + (p.colors || []).length + '종동일)') return '';
       return note;
     }
+    var RELATED_KEYWORDS = [
+      /트위드|tweed/i, /린넨|린네|리넨|린넬|라미|선염마|퓨어마|linen/i, /골덴|코듀로이|corduroy/i,
+      /다이마루|쭈리|저지|싱글니트/i, /패딩|누빔|퀼팅/i, /데님|청지|진청/i, /레더|가죽/i,
+      /캐시미어|cashmere/i, /오간자|오간디/i, /벨벳|벨로아/i, /레이스|펀칭/i, /알파카|alpaca/i, /단추|버튼/i
+    ];
     function relatedProductsHtml(product) {
-      var related = (product.related_ids || []).map(function (id) {
-        return products.find(function (entry) { return entry.id === id && !entry.soldOut; });
-      }).filter(Boolean);
-      if (!related.length) return '';
-      return '<section class="detail-related"><h3>함께 쓰기 좋은 상품</h3><div>' + related.map(function (entry) {
+      var available = products.filter(function (p) { return p.id !== product.id && !p.soldOut; });
+      var byId = new Map(available.map(function (p) { return [p.id, p]; }));
+      var manual = Array.from(new Set(product.related_ids || [])).map(function (id) { return byId.get(id); }).filter(Boolean);
+      if (manual.length < 6) {
+        var used = new Set(manual.map(function (p) { return p.id; }));
+        var sourceText = [product.name, product.category_path, product.material].join(' ');
+        var keywords = RELATED_KEYWORDS.filter(function (pattern) { return pattern.test(sourceText); });
+        var sourcePath = String(product.category_path || '').trim();
+        var sourceType = sourcePath.split('>')[0].trim();
+        var fabricTags = ['wool', 'handmade', 'cotton', 'corduroy', 'knit'].filter(function (tag) {
+          return (product.cats || []).includes(tag);
+        });
+        var candidates = available.filter(function (p) { return !used.has(p.id); }).map(function (p) {
+          var path = String(p.category_path || '').trim();
+          var text = [p.name, path, p.material].join(' ');
+          var samePath = sourcePath && sourcePath === path && path.includes('>');
+          var sameType = !sourceType || !path || sourceType === path.split('>')[0].trim();
+          var similarity = sameType ? keywords.reduce(function (score, pattern) {
+            if (pattern.test(p.name || '')) return score + 9;
+            return score + (pattern.test(text) ? 4 : 0);
+          }, 0) : 0;
+          var sharedCategory = sameType && fabricTags.some(function (tag) { return (p.cats || []).includes(tag); });
+          return { product: p, score: Number(Boolean(samePath)) * 3 + similarity + Number(sharedCategory) };
+        }).filter(function (entry) { return entry.score > 0; }).sort(function (a, b) {
+          return b.score - a.score || compareProducts(a.product, b.product);
+        });
+        manual = manual.concat(candidates.slice(0, 6 - manual.length).map(function (entry) { return entry.product; }));
+      }
+      if (!manual.length) return '';
+      return '<section class="detail-related"><h3>함께 보면 좋은 상품</h3><div>' + manual.slice(0, 6).map(function (entry) {
         return '<button type="button" data-related-product="' + esc(entry.id) + '">' +
           '<img src="' + esc(productImages(entry)[0]) + '" loading="lazy" alt="">' + esc(itemTitle(entry, true)) +
           '<strong>' + esc(priceUnitLabel(entry)) + ' ' + num(optionPrice(entry)) + '원</strong></button>';
@@ -4950,7 +5028,8 @@
         '<div class="detail-sub">재고: ' + esc(p.stock_note || '수량 표기 없음') + '</div>' +
         '<div class="detail-sub">배송: ' + esc(p.shipping_note || '기본 택배 3,500원 / 도서산간 6,500원') + '</div>' +
         (note ? '<div class="detail-sub">가격 안내: ' + esc(note) + '</div>' : '') +
-        relatedProductsHtml(p) + '<section class="product-feedback" id="productFeedback" aria-labelledby="productFeedbackHeading">' +
+        '<div id="detailRelated">' + relatedProductsHtml(p) + '</div>' +
+        '<section class="product-feedback" id="productFeedback" aria-labelledby="productFeedbackHeading">' +
           '<h3 id="productFeedbackHeading">상품 후기</h3><div class="product-feedback-actions">' +
           '<button type="button" class="mini-btn" data-feedback="review" aria-controls="productFeedbackForm" aria-expanded="false">후기 쓰기</button>' +
           '<button type="button" class="mini-btn" data-feedback="inquiry" aria-controls="productFeedbackForm" aria-expanded="false">🔒 상품 문의</button></div>' +
@@ -6775,6 +6854,11 @@
       editingProduct = null;
       newProductId = null;
       $('productForm').reset();
+      restorePhotoOrder();
+      relatedDraft = [];
+      renderRelatedEditor();
+      $('productPhotoStatus').textContent = '';
+      $('relatedEditorStatus').textContent = '';
       $('npCode').readOnly = false;
       $('npPostedDate').required = true;
       $('productEditCancel').hidden = true;
@@ -6792,8 +6876,7 @@
         npWidth: p.width_cm, npMinOrder: p.minOrder || '', npSetLength: p.setLength || '',
         npSummary: p.summary, npDetail: p.detail, npStock: p.stock_note, npPostedDate: p.posted_date,
         npColors: (p.colors || []).join('\n'), npPriceNote: p.price_note, npShippingNote: p.shipping_note,
-        npImages: productImages(p).join('\n'), npShorts: productShortsUrl(p),
-        npRelated: (p.related_ids || []).map(function (id) { return '?product=' + id; }).join('\n') };
+        npImages: productImages(p).join('\n'), npShorts: productShortsUrl(p) };
       Object.keys(fields).forEach(function (id) { $(id).value = fields[id] ?? ''; });
       $('npCode').readOnly = true;
       $('npPostedDate').required = Boolean($('npPostedDate').value);
@@ -6803,13 +6886,16 @@
       $('productEditorTitle').textContent = p.code + ' 상품 수정';
       $('productSave').textContent = '변경 저장';
       setProductCategories(p.cats || []);
+      restorePhotoOrder();
+      relatedDraft = (p.related_ids || []).slice();
+      renderRelatedEditor();
       $('productEditor').scrollIntoView({ block: 'start', behavior: 'smooth' });
       $('npName').focus({ preventScroll: true });
     }
-    async function writeCatalogProduct(method, buildRequest, editedId) {
+    async function writeCatalogProduct(method, buildRequest, editedId, editor = {}) {
       if (!catalogReady || productSaving) return false;
       productSaving = true;
-      var status = $('productStatus');
+      var status = editor.status || $('productStatus');
       status.textContent = '상품을 저장하는 중입니다.';
       $('productFields').disabled = true;
       renderAdminProducts();
@@ -6845,7 +6931,8 @@
           if (result.product) products.push(result.product);
           syncProductViews(before);
         }
-        status.textContent = method === 'DELETE' ? '상품을 삭제했습니다.' : '자사몰에 상품을 저장했습니다.';
+        if (editor.onSaved) editor.onSaved(result.product);
+        status.textContent = editor.success || (method === 'DELETE' ? '상품을 삭제했습니다.' : '자사몰에 상품을 저장했습니다.');
         showToast(status.textContent);
         if (method === 'PUT' || (editingProduct && editingProduct.id === editedId && method === 'DELETE')) resetProductEditor();
         return true;
@@ -6903,28 +6990,142 @@
       }
       throw new Error('사진 용량을 줄이지 못했습니다. 더 작은 사진을 선택해 주세요.');
     }
-    function relatedProductIds(value, ownId) {
-      var entries = value.split(/\r?\n/).map(function (entry) { return entry.trim(); }).filter(Boolean);
-      var ids = new Set();
-      for (var entry of entries) {
-        var matches = products.filter(function (p) { return p.code.toLowerCase() === entry.toLowerCase(); });
-        var id = matches.length === 1 ? matches[0].id : '';
-        if (!id) {
-          try {
-            var url = new URL(entry, location.origin);
-            if (url.origin !== location.origin) return null;
-            id = url.searchParams.get('product');
-          } catch { return null; }
-          if (!products.some(function (p) { return p.id === id; })) {
-            // Keep old references when editing an item after a related product was removed.
-            if (!(editingProduct?.related_ids || []).includes(id)) return null;
-          }
-        }
-        if (!id || id === ownId) return null;
-        ids.add(id);
-      }
-      return ids.size <= 6 ? Array.from(ids) : null;
+    var photoOrder = [];
+    var relatedDraft = [];
+
+    function storedProductPhotos(product) {
+      return product.images?.length ? product.images : [product.image, product.image_alt].filter(Boolean);
     }
+    function photoUrlsFromForm() {
+      return $('npImages').value.split(/\r?\n/).map(function (url) { return url.trim(); }).filter(Boolean);
+    }
+    function orderChanged(order, original) {
+      return order.length !== original.length || order.some(function (entry, i) { return entry !== original[i]; });
+    }
+    function editorOrderButtons(kind, index, length) {
+      return '<button type="button" class="mini-btn" data-editor-action="up" aria-label="' + kind + ' 위로"' +
+        (index === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button type="button" class="mini-btn" data-editor-action="down" aria-label="' + kind + ' 아래로"' +
+        (index === length - 1 ? ' disabled' : '') + '>↓</button>';
+    }
+    function renderPhotoOrder() {
+      var photos = editingProduct ? storedProductPhotos(editingProduct) : [];
+      $('productPhotoOrder').hidden = !photos.length;
+      $('productPhotoList').innerHTML = photoOrder.map(function (originalIndex, i) {
+        return '<li><img src="' + esc(normalizeImage(photos[originalIndex])) + '" loading="lazy" alt="사진 ' + (i + 1) +
+          '" onerror="this.onerror=null;this.src=\'preview-products.jpg\'"><strong>' +
+          (i === 0 ? '1번 · 대표 사진' : (i + 1) + '번 사진') + '</strong>' +
+          '<div class="product-editor-actions">' + editorOrderButtons('사진 ' + (i + 1), i, photoOrder.length) + '</div>' +
+          '<button type="button" class="mini-btn photo-make-cover" data-editor-action="cover"' +
+          (i === 0 ? ' disabled' : '') + '>대표로 지정</button></li>';
+      }).join('');
+      var changed = photoOrder.some(function (index, position) { return index !== position; });
+      $('savePhotoOrder').disabled = $('cancelPhotoOrder').disabled = !changed;
+    }
+    function restorePhotoOrder() {
+      photoOrder = editingProduct ? storedProductPhotos(editingProduct).map(function (_, i) { return i; }) : [];
+      renderPhotoOrder();
+    }
+    function renderRelatedEditor() {
+      var byId = new Map(products.map(function (p) { return [p.id, p]; }));
+      $('relatedSelected').innerHTML = relatedDraft.map(function (id, i) {
+        var p = byId.get(id);
+        var title = p ? itemTitle(p, true) + (p.soldOut ? ' · 품절' : '') : '판매 종료 상품 · ' + id;
+        return '<li><span>' + esc(title) + '</span><div class="product-editor-actions">' +
+          editorOrderButtons('연관 상품 ' + (i + 1), i, relatedDraft.length) +
+          '<button type="button" class="mini-btn" data-editor-action="remove" aria-label="' +
+          esc(title) + ' 빼기">빼기</button></div></li>';
+      }).join('');
+      var query = $('relatedSearch').value.trim().toLowerCase();
+      var matches = query ? products.filter(function (p) {
+        return p.id !== editingProduct?.id && !p.soldOut && !relatedDraft.includes(p.id) &&
+          (p.code + ' ' + p.name).toLowerCase().includes(query);
+      }).sort(function (a, b) {
+        return Number(b.code.toLowerCase() === query) - Number(a.code.toLowerCase() === query) || compareProducts(a, b);
+      }).slice(0, 30) : [];
+      $('relatedMatches').innerHTML = matches.length ? matches.map(function (p) {
+        return '<option value="' + esc(p.id) + '">' + esc(itemTitle(p, true)) + '</option>';
+      }).join('') : '<option value="">' + (query ? '추가할 상품이 없어요' : '상품번호나 상품명을 입력하세요') + '</option>';
+      $('addRelatedProduct').disabled = !matches.length || relatedDraft.length >= 6;
+      $('saveRelatedProducts').hidden = !editingProduct;
+      var changed = orderChanged(relatedDraft, editingProduct?.related_ids || []);
+      $('saveRelatedProducts').disabled = $('cancelRelatedProducts').disabled = !changed;
+    }
+    function moveEditorItem(event, order, render) {
+      var button = event.target.closest('button[data-editor-action]');
+      if (!button) return;
+      var row = button.closest('li');
+      var list = row.parentElement;
+      var index = Array.from(list.children).indexOf(row);
+      var action = button.dataset.editorAction;
+      var target = action === 'up' ? index - 1 : action === 'down' ? index + 1 : 0;
+      var item = order.splice(index, 1)[0];
+      if (action !== 'remove') order.splice(target, 0, item);
+      else target = Math.min(index, order.length - 1);
+      render();
+      var newRow = list.children[target];
+      (newRow?.querySelector('[data-editor-action="' + action + '"]:not([disabled])') ||
+        newRow?.querySelector('button:not([disabled])') || $('relatedSearch')).focus({ preventScroll: true });
+    }
+    function setupCatalogVisualEditor() {
+      $('productPhotoList').addEventListener('click', function (event) {
+        moveEditorItem(event, photoOrder, renderPhotoOrder);
+      });
+      $('relatedSelected').addEventListener('click', function (event) {
+        moveEditorItem(event, relatedDraft, renderRelatedEditor);
+      });
+      $('relatedSearch').addEventListener('input', renderRelatedEditor);
+      $('relatedSearch').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); $('addRelatedProduct').click(); }
+      });
+      $('addRelatedProduct').addEventListener('click', function () {
+        var id = $('relatedMatches').value;
+        if (!id) return;
+        relatedDraft.push(id);
+        renderRelatedEditor();
+        $('relatedSearch').focus({ preventScroll: true });
+      });
+      $('cancelPhotoOrder').addEventListener('click', function () {
+        restorePhotoOrder();
+        $('productPhotoStatus').textContent = '저장했던 사진 순서로 돌아갔습니다.';
+        $('productPhotoStatus').focus({ preventScroll: true });
+      });
+      $('cancelRelatedProducts').addEventListener('click', function () {
+        relatedDraft = (editingProduct?.related_ids || []).slice();
+        renderRelatedEditor();
+        $('relatedSearch').focus({ preventScroll: true });
+      });
+      $('savePhotoOrder').addEventListener('click', function () {
+        var p = editingProduct;
+        if (!p) return;
+        var status = $('productPhotoStatus');
+        if (orderChanged(photoUrlsFromForm(), productImages(p))) {
+          status.textContent = '사진 주소도 수정하셨습니다. 사진 주소를 먼저 저장한 뒤 사진 순서를 바꿔 주세요.';
+          return;
+        }
+        writeCatalogProduct('PATCH', function () {
+          return productJson({ id: p.id, revision: p.revision, photo_order: photoOrder });
+        }, p.id, { status: status, success: '사진 순서를 저장했습니다.', onSaved: function (saved) {
+          if (editingProduct !== p) return;
+          editingProduct = saved;
+          $('npImages').value = productImages(saved).join('\n');
+          restorePhotoOrder();
+        } });
+      });
+      $('saveRelatedProducts').addEventListener('click', function () {
+        var p = editingProduct;
+        if (!p) return;
+        writeCatalogProduct('PATCH', function () {
+          return productJson({ id: p.id, revision: p.revision, related_ids: relatedDraft });
+        }, p.id, { status: $('relatedEditorStatus'), success: '연관 상품을 저장했습니다.', onSaved: function (saved) {
+          if (editingProduct !== p) return;
+          editingProduct = saved;
+          relatedDraft = (saved.related_ids || []).slice();
+          renderRelatedEditor();
+        } });
+      });
+    }
+
     function saveCatalogProduct(event) {
       event.preventDefault();
       if (!event.target.reportValidity()) return;
@@ -6934,16 +7135,15 @@
       var cats = (p?.cats || []).filter(function (cat) { return !visible.has(cat); });
       choices.forEach(function (input) { if (input.checked) cats.push(input.value); });
       var files = Array.from($('npFiles').files);
-      var photos = $('npImages').value.split(/\r?\n/).map(function (url) { return url.trim(); }).filter(Boolean);
-      var unit = $('npUnit').value;
-      if (!p && !newProductId) newProductId = 'p_' + crypto.randomUUID().replace(/-/g, '');
-      var relatedIds = relatedProductIds($('npRelated').value, p?.id || newProductId);
-      if (!relatedIds) {
-        $('productStatus').textContent = '함께 쓰기 좋은 상품을 확인해 주세요. 상품번호가 같으면 상품 링크를 쓰고, 최대 6개까지 넣을 수 있어요.';
-        $('npRelated').focus();
+      var photos = photoUrlsFromForm();
+      if (photoOrder.some(function (index, position) { return index !== position; })) {
+        showToast('바꾼 사진 순서를 먼저 저장하거나 취소해 주세요.');
+        $('savePhotoOrder').focus();
         return;
       }
-      var data = { id: p?.id || newProductId, related_ids: relatedIds, youtube_shorts_url: $('npShorts').value.trim(),
+      var unit = $('npUnit').value;
+      if (!p && !newProductId) newProductId = 'p_' + crypto.randomUUID().replace(/-/g, '');
+      var data = { id: p?.id || newProductId, related_ids: relatedDraft, youtube_shorts_url: $('npShorts').value.trim(),
         code: $('npCode').value.trim(), revision: p?.revision || 0,
         name: $('npName').value, price: Number($('npPrice').value), unit: unit, price_unit: $('npPriceUnit').value.trim(),
         options: $('npOptions').value.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
@@ -8767,6 +8967,7 @@
       setupInquiries();
       setupAdminMemberControls();
       setupProductFeedback();
+      setupCatalogVisualEditor();
       setupDetailControls();
       initStaffAndNotice();
       listenForPushClicks();

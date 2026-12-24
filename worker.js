@@ -1360,6 +1360,11 @@ function normalizeProductOptions(value) {
   return options;
 }
 
+function validRelatedIds(ids, ownId) {
+  return Array.isArray(ids) && ids.length <= 6 &&
+    ids.every((id) => typeof id === 'string' && PRODUCT_ID.test(id) && id !== ownId);
+}
+
 function updatedProduct(data, previous, code) {
   if (!data || typeof data.name !== 'string' || !data.name.trim() || data.name.length > 250 ||
       typeof data.summary !== 'string' || data.summary.length > 500 ||
@@ -1383,8 +1388,7 @@ function updatedProduct(data, previous, code) {
 
   const normalizedOptions = data.options === undefined ? undefined : normalizeProductOptions(data.options);
   if (normalizedOptions === null) return null;
-  if (data.related_ids !== undefined && (!Array.isArray(data.related_ids) || data.related_ids.length > 6 ||
-      data.related_ids.some((id) => typeof id !== 'string' || !PRODUCT_ID.test(id) || id === data.id))) return null;
+  if (data.related_ids !== undefined && !validRelatedIds(data.related_ids, data.id)) return null;
   const minOrder = data.unit === '마' ? data.minOrder : 0;
   const setLength = data.unit === '세트' ? data.setLength : 0;
   const defaultPriceUnit = setLength ? setLength + '마 1세트' : '1' + data.unit;
@@ -1577,8 +1581,25 @@ async function catalogProducts(request, env) {
     const uploads = [];
     let product = null;
     if (method === 'PATCH') {
-      if (typeof data.soldOut !== 'boolean') return invalid();
-      product = { ...previous, soldOut: data.soldOut };
+      const fields = ['soldOut', 'photo_order', 'related_ids'].filter((field) => Object.hasOwn(data, field));
+      if (fields.length !== 1) return invalid();
+      product = { ...previous };
+      if (fields[0] === 'photo_order') {
+        // Only accept a permutation of the stored positions, so no photo or blob can be added or removed.
+        const photos = previous.images?.length ? previous.images : [previous.image, previous.image_alt].filter(Boolean);
+        const order = data.photo_order;
+        if (!photos.length || !Array.isArray(order) || order.length !== photos.length ||
+            new Set(order).size !== photos.length ||
+            !order.every((i) => Number.isInteger(i) && i >= 0 && i < photos.length)) return invalid();
+        product.images = order.map((i) => photos[i]);
+        product.image = product.images[0];
+      } else if (fields[0] === 'related_ids') {
+        if (!validRelatedIds(data.related_ids, key)) return invalid();
+        product.related_ids = [...new Set(data.related_ids)];
+      } else {
+        if (typeof data.soldOut !== 'boolean') return invalid();
+        product.soldOut = data.soldOut;
+      }
     } else if (method === 'PUT') {
       product = updatedProduct(data, previous, data.code);
       const videoId = data.youtube_shorts_url === undefined ? undefined : youtubeShortIdFromUrl(data.youtube_shorts_url);
