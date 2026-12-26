@@ -3382,6 +3382,7 @@
             <h3 class="home-panel-subheading">주인장 작품</h3>
             <p class="home-panel-empty" id="ownerWorksEmpty">아직 등록된 작품이 없어요.</p>
             <div class="owner-works-grid" id="ownerWorksList" hidden></div>
+            <button type="button" class="btn-secondary list-more" id="ownerWorksMore" aria-controls="ownerWorksList" aria-expanded="false" hidden>작품 더보기</button>
           </div>
         </section>
         <section id="noticeSection" class="home-panel" aria-labelledby="noticeHeading">
@@ -9370,14 +9371,22 @@
     /* ---------- 주인장 작품 갤러리 ---------- */
     var ownerWorksRequest = 0;
     var ownerWorksCache = [];
+    var OWNER_WORKS_PREVIEW_COUNT = 4;
+    var ownerWorksExpanded = false;
 
     function renderOwnerWorks(works) {
-      var list = $('ownerWorksList'), empty = $('ownerWorksEmpty');
+      var list = $('ownerWorksList'), empty = $('ownerWorksEmpty'), more = $('ownerWorksMore');
       if (!list || !empty) return;
       var items = Array.isArray(works) ? works : [];
+      var visible = ownerWorksExpanded ? items : items.slice(0, OWNER_WORKS_PREVIEW_COUNT);
       empty.hidden = items.length > 0;
       list.hidden = !items.length;
-      list.innerHTML = items.map(function (work) {
+      if (more) {
+        more.hidden = items.length <= OWNER_WORKS_PREVIEW_COUNT;
+        more.setAttribute('aria-expanded', String(ownerWorksExpanded));
+        more.textContent = ownerWorksExpanded ? '작품 접기' : '작품 더보기 (+' + (items.length - OWNER_WORKS_PREVIEW_COUNT) + ')';
+      }
+      list.innerHTML = visible.map(function (work) {
         var body = '<img class="owner-work-img" src="' + esc(work.image) + '" alt="' + esc(work.title) + '" loading="lazy">' +
           '<span class="owner-work-title">' + esc(work.title) +
           (work.product_url ? '<small>상품 보러 가기 →</small>' : '') + '</span>';
@@ -9415,6 +9424,16 @@
       $('ownerWorksList').addEventListener('click', function (event) {
         var button = event.target.closest('[data-owner-work]');
         if (button) openOwnerWorkModal(button.dataset.ownerWork);
+      });
+      $('ownerWorksMore').addEventListener('click', function () {
+        ownerWorksExpanded = !ownerWorksExpanded;
+        renderOwnerWorks(ownerWorksCache);
+        if (ownerWorksExpanded) return;
+        var anchor = $('ownerWorksList').closest('.home-owner-gallery');
+        if (!anchor) return;
+        var edge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--shop-sticky-edge')) || 126;
+        var top = anchor.getBoundingClientRect().top;
+        if (top < edge) window.scrollTo({ top: window.scrollY + top - edge, behavior: 'smooth' });
       });
       $('ownerWorkModalClose').addEventListener('click', closeOwnerWorkModal);
       $('ownerWorkModal').addEventListener('click', function (event) {
