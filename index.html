@@ -9423,6 +9423,15 @@
       var heroAllLink = $('heroAllProducts');
       if (heroAllLink) heroAllLink.addEventListener('click', function (event) {
         event.preventDefault();
+        /* 검색어·카테고리가 남아 있으면 '전체 상품 보기'가 검색 결과만 보여 주므로,
+           왼쪽 메뉴 '전체 상품'(setCategory('all'))과 똑같이 초기화한 뒤 목록으로 스크롤합니다. */
+        if (currentCat !== 'all' || searchQuery || $('searchInput').value) {
+          productLimit = PRODUCTS_PER_PAGE;
+          currentCat = 'all';
+          searchQuery = '';
+          $('searchInput').value = '';
+          renderProducts();
+        }
         var target = $('catalogResults');
         var y = target.getBoundingClientRect().top + window.scrollY -
           document.querySelector('body > header').offsetHeight - 12;
