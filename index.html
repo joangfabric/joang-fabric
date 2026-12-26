@@ -5132,10 +5132,8 @@
     /* 첫 복원 뒤 첫 화면 소식·사진처럼 위쪽 내용이 늦게 자리를 잡아 카드가 밀리면, 사용자가 직접 스크롤하기 전까지 몇 번 더 맞춰 준다.
        상품 상세 창이 열려 문서 스크롤이 잠긴 동안(body top 고정)에도 어긋난 만큼 잠금 위치를 함께 옮겨 같은 자리를 유지한다. */
     function recheckAnchorNow() {
-      (window.__jdbg = window.__jdbg || []).push(['recheck', !!anchorRecheckState, detailScrollLock ? detailScrollLock.y : null]);
       if (!anchorRecheckState) return;
       var card = findProductCard(anchorRecheckState.id);
-      (window.__jdbg).push(['recheck2', anchorRecheckState.id, anchorRecheckState.offset, card ? Math.round(card.getBoundingClientRect().top) : null]);
       if (!card) return;
       var offset = anchorRecheckState.offset;
       if (detailScrollLock) {
@@ -5155,7 +5153,6 @@
       }
     }
     function scheduleAnchorRecheck(anchorId, offset) {
-      (window.__jdbg = window.__jdbg || []).push(['schedule', anchorId, offset, Math.round(window.scrollY)]);
       anchorRecheckState = { id: anchorId, offset: offset, y: window.scrollY };
       [80, 250, 600, 1000, 1600, 2400, 3400, 4600].forEach(function (delay) {
         window.setTimeout(recheckAnchorNow, delay);
@@ -5176,7 +5173,6 @@
     function applySavedCatalogView() {
       var memory = savedCatalogMemory();
       if (!memory) return false;
-      (window.__jdbg = window.__jdbg || []).push(['memory', JSON.stringify(memory)]);
       var limit = Number(memory.limit);
       productLimit = Number.isFinite(limit) && limit >= PRODUCTS_PER_PAGE ? Math.min(Math.floor(limit), 5000) : PRODUCTS_PER_PAGE;
       currentCat = typeof memory.cat === 'string' && CATEGORIES.some(function (menu) { return menu.key === memory.cat && !menu.hidden; }) ? memory.cat : 'all';
@@ -5604,7 +5600,6 @@
       if (detailScrollLock) return;
       var y = Math.max(0, window.scrollY || window.pageYOffset || 0);
       detailScrollLock = { y: y };
-      (window.__jdbg = window.__jdbg || []).push(['lock', y]);
       var body = document.body;
       body.style.position = 'fixed';
       body.style.top = -y + 'px';
