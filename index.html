@@ -3420,7 +3420,7 @@
           <button type="button" class="btn-secondary list-more" id="galleryMore" aria-controls="galleryList" aria-expanded="false" hidden>작품 더보기</button>
           <div class="home-owner-gallery">
             <h3 class="home-panel-subheading">주인장 작품</h3>
-            <p class="home-panel-empty" id="ownerWorksEmpty">아직 등록된 작품이 없어요.</p>
+            <p class="home-panel-empty" id="ownerWorksEmpty">주인장 작품을 불러오는 중이에요.</p>
             <div class="owner-works-grid" id="ownerWorksList" hidden></div>
             <button type="button" class="btn-secondary list-more" id="ownerWorksMore" aria-controls="ownerWorksList" aria-expanded="false" hidden>작품 더보기</button>
           </div>
@@ -9656,6 +9656,7 @@
       var visible = ownerWorksExpanded ? items : items.slice(0, OWNER_WORKS_PREVIEW_COUNT);
       empty.hidden = items.length > 0;
       list.hidden = !items.length;
+      if (!items.length) empty.textContent = '아직 등록된 작품이 없어요.';
       if (more) {
         more.hidden = items.length <= OWNER_WORKS_PREVIEW_COUNT;
         more.setAttribute('aria-expanded', String(ownerWorksExpanded));
@@ -9672,16 +9673,25 @@
           esc(work.title + ' 사진 크게 보기') + '">' + body + '</button>';
       }).join('');
     }
+    function showOwnerWorksLoadError(version) {
+      if (version !== ownerWorksRequest || ownerWorksCache.length) return;
+      var list = $('ownerWorksList'), empty = $('ownerWorksEmpty');
+      if (!empty) return;
+      if (list) list.hidden = true;
+      empty.hidden = false;
+      empty.textContent = '주인장 작품을 불러오지 못했어요. 잠시 후 다시 보여 드릴게요.';
+    }
     async function refreshOwnerWorks() {
       var version = ++ownerWorksRequest;
       try {
         var response = await fetch('/api/owner-works', { cache: 'no-store' });
-        if (!response.ok) return;
+        if (!response.ok) { showOwnerWorksLoadError(version); return; }
         var data = await response.json();
-        if (version !== ownerWorksRequest || !data || !data.ok || !Array.isArray(data.works)) return;
+        if (version !== ownerWorksRequest) return;
+        if (!data || !data.ok || !Array.isArray(data.works)) { showOwnerWorksLoadError(version); return; }
         ownerWorksCache = data.works;
         renderOwnerWorks(ownerWorksCache);
-      } catch {}
+      } catch { showOwnerWorksLoadError(version); }
     }
     function closeOwnerWorkModal() {
       $('ownerWorkModal').classList.remove('active');
