@@ -5037,7 +5037,12 @@
 
     function renderProducts() {
       renderHomeProductPicks();
-      $('homeWelcome').hidden = currentCat !== 'all' || !!searchQuery || (sharedProductLanding && new URLSearchParams(location.search).has('product'));
+      var welcomeHidden = currentCat !== 'all' || !!searchQuery || (sharedProductLanding && new URLSearchParams(location.search).has('product'));
+      /* 첫 화면(대표 사진·소식)이 나타나거나 사라져 위쪽 높이가 바뀔 때는 보던 상품 카드가 화면에서 제자리에 있도록 스크롤을 맞춰 준다 */
+      var welcomeAnchor = welcomeHidden !== $('homeWelcome').hidden ? captureCatalogAnchor() : null;
+      var welcomeAnchorId = welcomeAnchor && welcomeAnchor.dataset ? welcomeAnchor.dataset.productId : '';
+      var welcomeAnchorTop = welcomeAnchor ? Math.round(welcomeAnchor.getBoundingClientRect().top) : 0;
+      $('homeWelcome').hidden = welcomeHidden;
       if (!catalogFirstResult) {
         $('emptyState').hidden = true;
         return;
@@ -5063,6 +5068,13 @@
       $('catalogHeading').hidden = !note;
       $('catNote').textContent = note;
       renderTabs();
+      if (welcomeAnchorId && !detailScrollLock && !$('shopView').hidden) {
+        var movedCard = findProductCard(welcomeAnchorId);
+        if (movedCard) {
+          var welcomeShift = Math.round(movedCard.getBoundingClientRect().top) - welcomeAnchorTop;
+          if (Math.abs(welcomeShift) > 2) window.scrollTo(0, Math.max(0, Math.round(window.scrollY + welcomeShift)));
+        }
+      }
     }
     /* ---------- 보던 자리 기억하기 (목록 상태·스크롤 위치) ---------- */
     function currentScrollY() {
@@ -5117,15 +5129,24 @@
       if (!saved.at || Date.now() - Number(saved.at) > CATALOG_MEMORY_TTL) return null;
       return saved;
     }
-    /* 첫 복원 뒤 첫 화면 소식·사진처럼 위쪽 내용이 늦게 자리를 잡아 카드가 밀리면, 사용자가 직접 스크롤하기 전까지 몇 번 더 맞춰 준다. */
+    /* 첫 복원 뒤 첫 화면 소식·사진처럼 위쪽 내용이 늦게 자리를 잡아 카드가 밀리면, 사용자가 직접 스크롤하기 전까지 몇 번 더 맞춰 준다.
+       상품 상세 창이 열려 문서 스크롤이 잠긴 동안(body top 고정)에도 어긋난 만큼 잠금 위치를 함께 옮겨 같은 자리를 유지한다. */
     function scheduleAnchorRecheck(anchorId, offset) {
       anchorRecheckState = { id: anchorId, offset: offset, y: window.scrollY };
-      [250, 700, 1300, 2200].forEach(function (delay) {
+      [250, 700, 1300, 2200, 3200].forEach(function (delay) {
         window.setTimeout(function () {
           if (!anchorRecheckState || anchorRecheckState.id !== anchorId) return;
-          if (Math.abs(window.scrollY - anchorRecheckState.y) > 2) { anchorRecheckState = null; return; }
           var card = findProductCard(anchorId);
           if (!card) return;
+          if (detailScrollLock) {
+            var lockedDiff = card.getBoundingClientRect().top - offset;
+            if (Math.abs(lockedDiff) > 2) {
+              detailScrollLock.y = Math.max(0, Math.round(detailScrollLock.y + lockedDiff));
+              document.body.style.top = -detailScrollLock.y + 'px';
+            }
+            return;
+          }
+          if (Math.abs(window.scrollY - anchorRecheckState.y) > 2) { anchorRecheckState = null; return; }
           var diff = card.getBoundingClientRect().top - offset;
           if (Math.abs(diff) > 2) {
             window.scrollTo(0, Math.max(0, Math.round(window.scrollY + diff)));
