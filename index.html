@@ -2744,6 +2744,46 @@
     .owner-work-modal-body img { display: block; max-width: 100%; max-height: 74vh; object-fit: contain; }
     .home-order-guide summary { cursor: pointer; color: var(--shop-accent); font-weight: 700; min-height: 42px; }
     .home-order-guide .info-card { margin: 0; padding: 4px 0 0; border: 0; }
+    /* 2026-12-26 하단 정리: 베스트 상품이 비어 있으면 패널 통째로 숨김(+ 남은 추천 패널은 한 줄 전체 폭) */
+    #shopView .home-panel-row.single-panel { grid-template-columns: minmax(0, 1fr); }
+    #homeProductPicks .home-panel.is-best-empty > .home-panel-heading,
+    #homeProductPicks .home-panel.is-best-empty > .home-mini-products { display: none; }
+    #homeProductPicks .home-panel.is-best-empty > .home-sale { margin-top: 0; padding-top: 0; border-top: 0; }
+    @media (min-width: 700px) {
+      #homeProductPicks.single-panel .home-mini-products {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px;
+      }
+      #homeProductPicks.single-panel .home-mini-products li + li { border-top: 0; }
+      #homeProductPicks.single-panel .home-mini-products li:nth-child(n+3) { border-top: 1px solid var(--shop-line); }
+    }
+    /* 2026-12-26 하단 정리: 공지·안내 / 조앙원단 둘러보기 / 오시는 길 — 접이식 <details> */
+    .sec-fold > summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      min-height: 48px; cursor: pointer; list-style: none; color: var(--shop-accent); font-weight: 800;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sec-fold > summary::-webkit-details-marker { display: none; }
+    .sec-fold > summary::after {
+      content: ''; flex: none; width: 9px; height: 9px; margin: 0 3px 4px 0;
+      border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+      transform: rotate(45deg); transition: transform .15s ease;
+    }
+    .sec-fold[open] > summary { border-bottom: 1px solid var(--shop-line); }
+    .sec-fold[open] > summary::after { transform: rotate(225deg); margin: 0 3px 0 4px; }
+    .sec-fold > summary:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; border-radius: 6px; }
+    .sec-fold > summary .home-panel-heading { margin: 0; }
+    .sec-fold > summary .section-title { margin: 0; color: var(--shop-accent); }
+    .sec-fold-body { padding: 14px clamp(16px, 2.5vw, 26px) 18px; }
+    /* 공지·안내: .home-panel 카드 자체를 접이식으로 (패딩은 summary/body가 나눠 가짐) */
+    #noticeSection.sec-panel-fold { padding: 0; }
+    #noticeSection.sec-panel-fold > .sec-fold > summary { padding: 14px clamp(16px, 2.5vw, 26px); }
+    /* 조앙원단 둘러보기 / 오시는 길: 독립 카드형 접이식 */
+    #aboutSection.sec-card, #visitSection.sec-card { margin-bottom: clamp(14px, 2vw, 20px); }
+    .sec-card > .sec-fold { border: 1px solid var(--shop-line); border-radius: 12px; background: #fff; }
+    .sec-card > .sec-fold > summary { padding: 14px clamp(16px, 2.5vw, 26px); }
+    #aboutSection .sec-fold-body .info-card { border: 0; padding: 0; margin: 0; border-radius: 0; background: transparent; }
+    #aboutSection .section-subtitle { margin-bottom: 12px; }
+    #visitSection .sec-fold-body .visit-card { border: 0; padding: 0; margin: 0; border-radius: 0; box-shadow: none; background: transparent; }
     @media (max-width: 699px) {
       #shopView .home-panel-row {
         grid-template-columns: minmax(0, 1fr);
@@ -3350,7 +3390,7 @@
           <ul class="home-mini-products" id="homeUseList"></ul>
           <button type="button" class="btn-secondary list-more" id="homeUseMore" aria-controls="homeUseList" hidden>추천 상품 더보기</button>
         </section>
-        <section class="home-panel" aria-labelledby="homeBestHeading">
+        <section class="home-panel" id="homeBestPanel" aria-labelledby="homeBestHeading" hidden>
           <h2 id="homeBestHeading" class="home-panel-heading">베스트 상품</h2>
           <p class="home-panel-empty" id="homeBestStatus" hidden></p>
           <ul class="home-mini-products" id="homeBestList"></ul>
@@ -3385,8 +3425,10 @@
             <button type="button" class="btn-secondary list-more" id="ownerWorksMore" aria-controls="ownerWorksList" aria-expanded="false" hidden>작품 더보기</button>
           </div>
         </section>
-        <section id="noticeSection" class="home-panel" aria-labelledby="noticeHeading">
-          <h2 id="noticeHeading" class="home-panel-heading">공지·안내</h2>
+        <section id="noticeSection" class="home-panel sec-panel-fold" aria-labelledby="noticeHeading">
+          <details class="sec-fold" id="noticeDetails">
+            <summary><h2 id="noticeHeading" class="home-panel-heading">공지·안내</h2></summary>
+            <div class="sec-fold-body">
           <ul class="info-list">
             <li><b>배송 안내</b> — 로젠택배로 보내 드립니다. 배송비는 주문서에서 확인해 주세요.</li>
             <li><b>전화 상담</b> — 평일 오전 10시~오후 6시 <a href="tel:01082561810">010-8256-1810</a></li>
@@ -3413,21 +3455,29 @@
               </ul>
             </div>
           </details>
+            </div>
+          </details>
         </section>
       </div>
 
-      <section id="aboutSection">
-        <div class="section-title"><span>🧶</span> 조앙원단 둘러보기</div>
+      <section id="aboutSection" class="sec-card">
+        <details class="sec-fold" id="aboutDetails">
+          <summary><span class="section-title"><span>🧶</span> 조앙원단 둘러보기</span></summary>
+          <div class="sec-fold-body">
         <div class="section-subtitle">어떤 원단을 고르실 수 있는지 먼저 소개해 드립니다.</div>
         <div class="info-card">
           <p>조앙원단은 한 땀 한 땀의 정성이 빛나도록, 옷의 완성도를 높여주는 원단을 소개합니다.</p>
           <p>의류 브랜드 샘플실에서 나온 순모·캐시미어 핸드메이드 이중지와 린넨·면 원단, 단추·안감·심지 같은 바느질 부자재를 직접 골라 올립니다. 사진과 설명은 카페에 올린 원문 그대로 옮겨 두었습니다.</p>
           <p>원단은 1마부터 담을 수 있고, 장바구니에서 수량을 바꾸면 단가 × 수량과 배송비가 바로 계산됩니다.</p>
         </div>
+          </div>
+        </details>
       </section>
 
-      <section id="visitSection">
-        <div class="section-title"><span>🏠</span> 오시는 길 · 방문 안내</div>
+      <section id="visitSection" class="sec-card">
+        <details class="sec-fold" id="visitDetails">
+          <summary><span class="section-title"><span>🏠</span> 오시는 길 · 방문 안내</span></summary>
+          <div class="sec-fold-body">
         <div class="section-subtitle">원단을 직접 보고 고르고 싶으시면 사무실로 오세요. 방문 전 미리 연락 부탁드립니다.</div>
         <div class="visit-card">
           <p class="visit-addr">📍 서울특별시 성동구 금호동1가 633 벽산아파트 제상가동 602-1호</p>
@@ -3442,6 +3492,8 @@
             <a class="visit-call-btn" href="tel:01082561810">📞 전화해서 방문 약속하기</a>
           </div>
         </div>
+          </div>
+        </details>
       </section>
     </main>
     <button type="button" class="shop-back-to-top" id="shopBackToTop" aria-label="맨 위로 가기" hidden>
@@ -4993,9 +5045,15 @@
       $('homeBestList').innerHTML = ranked.slice(0, homeBestExpanded ? 10 : 5).map(function (entry) {
         return homeProductItem(entry.product, entry.rank);
       }).join('');
-      $('homeBestStatus').hidden = ranked.length > 0;
-      $('homeBestStatus').textContent = ranked.length ? '' : '아직 선정된 베스트 상품이 없어요.';
+      $('homeBestStatus').hidden = true;
+      $('homeBestStatus').textContent = '';
       renderHomeSale(available);
+      /* 2026-12-26: 베스트 상품이 하나도 없으면 빈 패널을 통째로 숨긴다. 세일 상품이 있으면 그 패널은 세일만 보여 준다. */
+      var bestPanel = $('homeBestPanel');
+      var hasSale = !$('homeSale').hidden;
+      bestPanel.hidden = !ranked.length && !hasSale;
+      bestPanel.classList.toggle('is-best-empty', !ranked.length);
+      $('homeProductPicks').classList.toggle('single-panel', bestPanel.hidden);
       var more = $('homeBestMore');
       more.hidden = ranked.length <= 5;
       more.setAttribute('aria-expanded', String(homeBestExpanded));
@@ -5030,9 +5088,26 @@
         event.preventDefault();
         openDetail(link.dataset.homeProduct);
       });
-      document.querySelector('.shop-jump-links a[href="#policySection"]').addEventListener('click', function () {
-        $('policySection').open = true;
+      document.querySelector('.shop-jump-links').addEventListener('click', function (event) {
+        var link = event.target.closest('a[href^="#"]');
+        if (!link) return;
+        openSectionFolds(link.getAttribute('href').slice(1));
       });
+    }
+
+    /* 2026-12-26: 접이식 안내 구역(공지·안내 / 둘러보기 / 오시는 길)을 펼친다.
+       대상 자신·바로 안쪽 details·바깥 ancestors details까지 open = true (예: #policySection → #noticeSection의 details도 함께). */
+    function openSectionFolds(id) {
+      var el = id ? $(id) : null;
+      if (!el) return null;
+      if (el.tagName === 'DETAILS') el.open = true;
+      for (var i = 0; i < el.children.length; i++) {
+        if (el.children[i].tagName === 'DETAILS') el.children[i].open = true;
+      }
+      for (var node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+        if (node.tagName === 'DETAILS') node.open = true;
+      }
+      return el;
     }
 
     function renderProducts() {
@@ -5996,8 +6071,7 @@
     function goSection(id) {
       closeMenu();
       if ($('shopView').hidden) showView('shopView');
-      var el = $(id);
-      if (id === 'policySection') el.open = true;
+      var el = openSectionFolds(id);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function openSupport() {
@@ -9282,7 +9356,7 @@
         pendingStaffFocus = Object.hasOwn(STAFF_ACTIVITY_LABELS, focus) ? focus : '';
         showView('staffView');
         refreshStaff();
-      } else if (location.hash === '#policySection') goSection('policySection');
+      } else if (/^#(?:policySection|noticeSection|aboutSection|visitSection)$/.test(location.hash)) goSection(location.hash.slice(1));
       else if (!$('myOrdersView').hidden || !$('staffView').hidden || !$('adminView').hidden) goShop();
     }
     /* 푸시 알림 클릭: 열려 있는 창에 포커스를 주거나 새 창으로 열면서 해당 B방 목록을 펌칩니다. */
