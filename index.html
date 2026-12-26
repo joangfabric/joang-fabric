@@ -667,6 +667,13 @@
     .np-cat-line { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
     .np-cat-line label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #4a5568; }
     .admin-link { color: #6d5952; text-decoration: none; border-bottom: 1px dotted #6d5952; }
+    /* 운영방 주인장 작품 */
+    .owner-work-admin-row { display: flex; gap: 10px; align-items: flex-start; }
+    .owner-work-admin-row img { width: 72px; height: 72px; flex: none; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: #f2f5f2; }
+    .owner-work-admin-fields { flex: 1; min-width: 0; display: grid; gap: 6px; }
+    .owner-work-admin-fields label { display: grid; gap: 3px; font-size: 11.5px; color: var(--text-muted); font-weight: 700; }
+    .owner-work-admin-fields input { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 13px; }
+    .owner-work-preview { display: block; max-width: 160px; max-height: 160px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--border); object-fit: cover; }
 
     @media (max-width: 480px) {
       .tab-btn { padding: 7px 11px; font-size: 12px; }
@@ -2725,6 +2732,16 @@
     #gallerySection .gallery-img { aspect-ratio: 1; height: auto; }
     #gallerySection .gallery-caption { padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
     .home-owner-gallery, .home-order-guide { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--shop-line); }
+    .home-owner-gallery .owner-works-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .owner-work-card { display: block; width: 100%; margin: 0; padding: 0; border: 1px solid var(--shop-line); border-radius: 10px; overflow: hidden; background: #fff; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+    .owner-work-card:hover { border-color: #bfd3c6; }
+    .owner-work-card:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 2px; }
+    .owner-work-img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #f2f5f2; }
+    .owner-work-title { display: block; padding: 8px; font-size: 12px; font-weight: 650; line-height: 1.4; color: #4a342d; background: #fdfaf7; border-top: 1px solid var(--border-light); overflow-wrap: anywhere; }
+    .owner-work-title small { display: block; margin-top: 2px; font-size: 10.5px; color: var(--shop-accent); }
+    .owner-work-modal-card { max-width: min(92vw, 720px); }
+    .owner-work-modal-body { padding: 0; display: flex; align-items: center; justify-content: center; background: #f2f5f2; }
+    .owner-work-modal-body img { display: block; max-width: 100%; max-height: 74vh; object-fit: contain; }
     .home-order-guide summary { cursor: pointer; color: var(--shop-accent); font-weight: 700; min-height: 42px; }
     .home-order-guide .info-card { margin: 0; padding: 4px 0 0; border: 0; }
     @media (max-width: 699px) {
@@ -3363,7 +3380,8 @@
           <button type="button" class="btn-secondary list-more" id="galleryMore" aria-controls="galleryList" aria-expanded="false" hidden>작품 더보기</button>
           <div class="home-owner-gallery">
             <h3 class="home-panel-subheading">주인장 작품</h3>
-            <p class="home-panel-empty">아직 등록된 작품이 없어요.</p>
+            <p class="home-panel-empty" id="ownerWorksEmpty">아직 등록된 작품이 없어요.</p>
+            <div class="owner-works-grid" id="ownerWorksList" hidden></div>
           </div>
         </section>
         <section id="noticeSection" class="home-panel" aria-labelledby="noticeHeading">
@@ -3794,6 +3812,7 @@
           <button class="admin-tab active" data-panel="panelMemo" onclick="adminTab('panelMemo', this)">📝 메모장</button>
           <button class="admin-tab" data-panel="panelProducts" onclick="adminTab('panelProducts', this)">🧶 상품 관리</button>
           <button class="admin-tab" data-panel="panelPromotions" onclick="adminTab('panelPromotions', this)">베스트·세일</button>
+          <button class="admin-tab" data-panel="panelOwnerWorks" onclick="adminTab('panelOwnerWorks', this)">🖼️ 주인장 작품</button>
           <button class="admin-tab" data-panel="panelOrders" onclick="adminTab('panelOrders', this)">🧾 주문내역</button>
           <button class="admin-tab" data-panel="panelInquiries" onclick="adminTab('panelInquiries', this)">💬 1대1 문의 <span id="adminInquiryCount" aria-live="polite"></span></button>
           <button class="admin-tab" data-panel="panelMembers" onclick="adminTab('panelMembers', this)">회원 관리</button>
@@ -3849,6 +3868,31 @@
                 <button type="submit" class="btn-primary">베스트·세일 저장</button>
               </fieldset>
             </form>
+          </div>
+        </div>
+
+        <div class="admin-panel" id="panelOwnerWorks" hidden>
+          <div class="panel">
+            <div class="panel-title">🖼️ 주인장 작품 등록</div>
+            <p class="admin-note">첫 화면 '작품 갤러리' 맨 아래 '주인장 작품'에 사진 1장과 짧은 제목으로 보입니다. 판매 중인 상품이 있으면 상품 주소(또는 상품 코드)를 넣어 손님이 눌러 상품으로 가게 하고, 비워 두면 사진을 크게 보여 줍니다.</p>
+            <form id="ownerWorkForm">
+              <fieldset id="ownerWorkFields" style="border:0;min-width:0;padding:0;margin:0">
+                <div class="field"><label for="ownerWorkTitle">제목</label><input type="text" id="ownerWorkTitle" required maxlength="80" placeholder="예) 순모 이중지 핸드메이드 코트"></div>
+                <div class="field"><label for="ownerWorkUrl">상품 주소 (선택)</label><input type="text" id="ownerWorkUrl" maxlength="500" inputmode="url" autocomplete="off" placeholder="상품 코드(예: U210) 또는 상품 주소">
+                  <p class="admin-note">상품 코드를 넣으면 그 상품 주소로 바꿔 줍니다. 예전 완판 작품처럼 파는 상품이 없으면 비워 두세요.</p>
+                </div>
+                <div class="field"><label for="ownerWorkFile">사진 1장</label><input type="file" id="ownerWorkFile" accept="image/*" required></div>
+                <img id="ownerWorkPreview" class="owner-work-preview" alt="등록할 사진 미리보기" hidden>
+                <button class="btn-wide" type="submit" id="ownerWorkSubmit" style="margin-top:12px">작품 등록</button>
+              </fieldset>
+              <p class="admin-note" id="ownerWorkStatus" role="status"></p>
+            </form>
+          </div>
+          <div class="panel">
+            <div class="panel-title">등록된 주인장 작품</div>
+            <p class="admin-note">위·아래 버튼으로 순서를 바꾸고, 제목·상품 주소를 고친 뒤 '저장'을 누르세요. 삭제하면 되돌릴 수 없습니다.</p>
+            <p class="admin-note" id="ownerWorkListStatus" role="status"></p>
+            <ol class="promotion-editor-list owner-work-admin-list" id="ownerWorkRows"></ol>
           </div>
         </div>
 
@@ -4116,6 +4160,19 @@
         <textarea id="copyModalText" readonly style="width:100%;height:260px;border:1px solid #e2e8f0;border-radius:8px;padding:10px;background:#f7fafc;font-family:inherit;font-size:12px;line-height:1.6;color:#2d3748;user-select:text;-webkit-user-select:text"></textarea>
       </div>
       <div class="modal-footer"><button class="btn-primary" style="flex:1" onclick="closeCopyModal()">닫기</button></div>
+    </div>
+  </div>
+
+  <!-- ================= 주인장 작품 사진 크게 보기 MODAL ================= -->
+  <div class="modal-overlay" id="ownerWorkModal" role="dialog" aria-modal="true" aria-labelledby="ownerWorkModalTitle">
+    <div class="modal-card owner-work-modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="ownerWorkModalTitle">주인장 작품</h3>
+        <button class="modal-close" type="button" id="ownerWorkModalClose" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body owner-work-modal-body">
+        <img id="ownerWorkModalImg" alt="">
+      </div>
     </div>
   </div>
 
@@ -6736,7 +6793,7 @@
       return false;
     }
     function adminTab(panelId, btn) {
-      ['panelMemo', 'panelProducts', 'panelPromotions', 'panelOrders', 'panelInquiries', 'panelMembers', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
+      ['panelMemo', 'panelProducts', 'panelPromotions', 'panelOwnerWorks', 'panelOrders', 'panelInquiries', 'panelMembers', 'panelCatalogMenu', 'panelSettings'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = (id !== panelId);
       });
@@ -6751,6 +6808,7 @@
         loadServerProducts();
       }
       if (panelId === 'panelPromotions' && !promotionDraft) loadPromotionDraft();
+      if (panelId === 'panelOwnerWorks') loadOwnerWorksEditor();
       if (panelId === 'panelSettings') {
         loadShopStats();
         loadStaffRoles();
@@ -9309,6 +9367,62 @@
       refreshHomeNews();
     }
 
+    /* ---------- 주인장 작품 갤러리 ---------- */
+    var ownerWorksRequest = 0;
+    var ownerWorksCache = [];
+
+    function renderOwnerWorks(works) {
+      var list = $('ownerWorksList'), empty = $('ownerWorksEmpty');
+      if (!list || !empty) return;
+      var items = Array.isArray(works) ? works : [];
+      empty.hidden = items.length > 0;
+      list.hidden = !items.length;
+      list.innerHTML = items.map(function (work) {
+        var body = '<img class="owner-work-img" src="' + esc(work.image) + '" alt="' + esc(work.title) + '" loading="lazy">' +
+          '<span class="owner-work-title">' + esc(work.title) +
+          (work.product_url ? '<small>상품 보러 가기 →</small>' : '') + '</span>';
+        if (work.product_url) {
+          return '<a class="owner-work-card" href="' + esc(work.product_url) + '">' + body + '</a>';
+        }
+        return '<button type="button" class="owner-work-card" data-owner-work="' + esc(work.id) + '" aria-label="' +
+          esc(work.title + ' 사진 크게 보기') + '">' + body + '</button>';
+      }).join('');
+    }
+    async function refreshOwnerWorks() {
+      var version = ++ownerWorksRequest;
+      try {
+        var response = await fetch('/api/owner-works', { cache: 'no-store' });
+        if (!response.ok) return;
+        var data = await response.json();
+        if (version !== ownerWorksRequest || !data || !data.ok || !Array.isArray(data.works)) return;
+        ownerWorksCache = data.works;
+        renderOwnerWorks(ownerWorksCache);
+      } catch {}
+    }
+    function closeOwnerWorkModal() {
+      $('ownerWorkModal').classList.remove('active');
+    }
+    function openOwnerWorkModal(id) {
+      var work = ownerWorksCache.find(function (item) { return item.id === id; });
+      if (!work) return;
+      $('ownerWorkModalTitle').textContent = work.title;
+      $('ownerWorkModalImg').src = work.image;
+      $('ownerWorkModalImg').alt = work.title;
+      $('ownerWorkModal').classList.add('active');
+      $('ownerWorkModalClose').focus();
+    }
+    function setupOwnerWorks() {
+      $('ownerWorksList').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-owner-work]');
+        if (button) openOwnerWorkModal(button.dataset.ownerWork);
+      });
+      $('ownerWorkModalClose').addEventListener('click', closeOwnerWorkModal);
+      $('ownerWorkModal').addEventListener('click', function (event) {
+        if (event.target === $('ownerWorkModal')) closeOwnerWorkModal();
+      });
+      refreshOwnerWorks();
+    }
+
     function setupHomePhotoEditor() {
       var form = $('homePhotoForm');
       var input = $('homePhotoFile');
@@ -9369,9 +9483,187 @@
       });
     }
 
+    /* ---------- 운영방 주인장 작품 ---------- */
+    var ownerWorkAdmin = { works: null, busy: false, previewUrl: '' };
+
+    async function ownerWorkRequest(url, options) {
+      var response = await fetch(url, options);
+      var data = null;
+      try { data = await response.json(); } catch {}
+      if (response.status === 401) throw new Error('운영방에 다시 로그인해 주세요.');
+      if (response.status === 404) throw new Error('이미 지워진 작품입니다. 목록을 새로 불러와 주세요.');
+      if (response.status === 409 && data && data.error === 'works_changed') throw new Error('다른 곳에서 목록이 바뀌었습니다. 목록을 새로 불러와 주세요.');
+      if (response.status === 409 && data && data.error === 'too_many_works') throw new Error('작품은 최대 100개까지 등록할 수 있습니다.');
+      if (!response.ok || !data || !data.ok) throw new Error('저장하지 못했습니다. 제목·상품 주소·사진을 확인해 주세요.');
+      return data;
+    }
+
+    function ownerWorkUrlForInput(value) {
+      var text = (value || '').trim();
+      if (!text) return '';
+      if (/^[/#?]/.test(text) || /^https?:\/\//i.test(text)) return text;
+      var code = text.toLowerCase();
+      var product = Array.isArray(products) ? products.find(function (p) { return String(p.code || '').toLowerCase() === code; }) : null;
+      return product ? '/?product=' + product.id : text;
+    }
+
+    function renderOwnerWorksEditor() {
+      var works = ownerWorkAdmin.works || [];
+      var status = $('ownerWorkListStatus');
+      if (!works.length) {
+        $('ownerWorkRows').innerHTML = '';
+        status.textContent = '아직 등록된 작품이 없어요.';
+        return;
+      }
+      status.textContent = works.length + '개 등록됨';
+      $('ownerWorkRows').innerHTML = works.map(function (work, i) {
+        return '<li data-owner-work-id="' + esc(work.id) + '">' +
+          '<div class="owner-work-admin-row">' +
+            '<img src="' + esc(work.image) + '" alt="" loading="lazy">' +
+            '<div class="owner-work-admin-fields">' +
+              '<label>제목 <input type="text" data-owner-work-field="title" maxlength="80" value="' + esc(work.title) + '"></label>' +
+              '<label>상품 주소 (선택) <input type="text" data-owner-work-field="product_url" maxlength="500" placeholder="비워 두면 사진만 크게 보기" value="' + esc(work.product_url) + '"></label>' +
+            '</div>' +
+          '</div>' +
+          '<div class="promotion-actions">' +
+            '<button type="button" class="mini-btn" data-owner-work-action="save">저장</button>' +
+            '<button type="button" class="mini-btn" data-owner-work-action="up" aria-label="' + (i + 1) + '번 위로"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+            '<button type="button" class="mini-btn" data-owner-work-action="down" aria-label="' + (i + 1) + '번 아래로"' + (i === works.length - 1 ? ' disabled' : '') + '>↓</button>' +
+            '<button type="button" class="mini-btn danger" data-owner-work-action="delete">삭제</button>' +
+          '</div></li>';
+      }).join('');
+    }
+
+    async function loadOwnerWorksEditor() {
+      var status = $('ownerWorkListStatus');
+      status.textContent = '불러오는 중입니다.';
+      try {
+        var data = await ownerWorkRequest('/api/owner-works', { cache: 'no-store' });
+        ownerWorkAdmin.works = data.works || [];
+        renderOwnerWorksEditor();
+      } catch (error) {
+        status.textContent = error.message || '작품 목록을 불러오지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+
+    async function handleOwnerWorkRowAction(event) {
+      var button = event.target.closest('[data-owner-work-action]');
+      if (!button || ownerWorkAdmin.busy) return;
+      var row = button.closest('[data-owner-work-id]');
+      var id = row.dataset.ownerWorkId;
+      var action = button.dataset.ownerWorkAction;
+      var works = ownerWorkAdmin.works || [];
+      var index = works.findIndex(function (work) { return work.id === id; });
+      if (index < 0) return;
+      var status = $('ownerWorkListStatus');
+      if (action === 'save') {
+        var title = row.querySelector('[data-owner-work-field="title"]').value.trim();
+        var url = ownerWorkUrlForInput(row.querySelector('[data-owner-work-field="product_url"]').value);
+        if (!title) { status.textContent = '제목을 입력해 주세요.'; return; }
+        ownerWorkAdmin.busy = true;
+        try {
+          var data = await ownerWorkRequest('/api/admin/owner-works/' + id, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: title, product_url: url })
+          });
+          works[index] = data.work;
+          renderOwnerWorksEditor();
+          status.textContent = '제목·상품 주소를 저장했습니다.';
+          refreshOwnerWorks();
+        } catch (error) { status.textContent = error.message; }
+        finally { ownerWorkAdmin.busy = false; }
+        return;
+      }
+      if (action === 'up' || action === 'down') {
+        var target = index + (action === 'up' ? -1 : 1);
+        if (target < 0 || target >= works.length) return;
+        var ids = works.map(function (work) { return work.id; });
+        ids.splice(index, 1);
+        ids.splice(target, 0, id);
+        ownerWorkAdmin.busy = true;
+        try {
+          var ordered = await ownerWorkRequest('/api/admin/owner-works/order', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids })
+          });
+          ownerWorkAdmin.works = ordered.works || [];
+          renderOwnerWorksEditor();
+          status.textContent = '순서를 바꿨습니다.';
+          refreshOwnerWorks();
+        } catch (error) { status.textContent = error.message; }
+        finally { ownerWorkAdmin.busy = false; }
+        return;
+      }
+      if (action === 'delete') {
+        if (!window.confirm("'" + works[index].title + "' 작품을 삭제할까요? 되돌릴 수 없습니다.")) return;
+        ownerWorkAdmin.busy = true;
+        try {
+          await ownerWorkRequest('/api/admin/owner-works/' + id, { method: 'DELETE' });
+          ownerWorkAdmin.works = works.filter(function (work) { return work.id !== id; });
+          renderOwnerWorksEditor();
+          status.textContent = '작품을 삭제했습니다.';
+          refreshOwnerWorks();
+        } catch (error) { status.textContent = error.message; }
+        finally { ownerWorkAdmin.busy = false; }
+      }
+    }
+
+    async function submitOwnerWork(event) {
+      event.preventDefault();
+      if (ownerWorkAdmin.busy) return;
+      var form = $('ownerWorkForm'), status = $('ownerWorkStatus');
+      if (!form.reportValidity()) return;
+      var title = $('ownerWorkTitle').value.trim();
+      var file = $('ownerWorkFile').files[0];
+      if (!title) { status.textContent = '제목을 입력해 주세요.'; return; }
+      if (!file) { status.textContent = '사진 1장을 선택해 주세요.'; return; }
+      var url = ownerWorkUrlForInput($('ownerWorkUrl').value);
+      ownerWorkAdmin.busy = true;
+      $('ownerWorkSubmit').disabled = true;
+      status.textContent = '사진을 준비하고 있습니다. 잠시만 기다려 주세요.';
+      try {
+        var jpeg = await prepareProductPhoto(file, 400000);
+        var body = new FormData();
+        body.set('work', JSON.stringify({ title: title, product_url: url }));
+        body.set('photo', jpeg, 'work.jpg');
+        status.textContent = '작품을 등록하는 중입니다.';
+        var data = await ownerWorkRequest('/api/admin/owner-works', { method: 'POST', body: body });
+        ownerWorkAdmin.works = (ownerWorkAdmin.works || []).concat(data.work);
+        form.reset();
+        $('ownerWorkPreview').hidden = true;
+        $('ownerWorkPreview').removeAttribute('src');
+        renderOwnerWorksEditor();
+        status.textContent = "'" + data.work.title + "' 작품을 등록했습니다. 첫 화면 '주인장 작품'에 보입니다.";
+        refreshOwnerWorks();
+      } catch (error) {
+        status.textContent = error.message || '등록하지 못했습니다. 다시 시도해 주세요.';
+      } finally {
+        ownerWorkAdmin.busy = false;
+        $('ownerWorkSubmit').disabled = false;
+      }
+    }
+
+    function setupOwnerWorkEditor() {
+      var form = $('ownerWorkForm');
+      if (!form) return;
+      form.addEventListener('submit', submitOwnerWork);
+      $('ownerWorkRows').addEventListener('click', handleOwnerWorkRowAction);
+      $('ownerWorkFile').addEventListener('change', function () {
+        var preview = $('ownerWorkPreview');
+        if (ownerWorkAdmin.previewUrl) URL.revokeObjectURL(ownerWorkAdmin.previewUrl);
+        ownerWorkAdmin.previewUrl = '';
+        var file = $('ownerWorkFile').files[0];
+        if (!file) { preview.hidden = true; preview.removeAttribute('src'); return; }
+        ownerWorkAdmin.previewUrl = URL.createObjectURL(file);
+        preview.src = ownerWorkAdmin.previewUrl;
+        preview.hidden = false;
+      });
+    }
+
     function init() {
       setupHomePhotoEditor();
       setupHomeNews();
+      setupOwnerWorks();
+      setupOwnerWorkEditor();
       setupInquiries();
       setupAdminMemberControls();
       setupProductFeedback();
@@ -9447,6 +9739,7 @@
         closeSupport();
         closeInstallGuide();
         closePostcode();
+        closeOwnerWorkModal();
       });
       var dep = $('fDepositAmount');
       if (dep) dep.addEventListener('input', function () { this.dataset.auto = '0'; });
@@ -9468,6 +9761,7 @@
         if (!$('shopView').hidden) {
           refreshHomeNotice();
           refreshHomeNews();
+          refreshOwnerWorks();
         }
       }
     });
@@ -9481,6 +9775,7 @@
         if (!$('shopView').hidden) {
           refreshHomeNotice();
           refreshHomeNews();
+          refreshOwnerWorks();
         }
       }
     }, 30000);
@@ -9513,6 +9808,7 @@
       refreshStaff();
       refreshHomeNotice();
       refreshHomeNews();
+      refreshOwnerWorks();
     });
 
     Object.assign(window, {

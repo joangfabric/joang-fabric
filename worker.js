@@ -1817,6 +1817,237 @@ async function homeNews(request, env, admin, photoOnly) {
   }
 }
 
+/* ---------- 주인장 작품 갤러리 ---------- */
+const OWNER_WORK_ID = /^[a-f0-9]{32}$/;
+const OWNER_WORK_IMAGE_PATH = /^\/api\/owner-work-images\/([a-f0-9]{32})$/;
+const OWNER_WORK_TITLE_LIMIT = 80;
+const OWNER_WORKS_LIMIT = 100;
+const OWNER_WORK_COLUMNS = 'id, title, image, product_url, sort_order, created_at';
+let ownerWorksSchemaReady = false;
+
+/* D1 owner_works 테이블은 처음 쓰일 때 한 번만 만듭니다(owner-works-schema.sql과 같은 모양). */
+async function ensureOwnerWorksTable(db) {
+  if (ownerWorksSchemaReady) return;
+  await db.prepare(
+    'CREATE TABLE IF NOT EXISTS owner_works (' +
+    'id TEXT PRIMARY KEY NOT NULL, ' +
+    'title TEXT NOT NULL, ' +
+    "product_url TEXT NOT NULL DEFAULT '', " +
+    'image TEXT NOT NULL, ' +
+    'sort_order INTEGER NOT NULL DEFAULT 0, ' +
+    'created_at TEXT NOT NULL, ' +
+    'photo BLOB)'
+  ).run();
+  ownerWorksSchemaReady = true;
+}
+
+function ownerWorkImageRef(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text || text.length > 1600) return null;
+  if (PRODUCT_IMAGE_PATH.test(text) || OWNER_WORK_IMAGE_PATH.test(text)) return text;
+  if (/^images\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*\.(?:gif|jpe?g|png|webp|avif)$/i.test(text) &&
+      !text.split('/').some((part) => part === '..' || part === '.')) return text;
+  try {
+    const url = new URL(text);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch {}
+  return null;
+}
+
+function jpegUpload(bytes) {
+  if (!bytes || bytes.byteLength < 4 || bytes.byteLength > MAX_UPLOAD_BYTES) return null;
+  if (bytes[0] !== 255 || bytes[1] !== 216 ||
+      bytes[bytes.byteLength - 2] !== 255 || bytes[bytes.byteLength - 1] !== 217) return null;
+  return bytes;
+}
+
+/* multipart: work(JSON) + photo(JPEG 파일) / application/json: {title, product_url, sort_order, image_base64 또는 image} */
+async function readOwnerWorkInput(request) {
+  const length = Number(request.headers.get('Content-Length'));
+  if (length > MAX_UPLOAD_BYTES + 24000) return null;
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (type === 'multipart/form-data') {
+    const form = await request.formData().catch(() => null);
+    if (!form) return null;
+    const raw = form.get('work');
+    if (typeof raw !== 'string' || raw.length > 8000) return null;
+    let data;
+    try { data = JSON.parse(raw); } catch { return null; }
+    const file = form.get('photo');
+    let photo = null;
+    if (file !== null) {
+      if (typeof file === 'string' || file.size < 4 || file.size > MAX_UPLOAD_BYTES) return null;
+      photo = jpegUpload(new Uint8Array(await file.arrayBuffer()));
+      if (!photo) return null;
+    }
+    return { data, photo };
+  }
+  if (type === 'application/json') {
+    const data = await readJson(request);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    let photo = null;
+    if (data.image_base64 !== undefined) {
+      if (typeof data.image_base64 !== 'string' || !data.image_base64 || data.image_base64.length > 720000) return null;
+      try { photo = jpegUpload(base64ToBytes(data.image_base64.replace(/^data:image\/jpeg;base64,/i, ''))); } catch { photo = null; }
+      if (!photo) return null;
+    }
+    return { data, photo };
+  }
+  return null;
+}
+
+function ownerWorkFields(data, origin) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const fields = {};
+  if (data.title !== undefined) {
+    const title = inquiryText(data.title, OWNER_WORK_TITLE_LIMIT);
+    if (!title) return null;
+    fields.title = title;
+  }
+  if (data.product_url !== undefined) {
+    if (typeof data.product_url !== 'string' || data.product_url.length > 500) return null;
+    const link = homeNewsLink(data.product_url, origin);
+    if (link === null) return null;
+    fields.product_url = link;
+  }
+  if (data.sort_order !== undefined && data.sort_order !== null && data.sort_order !== '') {
+    if (!Number.isSafeInteger(data.sort_order) || Math.abs(data.sort_order) > 1000000) return null;
+    fields.sort_order = data.sort_order;
+  }
+  if (data.image !== undefined) {
+    const image = ownerWorkImageRef(data.image);
+    if (!image) return null;
+    fields.image = image;
+  }
+  return fields;
+}
+
+async function listOwnerWorks(db) {
+  const { results } = await db.prepare(
+    'SELECT ' + OWNER_WORK_COLUMNS + ' FROM owner_works ORDER BY sort_order ASC, created_at ASC, id ASC'
+  ).all();
+  return results;
+}
+
+async function ownerWorks(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false, error: 'owner_works_unavailable' }, 503);
+  try {
+    await ensureOwnerWorksTable(db);
+    return json({ ok: true, works: await listOwnerWorks(db) });
+  } catch {
+    return json({ ok: false, error: 'owner_works_unavailable' }, 503);
+  }
+}
+
+async function ownerWorkPhoto(request, env, id) {
+  if (!['GET', 'HEAD'].includes(request.method)) return json({ ok: false }, 405);
+  const db = env.ORDERS_DB;
+  if (!db || !OWNER_WORK_ID.test(id)) return json({ ok: false }, 404);
+  try {
+    await ensureOwnerWorksTable(db);
+    const row = await db.prepare('SELECT photo FROM owner_works WHERE id = ?').bind(id).first();
+    if (!row?.photo) return json({ ok: false }, 404);
+    return new Response(request.method === 'HEAD' ? null : new Uint8Array(row.photo), {
+      headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }
+    });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
+async function adminOwnerWorks(request, env, url, path) {
+  if (!sameOrigin(request)) return json({ ok: false, error: 'forbidden' }, 403);
+  if (!await isAdmin(request, env)) return json({ ok: false, error: 'unauthorized' }, 401);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false, error: 'owner_works_unavailable' }, 503);
+  const method = request.method;
+  const invalid = () => json({ ok: false, error: 'invalid_work' }, 400);
+  try {
+    await ensureOwnerWorksTable(db);
+
+    if (path === '/api/admin/owner-works/order') {
+      if (method !== 'PUT') return json({ ok: false }, 405);
+      if (Number(request.headers.get('Content-Length')) > 24000) return invalid();
+      const data = await readJson(request);
+      const ids = data?.ids;
+      if (!Array.isArray(ids) || !ids.length || ids.length > OWNER_WORKS_LIMIT ||
+          !ids.every((id) => typeof id === 'string' && OWNER_WORK_ID.test(id)) ||
+          new Set(ids).size !== ids.length) return invalid();
+      const { results } = await db.prepare('SELECT id FROM owner_works').all();
+      if (results.length !== ids.length || results.some((row) => !ids.includes(row.id))) {
+        return json({ ok: false, error: 'works_changed' }, 409);
+      }
+      await db.batch(ids.map((id, index) =>
+        db.prepare('UPDATE owner_works SET sort_order = ? WHERE id = ?').bind(index + 1, id)));
+      return json({ ok: true, works: await listOwnerWorks(db) });
+    }
+
+    if (path === '/api/admin/owner-works') {
+      if (method !== 'POST') return json({ ok: false }, 405);
+      const input = await readOwnerWorkInput(request);
+      if (!input) return invalid();
+      const fields = ownerWorkFields(input.data, url.origin);
+      if (!fields || !fields.title || (!input.photo && !fields.image)) return invalid();
+      const count = await db.prepare('SELECT COUNT(*) AS total FROM owner_works').first();
+      if ((count?.total || 0) >= OWNER_WORKS_LIMIT) return json({ ok: false, error: 'too_many_works' }, 409);
+      const id = crypto.randomUUID().replace(/-/g, '');
+      const image = input.photo ? '/api/owner-work-images/' + id : fields.image;
+      const createdAt = new Date().toISOString();
+      let sortOrder = fields.sort_order;
+      if (sortOrder === undefined) {
+        const last = await db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS last FROM owner_works').first();
+        sortOrder = (last?.last || 0) + 1;
+      }
+      const work = { id, title: fields.title, image, product_url: fields.product_url || '', sort_order: sortOrder, created_at: createdAt };
+      await db.prepare(
+        'INSERT INTO owner_works (id, title, image, product_url, sort_order, created_at, photo) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).bind(id, work.title, image, work.product_url, sortOrder, createdAt, input.photo || null).run();
+      return json({ ok: true, work }, 201);
+    }
+
+    const match = /^\/api\/admin\/owner-works\/([a-f0-9]{32})$/.exec(path);
+    if (!match) return invalid();
+    const id = match[1];
+    if (method === 'DELETE') {
+      const result = await db.prepare('DELETE FROM owner_works WHERE id = ?').bind(id).run();
+      if (!result.meta.changes) return json({ ok: false, error: 'not_found' }, 404);
+      return json({ ok: true, id });
+    }
+    if (method !== 'PATCH' && method !== 'PUT') return json({ ok: false }, 405);
+    const input = await readOwnerWorkInput(request);
+    if (!input) return invalid();
+    const fields = ownerWorkFields(input.data, url.origin);
+    if (!fields) return invalid();
+    const existing = await db.prepare(
+      'SELECT id, title, image, product_url, sort_order, created_at FROM owner_works WHERE id = ?'
+    ).bind(id).first();
+    if (!existing) return json({ ok: false, error: 'not_found' }, 404);
+    const title = fields.title === undefined ? existing.title : fields.title;
+    const productUrl = fields.product_url === undefined ? existing.product_url : fields.product_url;
+    const sortOrder = fields.sort_order === undefined ? existing.sort_order : fields.sort_order;
+    if (!title) return invalid();
+    let image = existing.image;
+    const writes = [];
+    if (input.photo) {
+      image = '/api/owner-work-images/' + id;
+      writes.push(db.prepare('UPDATE owner_works SET photo = ? WHERE id = ?').bind(input.photo, id));
+    } else if (fields.image && fields.image !== existing.image) {
+      image = fields.image;
+      writes.push(db.prepare('UPDATE owner_works SET photo = NULL WHERE id = ?').bind(id));
+    }
+    writes.unshift(db.prepare(
+      'UPDATE owner_works SET title = ?, product_url = ?, sort_order = ?, image = ? WHERE id = ?'
+    ).bind(title, productUrl, sortOrder, image, id));
+    await db.batch(writes);
+    return json({ ok: true, work: { id, title, image, product_url: productUrl, sort_order: sortOrder, created_at: existing.created_at } });
+  } catch {
+    return json({ ok: false, error: 'owner_works_unavailable' }, 503);
+  }
+}
+
 const PUBLIC_SHOP_ORIGIN = 'https://joang-fabric.soo105562.workers.dev';
 
 function publicProductUrl(origin, id) {
@@ -2108,6 +2339,12 @@ export default {
     if (path === '/api/home-photo') return shopHomePhoto(request, env);
     if (path === '/api/home-news' || path === '/api/home-news-photo') return homeNews(request, env, false, path.endsWith('-photo'));
     if (path === '/api/admin-home-news' || path === '/api/admin-home-news-photo') return homeNews(request, env, true, path.endsWith('-photo'));
+    if (path === '/api/owner-works') return ownerWorks(request, env);
+    const ownerPhoto = OWNER_WORK_IMAGE_PATH.exec(path);
+    if (ownerPhoto) return ownerWorkPhoto(request, env, ownerPhoto[1]);
+    if (path === '/api/admin/owner-works' || path.startsWith('/api/admin/owner-works/')) {
+      return adminOwnerWorks(request, env, url, path);
+    }
 
     /* ---------- 회원 인증 ---------- */
     if (path === '/api/auth/me') {

@@ -208,3 +208,14 @@ Worker와 정적 파일을 배포하기 전에 `npx wrangler d1 execute joang-or
 2. **운영방(A) → 설정 → 첫 화면 소식 슬라이드**에서 최대 5장의 제목, 보조 문구, 링크, 색상, 사진, 노출 여부와 순서를 정해 저장합니다. 사진은 브라우저에서 JPEG로 변환합니다. 링크는 사이트 내부 경로 또는 HTTPS 주소를 사용합니다. 색상 기본값(첫 번째 프리셋 `화이트(기본)`)은 흰 배경(`#ffffff`) · 제목 `#1f2a24` · 보조 문구 `#5c6862` · `1px solid #e2e6e3` 테두리의 가로 배너형(모바일 `min(86vw, 320px)` · 큰 화면 `min(82vw, 420px)`, 최소 높이 112px)이고, 딥그린·크림·네이비도 고를 수 있습니다. 상단 헤더 알약·더보기 버튼의 연그린 토큰(`#f0f7f2`/`#146650`/`#cbded2`)은 소식 카드와 별개로 그대로 둡니다.
 3. 고객 화면에서 노출 중인 카드가 없으면 영역이 숨겨지는지, 한 장이면 점이 숨겨지고 두 장부터 스와이프와 점 버튼으로 이동하는지 확인합니다. 카드가 있으면 오른쪽 위의 `접기 ▲`/`소식 보기 ▼` 버튼으로 슬라이드를 접었다 펼 수 있습니다.
 4. 모바일과 PC에서 첫 화면 순서(대표 사진 → `↓ 전체 상품 보기`·`상품 검색` 줄 → 소식 카드)와 상품 상세 사진 크기를 확인합니다. 대표 사진은 `object-fit: contain`으로 원본 비율 그대로 줄여 잘리지 않게 보여 주고 높이는 `index.html`의 `--home-photo-mobile-height`(기본 175px, 767px 이하)·`--home-photo-wide-height`(기본 230px)로 조절할 수 있습니다. 카테고리·검색 화면처럼 `#homeWelcome`이 숨겨지면 소식 카드도 함께 숨습니다.
+
+## 주인장 작품 갤러리
+
+1. 첫 화면 '작품 갤러리 → 주인장 작품' 아래에 작품 사진 1장과 짧은 제목을 카드로 보여 줍니다. D1 테이블 `owner_works`는 Worker가 처음 사용할 때 `CREATE TABLE IF NOT EXISTS`로 자동으로 만들고, 따로 먼저 만들려면 `npx wrangler d1 execute joang-orders --remote --file=owner-works-schema.sql`을 한 번 실행하면 됩니다.
+2. **운영방(A) → 🖼️ 주인장 작품**에서 제목·사진 1장·상품 주소(선택)를 넣고 `작품 등록`을 누릅니다. 사진은 브라우저에서 최대 400KB JPEG로 바꿔 D1에 저장하고 `/api/owner-work-images/<id>`로 내보냅니다. 상품 주소에는 `/?product=p_…`(사이트 내부) 또는 상품 코드(예: `U210`)를 넣으면 상품 주소로 바꿔 줍니다. 비워 두면 손님이 카드를 눌렀을 때 사진을 크게 보여 줍니다. 등록된 목록에서 제목·상품 주소를 고쳐 저장하거나, ↑/↓로 순서를 바꾸거나 삭제할 수 있습니다. 작품이 없으면 `아직 등록된 작품이 없어요.` 문구가 그대로 보입니다.
+3. API(운영진 쿠키 필요, JSON 또는 multipart):
+   - `GET /api/owner-works` → `{ ok, works: [{ id, title, image, product_url, sort_order, created_at }] }` (sort_order 오름차순)
+   - `POST /api/admin/owner-works` — multipart `work`(JSON: `title`, `product_url`, `sort_order`) + `photo`(JPEG) 또는 JSON `{ title, product_url, sort_order, image_base64 }` / `{ title, product_url, image }`(이미 있는 사진 주소: `images/…`, `/api/product-images/…`, `https://…`). 성공 201 `{ ok, work }`.
+   - `PATCH`(또는 `PUT`) `/api/admin/owner-works/<id>` — 같은 형식으로 일부만 고쳐 저장. `photo`/`image_base64`를 보내면 사진을 바꿉니다.
+   - `PUT /api/admin/owner-works/order` — `{ "ids": [...] }` 전체 작품 id를 원하는 순서로 보내 일괄 정렬(빠진 id가 있으면 409 `works_changed`).
+   - `DELETE /api/admin/owner-works/<id>` — 삭제. 최대 100개.

@@ -27,3 +27,4 @@ admin-member-controls-schema.sql
 member-favorites-schema.sql
 storefront-promotions-schema.sql
 home-news-schema.sql
+owner-works-schema.sql
