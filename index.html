@@ -3220,7 +3220,7 @@
       <button type="button" class="nav-toggle" id="navToggle" onclick="openMenu()" aria-label="메뉴 열기" aria-expanded="false" aria-controls="menuDrawer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg>
       </button>
-      <a class="brand" href="#" onclick="goShop();return false;" aria-label="조앙원단 처음으로">
+      <a class="brand" href="#" onclick="goShop({ top: true });return false;" aria-label="조앙원단 처음으로">
         <div class="brand-title">조앙원단</div>
       </a>
       <div class="header-actions">
@@ -4485,6 +4485,13 @@
     var currentCat = 'all', searchQuery = '', islandFlag = false;
     var PRODUCTS_PER_PAGE = 20;
     var productLimit = PRODUCTS_PER_PAGE;
+    /* 보던 자리 기억하기: 목록 상태(카테고리·검색어·더보기 수)와 스크롤 위치(화면 맨 위 상품 카드 기준)를 sessionStorage에 저장해
+       상품을 켰다 닫거나, 새로고침·다시 돌아오기 때 보던 자리 그대로 복원한다. */
+    var CATALOG_MEMORY_KEY = 'joang.catalogView.v1';
+    var CATALOG_MEMORY_TTL = 12 * 60 * 60 * 1000;
+    var catalogMemory = null, catalogMemoryReady = false, catalogMemoryTimer = 0;
+    var detailScrollLock = null, detailHistoryOwned = false, sharedProductLanding = false;
+    var anchorRecheckState = null;
     var lastOrder = null, shownOrder = null;
     var detailImages = [], detailImageIndex = 0;
 
@@ -4809,6 +4816,7 @@
       var grid = $('productGrid');
       var y = grid.getBoundingClientRect().top + window.scrollY - document.querySelector('body > header').offsetHeight - 12;
       window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      saveCatalogMemory();
     }
 
     /* ---------- 상품 카드 ---------- */
@@ -4851,7 +4859,7 @@
       var id = esc(p.id);
       var link = ' href="?product=' + encodeURIComponent(p.id) +
         '" onclick="if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return; openDetail(\'' + id + '\'); return false;"';
-      return '<div class="product-card">' +
+      return '<div class="product-card" data-product-id="' + id + '">' +
         '<a class="card-img-wrap"' + link + ' aria-label="' + esc(itemTitle(p, true)) + ' 상세 보기">' +
           '<img src="' + esc(normalizeImage(p.images?.[0] || p.image)) + '" class="card-img" alt="" loading="lazy" onerror="this.src=\'preview-products.jpg\'">' +
           (p.soldOut ? '<span class="soldout-overlay">품절</span>' : '') + '</a>' +
@@ -4919,6 +4927,7 @@
       var top = firstLink.getBoundingClientRect().top + window.scrollY -
         document.querySelector('body > header').offsetHeight - 12;
       window.scrollTo({ top: Math.max(0, top) });
+      saveCatalogMemory();
     }
     var HOME_USE_GROUPS = {
       pants: /바지|슬랙스|팬츠|큐롯/,
@@ -5028,7 +5037,7 @@
 
     function renderProducts() {
       renderHomeProductPicks();
-      $('homeWelcome').hidden = currentCat !== 'all' || !!searchQuery || new URLSearchParams(location.search).has('product');
+      $('homeWelcome').hidden = currentCat !== 'all' || !!searchQuery || (sharedProductLanding && new URLSearchParams(location.search).has('product'));
       if (!catalogFirstResult) {
         $('emptyState').hidden = true;
         return;
@@ -5055,12 +5064,107 @@
       $('catNote').textContent = note;
       renderTabs();
     }
+    /* ---------- 보던 자리 기억하기 (목록 상태·스크롤 위치) ---------- */
+    function currentScrollY() {
+      return detailScrollLock ? detailScrollLock.y : Math.max(0, window.scrollY || window.pageYOffset || 0);
+    }
+    function findProductCard(productId) {
+      var grid = $('productGrid');
+      if (!grid || !productId) return null;
+      for (var i = 0; i < grid.children.length; i++) {
+        if (grid.children[i].dataset.productId === productId) return grid.children[i];
+      }
+      return null;
+    }
+    function captureCatalogAnchor() {
+      var grid = $('productGrid');
+      if (!grid || !grid.children.length) return null;
+      var header = document.querySelector('body > header');
+      var edge = (header ? header.offsetHeight : 0) + 12;
+      for (var i = 0; i < grid.children.length; i++) {
+        if (grid.children[i].getBoundingClientRect().bottom > edge) return grid.children[i];
+      }
+      return grid.children[grid.children.length - 1];
+    }
+    function readCatalogMemory() {
+      try {
+        var data = JSON.parse(sessionStorage.getItem(CATALOG_MEMORY_KEY) || 'null');
+        return data && typeof data === 'object' ? data : null;
+      } catch (e) { return null; }
+    }
+    function saveCatalogMemory() {
+      if (!catalogMemoryReady || !$('shopView') || $('shopView').hidden) return;
+      if (catalogMemoryTimer) { window.clearTimeout(catalogMemoryTimer); catalogMemoryTimer = 0; }
+      var anchor = captureCatalogAnchor();
+      catalogMemory = {
+        cat: currentCat,
+        query: searchQuery,
+        limit: productLimit,
+        scrollY: Math.round(currentScrollY()),
+        anchorId: anchor ? (anchor.dataset.productId || '') : '',
+        anchorOffset: anchor ? Math.round(anchor.getBoundingClientRect().top) : 0,
+        at: Date.now()
+      };
+      try { sessionStorage.setItem(CATALOG_MEMORY_KEY, JSON.stringify(catalogMemory)); } catch (e) {}
+    }
+    function scheduleCatalogMemorySave() {
+      if (catalogMemoryTimer) return;
+      catalogMemoryTimer = window.setTimeout(function () { catalogMemoryTimer = 0; saveCatalogMemory(); }, 150);
+    }
+    function savedCatalogMemory() {
+      var saved = catalogMemory || readCatalogMemory();
+      if (!saved) return null;
+      if (!saved.at || Date.now() - Number(saved.at) > CATALOG_MEMORY_TTL) return null;
+      return saved;
+    }
+    /* 첫 복원 뒤 첫 화면 소식·사진처럼 위쪽 내용이 늦게 자리를 잡아 카드가 밀리면, 사용자가 직접 스크롤하기 전까지 몇 번 더 맞춰 준다. */
+    function scheduleAnchorRecheck(anchorId, offset) {
+      anchorRecheckState = { id: anchorId, offset: offset, y: window.scrollY };
+      [250, 700, 1300, 2200].forEach(function (delay) {
+        window.setTimeout(function () {
+          if (!anchorRecheckState || anchorRecheckState.id !== anchorId) return;
+          if (Math.abs(window.scrollY - anchorRecheckState.y) > 2) { anchorRecheckState = null; return; }
+          var card = findProductCard(anchorId);
+          if (!card) return;
+          var diff = card.getBoundingClientRect().top - offset;
+          if (Math.abs(diff) > 2) {
+            window.scrollTo(0, Math.max(0, Math.round(window.scrollY + diff)));
+            anchorRecheckState.y = window.scrollY;
+          }
+        }, delay);
+      });
+    }
+    function scrollToCatalogMemory(memory, recheck) {
+      if (!memory) return;
+      var anchor = memory.anchorId ? findProductCard(memory.anchorId) : null;
+      var offset = anchor ? Number(memory.anchorOffset) : NaN;
+      var target = null;
+      if (anchor && Number.isFinite(offset)) target = window.scrollY + anchor.getBoundingClientRect().top - offset;
+      else if (Number.isFinite(Number(memory.scrollY))) target = Number(memory.scrollY);
+      if (target == null) return;
+      var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      window.scrollTo(0, Math.max(0, Math.min(max, Math.round(target))));
+      if (recheck && anchor) scheduleAnchorRecheck(memory.anchorId, offset);
+    }
+    function applySavedCatalogView() {
+      var memory = savedCatalogMemory();
+      if (!memory) return false;
+      var limit = Number(memory.limit);
+      productLimit = Number.isFinite(limit) && limit >= PRODUCTS_PER_PAGE ? Math.min(Math.floor(limit), 5000) : PRODUCTS_PER_PAGE;
+      currentCat = typeof memory.cat === 'string' && CATEGORIES.some(function (menu) { return menu.key === memory.cat && !menu.hidden; }) ? memory.cat : 'all';
+      searchQuery = typeof memory.query === 'string' ? memory.query : '';
+      if ($('searchInput')) $('searchInput').value = searchQuery;
+      renderProducts();
+      scrollToCatalogMemory(memory, true);
+      return true;
+    }
     function handleSearch() {
       var query = ($('searchInput').value || '').trim().toLowerCase();
       if (query !== searchQuery) productLimit = PRODUCTS_PER_PAGE;
       searchQuery = query;
       if (searchQuery) currentCat = 'all';
       renderProducts();
+      saveCatalogMemory();
     }
     function submitSearch(event) {
       event.preventDefault();
@@ -5171,9 +5275,13 @@
         '<button type="button" class="mini-btn" data-detail-stock>' +
         (product.soldOut ? '판매 재개' : '품절 처리') + '</button></div>');
     }
-    function openDetail(productId) {
+    function openDetail(productId, options) {
       var p = products.find(function (x) { return x.id === productId; });
       if (!p) return;
+      var fromHistory = !!(options && options.fromHistory);
+      var alreadyOpen = $('detailModal').classList.contains('active') && !!openProductId;
+      var sameProduct = alreadyOpen && openProductId === p.id;
+      if (!alreadyOpen) saveCatalogMemory();
       closeFeedbackForm();
       openProductId = p.id;
       shownOrder = null;
@@ -5218,9 +5326,27 @@
         cartIconSvg() + '<span>담기</span></button><button type="button" class="member-link" data-detail-cart hidden>장바구니 보기</button></div>' +
         '<p class="product-feedback-meta detail-purchase-status" id="detailPurchaseStatus" role="status"></p>';
       $('detailModal').classList.add('active');
+      lockPageScroll();
       refreshDetailAdmin();
       $('detailBody').scrollTop = 0;
       loadProductReviews();
+      /* 상품을 열면 주소를 상품 링크(?product=...)로 바꾸고 기록을 하나 남긴다.
+         그래야 휴대폰 뒤로 가기·브라우저 뒤로 가기가 사이트를 나가지 않고 이 상품 창만 닫고, 보던 카드 자리에 그대로 서게 된다. */
+      if (!sameProduct) {
+        if (fromHistory) {
+          detailHistoryOwned = !!(history.state && history.state.joangDetail);
+        } else {
+          var productUrl = new URL(location.href);
+          productUrl.searchParams.set('product', p.id);
+          try {
+            if (detailHistoryOwned) history.replaceState({ joangDetail: true, productId: p.id }, '', productUrl.href);
+            else {
+              history.pushState({ joangDetail: true, productId: p.id }, '', productUrl.href);
+              detailHistoryOwned = true;
+            }
+          } catch (e) {}
+        }
+      }
     }
     var feedbackMode = '';
     var feedbackAccount = null;
@@ -5443,20 +5569,62 @@
       url.searchParams.set('product', openProductId);
       copyText(url.href, '상품 링크를 복사했습니다.');
     }
-    function closeDetail() {
+    /* 상품 상세 창이 열려 있는 동안 뒤쪽 목록이 함께 스크롤되지 않도록 문서 스크롤을 잠근다.
+       body를 top:-스크롤값으로 고정하는 방식이라 화면이 맨 위로 튀지 않고, 닫을 때 원래 자리로 그대로 돌아온다. */
+    function lockPageScroll() {
+      if (detailScrollLock) return;
+      var y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+      detailScrollLock = { y: y };
+      var body = document.body;
+      body.style.position = 'fixed';
+      body.style.top = -y + 'px';
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
+      body.style.overflow = 'hidden';
+    }
+    function unlockPageScroll() {
+      if (!detailScrollLock) return;
+      var y = detailScrollLock.y;
+      detailScrollLock = null;
+      var body = document.body;
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.width = '';
+      body.style.overflow = '';
+      window.scrollTo(0, y);
+    }
+    /* options.fromHistory: 뒤로/앞으로 가기(popstate)로 불릴 때 — 브라우저 기록은 이미 움직였으니 건드리지 않는다.
+       options.keepHistory: 다른 화면으로 넘어가며 닫을 때 — 기록을 되돌리지 않고 주소에서 상품 파라미터만 지운다. */
+    function closeDetail(options) {
+      var fromHistory = !!(options && options.fromHistory);
+      var keepHistory = !!(options && options.keepHistory);
       feedbackAfterLogin = '';
-      if (openProductId) {
-        var url = new URL(location.href);
-        if (url.searchParams.has('product')) {
-          url.searchParams.delete('product');
-          try { history.replaceState(history.state, '', url); } catch (e) {}
-        }
-      }
+      var wasOpen = !!openProductId;
+      var owned = detailHistoryOwned;
+      detailHistoryOwned = false;
       closeFeedbackForm();
       openProductId = null;
       detailAdminRequest++;
       $('detailAdminActions')?.remove();
       $('detailModal').classList.remove('active');
+      unlockPageScroll();
+      if (!wasOpen) return;
+      if (fromHistory) {
+        /* popstate: 주소는 이미 상품 없는 목록 주소로 돌아왔다 */
+      } else if (owned && !keepHistory) {
+        /* 우리가 밀어 넣은 상품 기록을 하나 빼서, 목록으로 되돌아가고 다음 '뒤로'는 원래 하던 곳으로 가게 한다 */
+        try { history.back(); } catch (e) {}
+      } else {
+        var url = new URL(location.href);
+        if (url.searchParams.has('product')) {
+          url.searchParams.delete('product');
+          try { history.replaceState(null, '', url); } catch (e) {}
+        }
+      }
+      if (sharedProductLanding) sharedProductLanding = false;
     }
     function openSharedProduct() {
       if ($('shopView').hidden) return;
@@ -5471,7 +5639,7 @@
         showToast('상품을 찾을 수 없습니다. 판매 목록에서 다른 상품을 찾아보실 수 있어요.');
         return;
       }
-      openDetail(productId);
+      openDetail(productId, { fromHistory: true });
       $('productPageIntro').hidden = true;
     }
     function showDetailImage(index) {
@@ -6354,7 +6522,7 @@
     }
     function openMyPage() {
       closeCart();
-      closeDetail();
+      closeDetail({ keepHistory: true });
       closeMenu();
       closeSupport();
       if (location.hash !== '#my-orders') history.replaceState(null, '', '#my-orders');
@@ -6659,7 +6827,7 @@
     /* 화면을 가리는 창(장바구니·주문서·상품 상세·메뉴·상담·로그인·복사/공유)을 모두 닫습니다. */
     function closeOverlays() {
       closeCart();
-      closeDetail();
+      closeDetail({ keepHistory: true });
       closeOrderModal();
       closeMenu();
       closeSupport();
@@ -6671,6 +6839,7 @@
     }
     function showView(name) {
       /* 화면을 옮길 때 열려 있던 창이 새 화면 위에 남지 않도록 먼저 닫습니다. */
+      if (name !== 'shopView' && $('shopView') && !$('shopView').hidden) saveCatalogMemory();
       closeOverlays();
       if (name !== 'myOrdersView' && !$('myOrdersView').hidden) {
         clearMemberOrders();
@@ -6695,13 +6864,16 @@
       document.body.classList.toggle('view-page', name !== 'shopView');
       window.scrollTo(0, 0);
     }
-    function goShop() {
+    /* top: true는 로고를 눌러 '처음으로' 갈 때처럼 맨 위에서 시작한다. 그 외에는 주문서·마이페이지에서 돌아올 때 보던 목록 자리로 되돌린다. */
+    function goShop(options) {
+      var keepPlace = !(options && options.top);
       showView('shopView');
       closeCart();
-      closeDetail();
+      closeDetail({ keepHistory: true });
       closeMenu();
       closeSupport();
       renderProducts();
+      if (keepPlace) scrollToCatalogMemory(catalogMemory || savedCatalogMemory(), true);
       try {
         if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       } catch (e) {}
@@ -9679,6 +9851,8 @@
     }
 
     function init() {
+      sharedProductLanding = new URLSearchParams(location.search).has('product');
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
       setupHomePhotoEditor();
       setupHomeNews();
       setupOwnerWorks();
@@ -9704,6 +9878,11 @@
       var backToTop = $('shopBackToTop');
       function updateBackToTop() { backToTop.hidden = window.scrollY <= window.innerHeight; }
       window.addEventListener('scroll', updateBackToTop, { passive: true });
+      window.addEventListener('scroll', function () {
+        /* 사용자가 직접 스크롤하면 첫 복원 때 걸어 둔 위치 재보정은 그만둔다 */
+        if (anchorRecheckState && Math.abs(window.scrollY - anchorRecheckState.y) > 2) anchorRecheckState = null;
+        scheduleCatalogMemorySave();
+      }, { passive: true });
       window.addEventListener('resize', updateBackToTop);
       window.addEventListener('pageshow', updateBackToTop);
       backToTop.addEventListener('click', function () {
@@ -9720,7 +9899,7 @@
       renderCatalogMenu(CATEGORIES);
       $('catalogMenuForm').addEventListener('input', function () { menuDirty = true; });
       applyCatalogMenu();
-      loadCatalogMenu();
+      var menuLoad = loadCatalogMenu();
       renderSmallBox();
       renderNavLinks();
       renderProducts();
@@ -9751,6 +9930,7 @@
           behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
         });
         if (target.focus) target.focus({ preventScroll: true });
+        saveCatalogMemory();
       });
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || $('logoutDialog').open) return;
@@ -9768,10 +9948,28 @@
       if (ad) ad.addEventListener('input', autoIsland);
       handleHash();
       recordShopVisit();
-      loadServerProducts().then(openSharedProduct);
+      Promise.all([loadServerProducts(), menuLoad]).then(function () {
+        catalogMemoryReady = true;
+        if ($('shopView').hidden) return;
+        /* 상품 정보가 다 온 뒤에만 보던 자리(더보기 수·카테고리·검색어·스크롤 위치)를 복원한다 */
+        applySavedCatalogView();
+        openSharedProduct();
+      });
     }
     window.addEventListener('hashchange', handleHash);
+    /* 뒤로/앞으로 가기: 상품 상세 창이 열려 있으면 그 창만 닫고(또는 다시 열고) 목록 자리는 그대로 둔다 */
+    window.addEventListener('popstate', function () {
+      if (!$('shopView') || $('shopView').hidden) return;
+      var raw = new URLSearchParams(location.search).get('product');
+      var id = raw ? (/^p_(?:[a-f0-9]{32}|legacy_[a-f0-9]{2,80})$/.test(raw) ? raw : legacyProductId(raw)) : null;
+      if (id && catalogReady && products.some(function (p) { return p.id === id; })) {
+        if (openProductId !== id) openDetail(id, { fromHistory: true });
+      } else if (!raw && openProductId) {
+        closeDetail({ fromHistory: true });
+      }
+    });
     document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { saveCatalogMemory(); return; }
       if (!document.hidden) {
         refreshDetailAdmin();
         checkMemberSession();
@@ -9799,6 +9997,7 @@
       }
     }, 30000);
     window.addEventListener('pagehide', function () {
+      saveCatalogMemory();
       detailAdminRequest++;
       $('detailAdminActions')?.remove();
       if (!$('myOrdersView').hidden) {
