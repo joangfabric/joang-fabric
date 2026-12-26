@@ -5599,6 +5599,8 @@
     function lockPageScroll() {
       if (detailScrollLock) return;
       var y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+      /* 문서 스크롤을 잠그면 세로 스크롤바가 사라져 내용 폭이 넓어진다. 그만큼 오른쪽 여백을 줘서 글줄·카드 높이가 바뀌지 않게 한다. */
+      var scrollbar = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
       detailScrollLock = { y: y };
       var body = document.body;
       body.style.position = 'fixed';
@@ -5607,6 +5609,7 @@
       body.style.right = '0';
       body.style.width = '100%';
       body.style.overflow = 'hidden';
+      body.style.paddingRight = scrollbar ? scrollbar + 'px' : '';
     }
     function unlockPageScroll() {
       if (!detailScrollLock) return;
@@ -5619,6 +5622,7 @@
       body.style.right = '';
       body.style.width = '';
       body.style.overflow = '';
+      body.style.paddingRight = '';
       window.scrollTo(0, y);
     }
     /* options.fromHistory: 뒤로/앞으로 가기(popstate)로 불릴 때 — 브라우저 기록은 이미 움직였으니 건드리지 않는다.
