@@ -7320,7 +7320,7 @@
         var topProducts = data.topProducts || [];
         $('shopStatsTopProducts').innerHTML = topProducts.length ? topProducts.map(function (item, index) {
           var label = item.name === '(삭제된 상품)' ? '(삭제된 상품) ' + (item.productId || '')
-            : (item.code ? item.code + '. ' : '') + item.name;
+            : (item.code && item.name.indexOf(item.code) !== 0 ? item.code + '. ' : '') + item.name;
           return '<tr><th scope="row">' + (index + 1) + '. ' + esc(label) +
             '</th><td>' + num(item.views) + '</td></tr>';
         }).join('') : '<tr><td colspan="2">아직 기록 없음</td></tr>';
