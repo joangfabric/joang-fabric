@@ -2464,6 +2464,8 @@
     .shop-stats-table th, .shop-stats-table td { padding: 8px 4px; border-bottom: 1px solid var(--shop-line); text-align: right; }
     .shop-stats-table th:first-child { text-align: left; }
     .shop-stats-table small { display: block; color: var(--shop-muted); font-weight: 400; }
+    .shop-stats-table th[scope="row"] { font-weight: 600; word-break: keep-all; }
+    .shop-stats-subtitle { margin: 16px 0 0; font-size: 14px; font-weight: 700; }
     #shopStatsData summary { cursor: pointer; }
     .member-greeting { margin-bottom: 14px; }
     .member-order-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 10px; }
@@ -4148,6 +4150,7 @@
             <div id="shopStatsStatus" role="status"></div>
             <div id="shopStatsData" hidden>
               <p>전체 가입 회원 <strong id="shopStatsMemberTotal"></strong></p>
+              <p>평균 머문 시간 — 오늘 <strong id="shopStatsDwellToday"></strong> · 최근 7일 <strong id="shopStatsDwellRecent"></strong> <small id="shopStatsDwellSessions" style="color:var(--shop-muted);font-size:12px"></small></p>
               <table class="shop-stats-table" aria-label="기간별 방문·가입 통계">
                 <thead><tr><th scope="col">기간</th><th scope="col">방문수</th><th scope="col">방문자</th><th scope="col">신규 가입</th></tr></thead>
                 <tbody id="shopStatsPeriods"></tbody>
@@ -4159,7 +4162,17 @@
                   <tbody id="shopStatsDays"></tbody>
                 </table>
               </details>
-              <p class="admin-note">한국 시간 기준입니다. 방문자는 기간 안에 같은 브라우저를 한 번으로 세며, 같은 날 30분 이상 지나 다시 방문하면 방문수가 늘어납니다. 방문 기록은 기능 적용 시점부터 집계됩니다.</p>
+              <h4 class="shop-stats-subtitle">유입 경로 (최근 7일)</h4>
+              <table class="shop-stats-table" aria-label="유입 경로별 방문수">
+                <thead><tr><th scope="col">경로</th><th scope="col">방문수</th></tr></thead>
+                <tbody id="shopStatsReferrers"></tbody>
+              </table>
+              <h4 class="shop-stats-subtitle">인기 많이 본 원단 TOP 10 (최근 7일)</h4>
+              <table class="shop-stats-table" aria-label="인기 많이 본 원단 TOP 10">
+                <thead><tr><th scope="col">원단</th><th scope="col">조회수</th></tr></thead>
+                <tbody id="shopStatsTopProducts"></tbody>
+              </table>
+              <p class="admin-note">한국 시간 기준입니다. 방문자는 기간 안에 같은 브라우저를 한 번으로 세며, 같은 날 30분 이상 지나 다시 방문하면 방문수가 늘어납니다. 방문 기록은 기능 적용 시점부터 집계됩니다. 유입 경로는 방문 세션마다 첫 진입 때 한 번 집계하고, 인기 원단 조회수는 상품 상세를 열 때 1회(같은 상품을 30초 안에 다시 열면 제외) 셉니다. 평균 머문 시간은 브라우저가 화면을 숨기거나 닫을 때 보내는 신호로 계산한 <strong>대략적 근사치</strong>이며, 페이지를 닫거나 앱을 꺼 버리면 마지막 신호가 누락될 수 있습니다.</p>
             </div>
           </div>
           <div class="panel">
@@ -5447,6 +5460,7 @@
             }
           } catch (e) {}
         }
+        trackShopProductView(p.id);
       }
     }
     var feedbackMode = '';
@@ -7288,6 +7302,28 @@
         $('shopStatsDays').innerHTML = data.daily.map(function (day) {
           return row(day.day.slice(5).replace('-', '.'), day);
         }).join('');
+        var dwell = data.dwell || {};
+        function stay(seconds) {
+          if (!seconds) return '아직 기록 없음';
+          var minutes = Math.floor(seconds / 60), rest = seconds % 60;
+          if (minutes >= 60) return Math.floor(minutes / 60) + '시간 ' + (minutes % 60) + '분';
+          return minutes ? minutes + '분 ' + rest + '초' : rest + '초';
+        }
+        $('shopStatsDwellToday').textContent = dwell.todaySessions ? stay(dwell.todayAvgSeconds) : '아직 기록 없음';
+        $('shopStatsDwellRecent').textContent = dwell.recentSessions ? stay(dwell.recentAvgSeconds) : '아직 기록 없음';
+        $('shopStatsDwellSessions').textContent = dwell.todaySessions || dwell.recentSessions
+          ? '(오늘 ' + num(dwell.todaySessions || 0) + '번 · 최근 7일 ' + num(dwell.recentSessions || 0) + '번 기록)' : '';
+        var referrers = data.referrers || [];
+        $('shopStatsReferrers').innerHTML = referrers.length ? referrers.map(function (item) {
+          return '<tr><th scope="row">' + esc(item.source) + '</th><td>' + num(item.visits) + '</td></tr>';
+        }).join('') : '<tr><td colspan="2">아직 기록 없음</td></tr>';
+        var topProducts = data.topProducts || [];
+        $('shopStatsTopProducts').innerHTML = topProducts.length ? topProducts.map(function (item, index) {
+          var label = item.name === '(삭제된 상품)' ? '(삭제된 상품) ' + (item.productId || '')
+            : (item.code ? item.code + '. ' : '') + item.name;
+          return '<tr><th scope="row">' + (index + 1) + '. ' + esc(label) +
+            '</th><td>' + num(item.views) + '</td></tr>';
+        }).join('') : '<tr><td colspan="2">아직 기록 없음</td></tr>';
         dataRegion.hidden = false;
         status.textContent = '';
       } catch {
@@ -7301,6 +7337,65 @@
       if (!$('shopView').hidden) {
         fetch('/api/shop-visit', { method: 'POST', keepalive: true }).catch(function () {});
       }
+    }
+
+    /* ---------- 유입 경로·상품 조회·체류 시간 (운영방 통계용, 손님 화면에는 표시 없음) ---------- */
+    function postShopTrack(payload) {
+      try {
+        var body = JSON.stringify(payload);
+        if (navigator.sendBeacon && navigator.sendBeacon('/api/shop-track', body)) return;
+        fetch('/api/shop-track', {
+          method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: body
+        }).catch(function () {});
+      } catch (e) {}
+    }
+
+    /* 세션(탭) 첫 진입 때 한 번만 외부 유입 호스트(경로·쿼리 없이 도메인만) 또는 utm_source를 보냅니다.
+       같은 사이트 안에서 옮겨 온 경우는 집계하지 않습니다. */
+    var shopRefSent = false;
+    function trackShopEntry() {
+      if (shopRefSent) return;
+      shopRefSent = true;
+      try {
+        if (sessionStorage.getItem('joangRefSent')) return;
+        sessionStorage.setItem('joangRefSent', '1');
+      } catch (e) {}
+      var utm = '';
+      try { utm = (new URLSearchParams(location.search).get('utm_source') || '').slice(0, 40); } catch (e) {}
+      var ref = '';
+      try { if (document.referrer) ref = new URL(document.referrer).hostname.toLowerCase(); } catch (e) {}
+      if (ref && ref === location.hostname.toLowerCase()) {
+        if (!utm) return;
+        ref = '';
+      }
+      postShopTrack({ t: 'ref', ref: ref.slice(0, 120), utm: utm });
+    }
+
+    /* 상품 상세가 열릴 때 1회 집계. 같은 상품을 30초 안에 다시 열면 중복으로 세지 않습니다. */
+    var shopProductViewAt = {};
+    function trackShopProductView(id) {
+      var now = Date.now();
+      if (shopProductViewAt[id] && now - shopProductViewAt[id] < 30000) return;
+      shopProductViewAt[id] = now;
+      postShopTrack({ t: 'view', id: id });
+    }
+
+    /* 화면을 보고 있는 동안의 시간(초)을 브라우저가 화면을 숨기거나 닫을 때 보냅니다.
+       한 세션의 첫 신호만 세션 수에 더하고, 이후 신호는 시간만 더합니다. */
+    var shopDwellStart = 0;
+    var shopDwellFirstPending = true;
+    function flushShopDwell() {
+      if (!shopDwellStart) return;
+      var elapsed = Math.round((Date.now() - shopDwellStart) / 1000);
+      shopDwellStart = 0;
+      if (elapsed < 1) return;
+      var first = false;
+      if (shopDwellFirstPending) {
+        first = true;
+        shopDwellFirstPending = false;
+        try { sessionStorage.setItem('joangDwellCounted', '1'); } catch (e) {}
+      }
+      postShopTrack({ t: 'dwell', sec: Math.min(1800, elapsed), first: first });
     }
 
     function renderAdmin() {
@@ -10062,6 +10157,11 @@
       if (ad) ad.addEventListener('input', autoIsland);
       handleHash();
       recordShopVisit();
+      try { shopDwellFirstPending = !sessionStorage.getItem('joangDwellCounted'); } catch (e) {}
+      if (!$('shopView').hidden) {
+        shopDwellStart = Date.now();
+        trackShopEntry();
+      }
       Promise.all([loadServerProducts(), menuLoad]).then(function () {
         catalogMemoryReady = true;
         if ($('shopView').hidden) return;
@@ -10083,8 +10183,9 @@
       }
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { saveCatalogMemory(); return; }
+      if (document.hidden) { saveCatalogMemory(); flushShopDwell(); return; }
       if (!document.hidden) {
+        shopDwellStart = Date.now();
         refreshDetailAdmin();
         checkMemberSession();
         loadServerProducts();
@@ -10112,6 +10213,7 @@
     }, 30000);
     window.addEventListener('pagehide', function () {
       saveCatalogMemory();
+      flushShopDwell();
       detailAdminRequest++;
       $('detailAdminActions')?.remove();
       if (!$('myOrdersView').hidden) {
@@ -10126,6 +10228,7 @@
       if (!event.persisted) return;
       refreshDetailAdmin();
       recordShopVisit();
+      shopDwellStart = Date.now();
       if (!$('myOrdersView').hidden) {
         loadSession().then(function () {
           if (currentUser && !$('myOrdersView').hidden) {

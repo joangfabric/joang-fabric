@@ -1258,6 +1258,116 @@ async function recordShopVisit(request, env) {
   }
 }
 
+/* ---------- 유입 경로·인기 원단·체류 시간 (운영방 방문·가입 통계 확장) ---------- */
+const SHOP_TRACK_SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS shop_daily_referrers (' +
+    'day TEXT NOT NULL, source TEXT NOT NULL, visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, source))',
+  'CREATE TABLE IF NOT EXISTS shop_daily_product_views (' +
+    'day TEXT NOT NULL, product_id TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, product_id))',
+  'CREATE TABLE IF NOT EXISTS shop_daily_dwell (' +
+    'day TEXT NOT NULL PRIMARY KEY, sessions INTEGER NOT NULL DEFAULT 0, total_seconds INTEGER NOT NULL DEFAULT 0)'
+];
+let shopTrackSchemaReady = false;
+
+/* 새 통계 테이블 3개는 처음 쓰일 때 한 번만 만듭니다(shop-track-schema.sql과 같은 모양). */
+async function ensureShopTrackTables(db) {
+  if (shopTrackSchemaReady) return;
+  for (const sql of SHOP_TRACK_SCHEMA) await db.prepare(sql).run();
+  shopTrackSchemaReady = true;
+}
+
+const SHOP_SOURCE_HOSTS = [
+  ['네이버', /(^|\.)naver\.com$|^naver\.me$/],
+  ['구글', /(^|\.)google\.[a-z.]+$/],
+  ['다음', /(^|\.)daum\.net$|(^|\.)daum\.com$/],
+  ['유튜브', /(^|\.)youtube\.com$|^youtu\.be$/],
+  ['인스타그램', /(^|\.)instagram\.com$/],
+  ['밴드', /(^|\.)band\.us$|(^|\.)bandapp\.com$/]
+];
+
+/* referrer 호스트(도메인만, 경로·쿼리는 받지 않음)와 utm_source로 유입 경로를 단순 분류합니다. */
+function classifyShopReferrer(ref, utm, selfHost) {
+  let host = '';
+  let badHost = false;
+  if (typeof ref === 'string') {
+    host = ref.trim().toLowerCase().replace(/^www\./, '').slice(0, 253);
+    if (host && !/^[a-z0-9.-]+$/.test(host)) { host = ''; badHost = true; }
+  }
+  const token = typeof utm === 'string' ? utm.trim().toLowerCase().slice(0, 60) : '';
+  const fromToken = () => {
+    if (/naver/.test(token)) return '네이버';
+    if (/google/.test(token)) return '구글';
+    if (/daum/.test(token)) return '다음';
+    if (/youtube/.test(token)) return '유튜브';
+    if (/instagram|insta/.test(token)) return '인스타그램';
+    if (/band/.test(token)) return '밴드';
+    return '기타';
+  };
+  if (host) {
+    if (host === selfHost) return token ? fromToken() : null;
+    const found = SHOP_SOURCE_HOSTS.find(([, pattern]) => pattern.test(host));
+    return found ? found[0] : '기타';
+  }
+  if (badHost && !token) return null;
+  return token ? fromToken() : '직접';
+}
+
+/* 손님 화면에서 보내는 최소 수집 신호(유입 경로 1회, 상품 상세 1회, 체류 시간 초)를 기록합니다.
+   IP·이름·전체 URL은 받지 않고, 실패해도 손님 화면에는 아무 영향이 없습니다. */
+async function recordShopTrack(request, env) {
+  if (request.method !== 'POST') return json({ ok: false }, 405);
+  if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ ok: false }, 403);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false }, 503);
+  if (await isAdmin(request, env)) return new Response(null, { status: 204 });
+
+  let data;
+  try {
+    const text = await request.text();
+    if (!text || text.length > 500) return json({ ok: false }, 400);
+    data = JSON.parse(text);
+  } catch {
+    return json({ ok: false }, 400);
+  }
+  if (!data || typeof data !== 'object') return json({ ok: false }, 400);
+
+  const day = shopDate(Date.now());
+  try {
+    await ensureShopTrackTables(db);
+    if (data.t === 'ref') {
+      const selfHost = new URL(request.url).hostname.toLowerCase().replace(/^www\./, '');
+      const source = classifyShopReferrer(data.ref, data.utm, selfHost);
+      if (source) {
+        await db.prepare(
+          'INSERT INTO shop_daily_referrers (day, source, visits) VALUES (?, ?, 1) ' +
+          'ON CONFLICT(day, source) DO UPDATE SET visits = visits + 1'
+        ).bind(day, source).run();
+      }
+    } else if (data.t === 'view') {
+      if (typeof data.id !== 'string' || !PRODUCT_ID.test(data.id)) return json({ ok: false }, 400);
+      await db.prepare(
+        'INSERT INTO shop_daily_product_views (day, product_id, views) ' +
+        'SELECT ?, ?, 1 WHERE EXISTS (SELECT 1 FROM products WHERE product_key = ? AND body IS NOT NULL) ' +
+        'ON CONFLICT(day, product_id) DO UPDATE SET views = views + 1'
+      ).bind(day, data.id, data.id).run();
+    } else if (data.t === 'dwell') {
+      const sec = data.sec;
+      if (!Number.isInteger(sec) || sec < 1 || sec > 1800) return json({ ok: false }, 400);
+      const first = data.first === true ? 1 : 0;
+      await db.prepare(
+        'INSERT INTO shop_daily_dwell (day, sessions, total_seconds) VALUES (?, ?, ?) ' +
+        'ON CONFLICT(day) DO UPDATE SET sessions = sessions + excluded.sessions, ' +
+        'total_seconds = total_seconds + excluded.total_seconds'
+      ).bind(day, first, sec).run();
+    } else {
+      return json({ ok: false }, 400);
+    }
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return json({ ok: false }, 503);
+  }
+}
+
 async function adminShopStats(request, env) {
   if (request.method !== 'GET') return json({ ok: false }, 405);
   if (!sameOrigin(request) || !await isAdmin(request, env)) return json({ ok: false }, 401);
@@ -1270,7 +1380,9 @@ async function adminShopStats(request, env) {
   const from = new Date(start + 'T00:00:00+09:00').toISOString();
   const until = new Date(new Date(today + 'T00:00:00+09:00').getTime() + SHOP_DAY).toISOString();
   try {
-    const [daily, weekly, memberDaily, members] = await db.batch([
+    /* 새 테이블이 아직 없어도 기존 방문·가입 통계는 그대로 보여 줍니다. */
+    const trackReady = await ensureShopTrackTables(db).then(() => true).catch(() => false);
+    const statements = [
       db.prepare(
         'SELECT day, SUM(visits) AS visits, COUNT(*) AS visitors FROM shop_daily_visitors ' +
         'WHERE day BETWEEN ? AND ? GROUP BY day'
@@ -1285,7 +1397,25 @@ async function adminShopStats(request, env) {
         'WHERE created_at >= ? AND created_at < ? GROUP BY day'
       ).bind(from, until),
       db.prepare('SELECT COUNT(*) AS total FROM users')
-    ]);
+    ];
+    if (trackReady) {
+      statements.push(
+        db.prepare(
+          'SELECT source, SUM(visits) AS visits FROM shop_daily_referrers ' +
+          'WHERE day BETWEEN ? AND ? GROUP BY source ORDER BY visits DESC, source'
+        ).bind(recentStart, today),
+        db.prepare(
+          'SELECT v.product_id AS productId, p.code AS code, json_extract(p.body, \'$.name\') AS name, ' +
+          'SUM(v.views) AS views FROM shop_daily_product_views v ' +
+          'LEFT JOIN products p ON p.product_key = v.product_id AND p.body IS NOT NULL ' +
+          'WHERE v.day BETWEEN ? AND ? GROUP BY v.product_id ORDER BY views DESC, v.product_id LIMIT 10'
+        ).bind(recentStart, today),
+        db.prepare(
+          'SELECT day, sessions, total_seconds FROM shop_daily_dwell WHERE day BETWEEN ? AND ?'
+        ).bind(recentStart, today)
+      );
+    }
+    const [daily, weekly, memberDaily, members, referrerRows, topRows, dwellRows] = await db.batch(statements);
     const rows = dates.map((day) => ({
       day,
       visits: daily.results.find((row) => row.day === day)?.visits ?? 0,
@@ -1300,10 +1430,26 @@ async function adminShopStats(request, env) {
         signups: days.reduce((sum, day) => sum + day.signups, 0)
       };
     }
+    const referrers = (referrerRows?.results ?? []).map((row) => ({ source: row.source, visits: row.visits }));
+    const topProducts = (topRows?.results ?? []).map((row) => ({
+      productId: row.productId, code: row.code || '',
+      name: row.name || '(삭제된 상품)', views: row.views
+    }));
+    const dwellList = dwellRows?.results ?? [];
+    const todayDwell = dwellList.find((row) => row.day === today);
+    const recentSessions = dwellList.reduce((sum, row) => sum + (row.sessions || 0), 0);
+    const recentSeconds = dwellList.reduce((sum, row) => sum + (row.total_seconds || 0), 0);
+    const average = (seconds, sessions) => sessions > 0 ? Math.round(seconds / sessions) : 0;
     return json({
       ok: true, totalMembers: members.results[0].total, today: rows.at(-1),
       recent: week('recent', rows.slice(7)), previous: week('previous', rows.slice(0, 7)),
-      daily: rows.slice(7).reverse()
+      daily: rows.slice(7).reverse(),
+      referrers, topProducts,
+      dwell: {
+        todaySessions: todayDwell?.sessions ?? 0,
+        todayAvgSeconds: average(todayDwell?.total_seconds ?? 0, todayDwell?.sessions ?? 0),
+        recentSessions, recentAvgSeconds: average(recentSeconds, recentSessions)
+      }
     });
   } catch {
     return json({ ok: false }, 503);
@@ -2341,8 +2487,12 @@ export default {
       await Promise.all([drainWebPush(env), drainWebPush(env, true)]);
       return;
     }
+    const staleDay = shopDate(controller.scheduledTime - 29 * SHOP_DAY);
     await env.ORDERS_DB.prepare('DELETE FROM shop_daily_visitors WHERE day < ?')
-      .bind(shopDate(controller.scheduledTime - 29 * SHOP_DAY)).run();
+      .bind(staleDay).run();
+    /* 새 통계 테이블은 아직 만들어지지 않았을 수 있어 실패해도 정리 작업을 멈추지 않습니다. */
+    await Promise.all(['shop_daily_referrers', 'shop_daily_product_views', 'shop_daily_dwell'].map((table) =>
+      env.ORDERS_DB.prepare('DELETE FROM ' + table + ' WHERE day < ?').bind(staleDay).run().catch(() => {})));
     await env.ORDERS_DB.prepare('DELETE FROM push_deliveries WHERE done_at < ?')
       .bind(new Date(controller.scheduledTime - 7 * SHOP_DAY).toISOString()).run();
     await env.ORDERS_DB.prepare('DELETE FROM shipment_push_deliveries WHERE done_at < ?')
@@ -2362,6 +2512,7 @@ export default {
 
 
     if (path === '/api/shop-visit') return recordShopVisit(request, env);
+    if (path === '/api/shop-track') return recordShopTrack(request, env);
     if (path === '/api/admin-shop-stats') return adminShopStats(request, env);
     const photo = PRODUCT_IMAGE_PATH.exec(path);
     if (photo) return productPhoto(request, env, photo[1]);

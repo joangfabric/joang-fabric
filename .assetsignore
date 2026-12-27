@@ -12,6 +12,7 @@ catalog-schema.sql
 users-schema.sql
 mypage-schema.sql
 shop-stats-schema.sql
+shop-track-schema.sql
 products-schema.sql
 product-ids-migration.sql
 product-search-migration.sql

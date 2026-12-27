@@ -219,3 +219,13 @@ Worker와 정적 파일을 배포하기 전에 `npx wrangler d1 execute joang-or
    - `PATCH`(또는 `PUT`) `/api/admin/owner-works/<id>` — 같은 형식으로 일부만 고쳐 저장. `photo`/`image_base64`를 보내면 사진을 바꿉니다.
    - `PUT /api/admin/owner-works/order` — `{ "ids": [...] }` 전체 작품 id를 원하는 순서로 보내 일괄 정렬(빠진 id가 있으면 409 `works_changed`).
    - `DELETE /api/admin/owner-works/<id>` — 삭제. 최대 100개.
+
+## 운영방 방문 통계 확장 — 유입 경로·인기 많이 본 원단·평균 머문 시간
+
+1. D1 테이블 `shop_daily_referrers`·`shop_daily_product_views`·`shop_daily_dwell`은 Worker가 처음 사용할 때 `CREATE TABLE IF NOT EXISTS`로 자동으로 만들고, 따로 먼저 만들려면 `npx wrangler d1 execute joang-orders --remote --file=shop-track-schema.sql`을 한 번 실행하면 됩니다. 기존 `shop_daily_visitors`·`users`·`products`는 바꾸지 않습니다.
+2. 손님 화면은 새 스크립트·쿠키·외부 도구 없이 기존 `index.html` 안에서 `POST /api/shop-track`으로 최소 신호만 보냅니다(같은 주소 Origin만 허용, IP·이름·전체 URL 저장 안 함, 운영방 로그인 상태는 집계 제외).
+   - **유입 경로**: 탭 세션 첫 진입 때 한 번만 `document.referrer`의 **호스트 이름**과 `utm_source`를 보냅니다. 서버가 `네이버`·`구글`·`다음`·`유튜브`·`인스타그램`·`밴드`·`직접`·`기타`로 분류해 `shop_daily_referrers`에 날짜별로 셉니다. 같은 사이트 안에서 옮겨 온 경우는 세지 않습니다.
+   - **인기 많이 본 원단 TOP 10**: 상품 상세를 열 때 상세 id를 1회 보냅니다(같은 상품을 30초 안에 다시 열면 제외). `products`와 JOIN해 상품번호·이름을 함께 보여 주고, 삭제된 상품은 `(삭제된 상품)`으로 표시합니다.
+   - **평균 머문 시간(근사치)**: 화면을 보는 동안의 초를 `visibilitychange(hidden)`·`pagehide` 때 보내 `shop_daily_dwell`에 세션 수와 총 초를 쌓습니다(신호 1회 1~1800초 범위, 세션 첫 신호만 세션 수에 반영). 브라우저가 마지막 신호를 못 보내면 누락될 수 있는 대략적 값입니다.
+3. `GET /api/admin-shop-stats` 응답에 `referrers`(최근 7일), `topProducts`(최근 7일 최대 10개), `dwell`(오늘·최근 7일 평균 초와 세션 수)이 추가됩니다. 기존 필드(`totalMembers`, `today`, `recent`, `previous`, `daily`)는 그대로입니다. 운영방 → ⚙️ 설정 → 방문·가입 통계에서 확인합니다.
+4. 이전 방문 기록은 소급 변환할 수 없고, 배포 시점부터 집계됩니다. 30일이 지난 세 테이블의 행은 매일 00:05 KST 정리 작업에서 지웁니다.
