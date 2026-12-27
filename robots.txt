@@ -40,3 +40,5 @@ User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://joang-fabric.soo105562.workers.dev/sitemap.xml
+
+#DaumWebMasterTool:1883d234e25da11c679747474877c3b639d184da91ca9ee8af8a0b5d354f8a1f:tFsbpNcZkEJRqRenoF3lVg==
