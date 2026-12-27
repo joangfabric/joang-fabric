@@ -2140,6 +2140,21 @@ function productSeo(product, id, origin) {
   return { title: name + ' | 조앙원단', name, description, image, canonical, structured, summary };
 }
 
+/* 개별 상품 페이지의 정적 JSON-LD(@graph)에서 홈페이지용 ItemList(홈 대표 상품 소개)만 빼고
+   Store·WebSite는 그대로 남긴다. 파싱에 실패하거나 빼 낼 ItemList가 없으면 null을 돌려 원문을 유지한다. */
+function stripHomeItemList(json) {
+  let data;
+  try { data = JSON.parse(json); } catch { return null; }
+  if (!data || typeof data !== 'object' || !Array.isArray(data['@graph'])) return null;
+  const isItemList = (node) => {
+    const type = node && node['@type'];
+    return type === 'ItemList' || (Array.isArray(type) && type.includes('ItemList'));
+  };
+  const graph = data['@graph'].filter((node) => !isItemList(node));
+  if (graph.length === data['@graph'].length) return null;
+  return JSON.stringify({ ...data, '@graph': graph }).replace(/</g, '\\u003c');
+}
+
 function rewriteShopDocument(asset, tags, seo, method) {
   const headers = new Headers(asset.headers);
   for (const key of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(key);
@@ -2176,6 +2191,23 @@ function rewriteShopDocument(asset, tags, seo, method) {
       el.removeAttribute('hidden');
       el.setInnerContent(seo.summary, { html: true });
     }});
+    /* 개별 상품 페이지에서는 index.html의 정적 JSON-LD에서 홈페이지용 ItemList를 뺀다.
+       script 본문은 여러 텍스트 청크로 나뉘어 올 수 있어 마지막 청크까지 모은 뒤 한 번에 바꾼다.
+       (script 안에서는 html:false가 엔티티를 이스케이프하므로, < 를 \\u003c로 바꾼 JSON을 html:true로 넣는다.) */
+    let jsonLdText = '';
+    rewrite.on('script[type="application/ld+json"]', {
+      text: (chunk) => {
+        jsonLdText += chunk.text;
+        if (!chunk.lastInTextNode) {
+          chunk.remove();
+          return;
+        }
+        const original = jsonLdText;
+        jsonLdText = '';
+        const filtered = stripHomeItemList(original);
+        chunk.replace(filtered === null ? original : filtered, { html: true });
+      }
+    });
   }
   return rewrite.transform(new Response(asset.body, { status: asset.status, headers }));
 }
