@@ -1368,9 +1368,8 @@ async function recordShopTrack(request, env) {
   }
 }
 
-async function adminShopStats(request, env) {
-  if (request.method !== 'GET') return json({ ok: false }, 405);
-  if (!sameOrigin(request) || !await isAdmin(request, env)) return json({ ok: false }, 401);
+/* 방문·유입·인기 원단·체류 시간 통계(개인정보 없음). 운영방(A)과 관리자방(B)이 함께 씁니다. */
+async function shopStatsPayload(env) {
   const db = env.ORDERS_DB;
   if (!db) return json({ ok: false }, 503);
 
@@ -1454,6 +1453,32 @@ async function adminShopStats(request, env) {
   } catch {
     return json({ ok: false }, 503);
   }
+}
+
+/* 운영방(A) 비밀번호 쿠키 전용 */
+async function adminShopStats(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request) || !await isAdmin(request, env)) return json({ ok: false }, 401);
+  return shopStatsPayload(env);
+}
+
+/* 관리자방(B) 회원 로그인(운영진·실무 관리자) 또는 운영방(A) 쿠키 보유자만 허용합니다.
+   비로그인은 401, 직원 권한이 없는 일반 회원은 403 으로 막습니다. */
+async function staffShopStats(request, env) {
+  if (request.method !== 'GET') return json({ ok: false }, 405);
+  if (!sameOrigin(request)) return json({ ok: false }, 403);
+  if (await isAdmin(request, env)) return shopStatsPayload(env);
+  const user = await currentUser(request, env);
+  if (!user) return json({ ok: false }, 401);
+  const db = env.ORDERS_DB;
+  if (!db) return json({ ok: false }, 503);
+  try {
+    const allowed = await db.prepare('SELECT 1 AS allowed FROM staff_roles WHERE user_id = ?').bind(user.id).first();
+    if (!allowed) return json({ ok: false, error: 'staff_required' }, 403);
+  } catch {
+    return json({ ok: false }, 503);
+  }
+  return shopStatsPayload(env);
 }
 
 const PRODUCT_ID = /^p_(?:[a-f0-9]{32}|legacy_[a-f0-9]{2,80})$/;
@@ -2514,6 +2539,7 @@ export default {
     if (path === '/api/shop-visit') return recordShopVisit(request, env);
     if (path === '/api/shop-track') return recordShopTrack(request, env);
     if (path === '/api/admin-shop-stats') return adminShopStats(request, env);
+    if (path === '/api/staff-shop-stats') return staffShopStats(request, env);
     const photo = PRODUCT_IMAGE_PATH.exec(path);
     if (photo) return productPhoto(request, env, photo[1]);
     if (path === '/api/admin-storefront-promotions') return adminStorefrontPromotions(request, env);

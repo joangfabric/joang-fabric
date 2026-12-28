@@ -2484,6 +2484,26 @@
     .shop-stats-table th[scope="row"] { font-weight: 600; word-break: keep-all; }
     .shop-stats-subtitle { margin: 16px 0 0; font-size: 14px; font-weight: 700; }
     #shopStatsData summary { cursor: pointer; }
+    /* 2026-12-28: 관리자방(B) 주문 건수 카드 바로 아래 방문·유입 통계 */
+    .staff-stats { margin-top: 14px; }
+    .staff-stats .shop-stats-heading .panel-title { margin-bottom: 0; }
+    .staff-stats .shop-stats-subtitle { margin-top: 14px; }
+    .staff-stats .shop-stats-table th[scope="row"] { overflow-wrap: anywhere; }
+    .staff-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+    .staff-stat { background: #f6f8f6; border: 1px solid var(--shop-line); border-radius: 10px; padding: 10px 11px; min-width: 0; }
+    .staff-stat-label { display: block; font-size: 12px; color: var(--shop-muted); line-height: 1.4; word-break: keep-all; }
+    .staff-stat strong { display: block; margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--shop-accent); line-height: 1.35; overflow-wrap: anywhere; }
+    .staff-stat small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--shop-muted); line-height: 1.45; overflow-wrap: anywhere; }
+    .staff-stats-days { margin-top: 8px; }
+    .staff-stats-days summary { cursor: pointer; color: var(--shop-accent); font-weight: 700; font-size: 13.5px; padding: 6px 0; }
+    #staffStatsUpdated { margin: 8px 0 0; }
+    .staff-stats-empty { text-align: left !important; color: var(--shop-muted); }
+    @media (min-width: 640px) {
+      .staff-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (min-width: 720px) {
+      .staff-stats-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+    }
     .member-greeting { margin-bottom: 14px; }
     .member-order-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 10px; }
     .member-order-head h3 { font-size: 14px; overflow-wrap: anywhere; }
@@ -3853,6 +3873,45 @@
         <button type="button" class="panel staff-count-card" data-kind="paid" aria-controls="staffActivity" aria-pressed="false">입금 확인 · 배송 준비<strong id="staff-paid"></strong></button>
         <button type="button" class="panel staff-count-card" data-kind="pendingInquiries" aria-controls="staffActivity" aria-pressed="false">미답변 문의<strong id="staff-pendingInquiries"></strong></button>
       </div>
+      <section id="staffStats" class="panel staff-stats" aria-labelledby="staffStatsTitle" hidden>
+        <div class="shop-stats-heading">
+          <h3 class="panel-title" id="staffStatsTitle">📊 방문 · 유입 통계</h3>
+          <button type="button" class="mini-btn" id="staffStatsRefresh">새로고침</button>
+        </div>
+        <p class="admin-note" id="staffStatsStatus" role="status"></p>
+        <div id="staffStatsData" hidden>
+          <div class="staff-stats-grid">
+            <div class="staff-stat"><span class="staff-stat-label">전체 가입 회원</span><strong id="staffStatMembers">-</strong></div>
+            <div class="staff-stat"><span class="staff-stat-label">오늘 방문 (방문자 / 방문수)</span><strong id="staffStatToday">-</strong><small id="staffStatTodaySub"></small></div>
+            <div class="staff-stat"><span class="staff-stat-label">최근 7일 방문자</span><strong id="staffStatRecent">-</strong><small id="staffStatRecentSub"></small></div>
+            <div class="staff-stat"><span class="staff-stat-label">평균 머문 시간 (오늘 / 최근 7일)</span><strong id="staffStatDwell">-</strong><small id="staffStatDwellSub"></small></div>
+          </div>
+          <div class="staff-stats-columns">
+            <div>
+              <h4 class="shop-stats-subtitle">유입 경로 (최근 7일)</h4>
+              <table class="shop-stats-table" aria-label="유입 경로별 방문수">
+                <thead><tr><th scope="col">경로</th><th scope="col">방문수</th></tr></thead>
+                <tbody id="staffStatsReferrers"></tbody>
+              </table>
+            </div>
+            <div>
+              <h4 class="shop-stats-subtitle">인기 많이 본 원단 TOP 10 (최근 7일)</h4>
+              <table class="shop-stats-table" aria-label="인기 많이 본 원단 TOP 10">
+                <thead><tr><th scope="col">원단</th><th scope="col">조회수</th></tr></thead>
+                <tbody id="staffStatsTopProducts"></tbody>
+              </table>
+            </div>
+          </div>
+          <details class="staff-stats-days">
+            <summary>최근 7일 날짜별 보기</summary>
+            <table class="shop-stats-table" aria-label="날짜별 방문·가입 통계">
+              <thead><tr><th scope="col">날짜</th><th scope="col">방문수</th><th scope="col">방문자</th><th scope="col">신규 가입</th></tr></thead>
+              <tbody id="staffStatsDays"></tbody>
+            </table>
+          </details>
+          <p class="admin-note" id="staffStatsUpdated"></p>
+        </div>
+      </section>
       <section id="staffActivity" aria-labelledby="staffActivityTitle" hidden>
         <h3 id="staffActivityTitle"></h3>
         <p class="admin-note" id="staffActivityHint" hidden>문의 원문을 확인하고 이 자리에서 바로 답변을 저장할 수 있습니다. 답변완료로 저장한 답변은 손님 마이페이지에 표시됩니다.</p>
@@ -7122,6 +7181,7 @@
         resetStaffNoticeEditor();
         resetStaffPush();
         resetStaffReviews();
+        resetStaffStats();
       }
       if (name !== 'staffView' && !$('staffView').hidden) clearStaffActivity();
       if (name !== 'staffView') pendingStaffFocus = '';
@@ -8778,6 +8838,7 @@
         resetStaffReviews();
         staffOrdersOwner = nextOwner;
         clearStaffActivity();
+        resetStaffStats();
         resetManualOrder();
         renderCart();
       }
@@ -8796,6 +8857,12 @@
         $('staff-' + key).textContent = data ? data[key] + '건' : '';
       });
       $('staffCounts').hidden = !data;
+      /* 주문 건수 카드 바로 아래 방문·유입 통계: 직원 권한이 확인된 회원에게만 보이고, B방을 열 때 자동으로 불러옵니다. */
+      if (!data) resetStaffStats();
+      else {
+        $('staffStats').hidden = false;
+        if (!$('staffView').hidden && staffStatsFor !== nextOwner) loadStaffShopStats();
+      }
       $('staffNoticeEditor').hidden = !data;
       $('staffProductReviews').hidden = !data;
       if (!data || (noticeEditorAccount && noticeEditorAccount !== currentUser?.id)) resetStaffNoticeEditor();
@@ -8827,6 +8894,89 @@
         if (version !== staffRequest) return;
         paintStaff(null);
         status.textContent = '건수를 불러오지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+
+    /* ---------- 관리자방(B) 방문·유입 통계 (주문 건수 카드 바로 아래) ---------- */
+    var staffStatsRequest = 0;
+    var staffStatsFor = null;
+    function resetStaffStats() {
+      staffStatsRequest++;
+      staffStatsFor = null;
+      $('staffStats').hidden = true;
+      $('staffStatsData').hidden = true;
+      $('staffStatsStatus').textContent = '';
+      $('staffStatsUpdated').textContent = '';
+      $('staffStatsRefresh').disabled = false;
+    }
+    async function loadStaffShopStats(force) {
+      if (!currentUser || $('staffView').hidden || $('staffStats').hidden) return;
+      var refresh = $('staffStatsRefresh');
+      if (refresh.disabled && !force) return;
+      var owner = currentUser.id;
+      var version = ++staffStatsRequest;
+      var status = $('staffStatsStatus');
+      var dataRegion = $('staffStatsData');
+      staffStatsFor = owner;
+      refresh.disabled = true;
+      status.textContent = dataRegion.hidden ? '통계를 불러오는 중입니다.' : '';
+      try {
+        var response = await fetch('/api/staff-shop-stats', { cache: 'no-store' });
+        if (version !== staffStatsRequest) return;
+        if (response.status === 401 || response.status === 403) {
+          staffStatsFor = null;
+          dataRegion.hidden = true;
+          status.textContent = '관리자 권한을 확인하지 못해 통계를 볼 수 없습니다.';
+          return;
+        }
+        if (!response.ok) throw new Error('unavailable');
+        var data = await response.json();
+        if (version !== staffStatsRequest || $('staffView').hidden) return;
+        function stay(seconds) {
+          var minutes = Math.floor(seconds / 60), rest = seconds % 60;
+          if (minutes >= 60) return Math.floor(minutes / 60) + '시간 ' + (minutes % 60) + '분';
+          return minutes ? minutes + '분 ' + rest + '초' : rest + '초';
+        }
+        function range(period) {
+          return period.start.slice(5).replace('-', '.') + '~' + period.end.slice(5).replace('-', '.');
+        }
+        var today = data.today || { visits: 0, visitors: 0, signups: 0 };
+        var recent = data.recent || { visits: 0, visitors: 0, signups: 0 };
+        var dwell = data.dwell || {};
+        $('staffStatMembers').textContent = num(data.totalMembers) + '명';
+        $('staffStatToday').textContent = '방문자 ' + num(today.visitors) + '명 · ' + num(today.visits) + '회';
+        $('staffStatTodaySub').textContent = '오늘 신규 가입 ' + num(today.signups) + '명';
+        $('staffStatRecent').textContent = num(recent.visitors) + '명';
+        $('staffStatRecentSub').textContent = range(recent) + ' · 방문 ' + num(recent.visits) + '회 · 신규 가입 ' + num(recent.signups) + '명';
+        $('staffStatDwell').textContent = dwell.todaySessions ? '오늘 ' + stay(dwell.todayAvgSeconds) : '오늘 기록 없음';
+        $('staffStatDwellSub').textContent = (dwell.recentSessions ? '최근 7일 ' + stay(dwell.recentAvgSeconds) : '최근 7일 기록 없음') +
+          ' · 기록 ' + num(dwell.todaySessions || 0) + '/' + num(dwell.recentSessions || 0) + '번';
+        var referrers = data.referrers || [];
+        $('staffStatsReferrers').innerHTML = referrers.length ? referrers.map(function (item) {
+          return '<tr><th scope="row">' + esc(item.source) + '</th><td>' + num(item.visits) + '</td></tr>';
+        }).join('') : '<tr><td colspan="2" class="staff-stats-empty">아직 기록 없음</td></tr>';
+        var topProducts = data.topProducts || [];
+        $('staffStatsTopProducts').innerHTML = topProducts.length ? topProducts.map(function (item, index) {
+          var label = item.name === '(삭제된 상품)' ? '(삭제된 상품) ' + (item.productId || '')
+            : (item.code && item.name.indexOf(item.code) !== 0 ? item.code + '. ' : '') + item.name;
+          return '<tr><th scope="row">' + (index + 1) + '. ' + esc(label) + '</th><td>' + num(item.views) + '</td></tr>';
+        }).join('') : '<tr><td colspan="2" class="staff-stats-empty">아직 기록 없음</td></tr>';
+        $('staffStatsDays').innerHTML = (data.daily || []).map(function (day) {
+          return '<tr><th scope="row">' + day.day.slice(5).replace('-', '.') + '</th><td>' + num(day.visits) +
+            '</td><td>' + num(day.visitors) + '</td><td>' + num(day.signups) + '</td></tr>';
+        }).join('');
+        $('staffStatsUpdated').textContent = new Date().toLocaleString('ko-KR', {
+          month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+        }) + ' 기준 · 방문자는 같은 기간에 같은 브라우저를 한 번으로 셉니다. 평균 머문 시간은 브라우저가 화면을 숨기거나 닫을 때 보내는 신호로 계산한 근사치입니다.';
+        dataRegion.hidden = false;
+        staffStatsFor = owner;
+        status.textContent = '';
+      } catch {
+        if (version !== staffStatsRequest) return;
+        staffStatsFor = null;
+        status.textContent = '통계를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
+      } finally {
+        if (version === staffStatsRequest) refresh.disabled = false;
       }
     }
 
@@ -9342,8 +9492,10 @@
 
       $('staffRefresh').addEventListener('click', function () {
         refreshStaff();
+        loadStaffShopStats(true);
         if (staffActivityKind) loadStaffActivity(staffActivityKind);
       });
+      $('staffStatsRefresh').addEventListener('click', function () { loadStaffShopStats(true); });
       $('staffCounts').addEventListener('click', function (event) {
         var card = event.target.closest('button[data-kind]');
         if (card) { pendingStaffFocus = ''; loadStaffActivity(card.dataset.kind); }
@@ -10344,6 +10496,7 @@
         checkMemberSession();
         loadServerProducts();
         refreshStaff();
+        if (!$('staffView').hidden) loadStaffShopStats(true);
         if (!$('shopView').hidden) {
           refreshHomeNotice();
           refreshHomeNews();
@@ -10395,6 +10548,7 @@
       }
       if (!$('adminView').hidden) openAdmin();
       refreshStaff();
+      if (!$('staffView').hidden) loadStaffShopStats(true);
       refreshHomeNotice();
       refreshHomeNews();
       refreshOwnerWorks();
